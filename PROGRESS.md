@@ -1,21 +1,20 @@
 # SIGNAL LOST progress
 
-**Current phase:** Phase 02B completed its available checks. Phase 02 acceptance remains blocked on ENet runtime validation. Phase 01 is complete.
+**Current phase:** Phase 03 foundation implemented. Multiplayer runtime acceptance and baseline measurements remain blocked in this coding session. Phase 02 localhost validation is complete.
 
-## Completed
+## Completed and verified
 
-- Preserved the existing Git checkout and Phase 01 decisions. Phase 02 added the Godot project, ENet smoke peers, Python runner, benchmark schema, and synthetic map and metrics fixtures.
-- Adopted Godot 4.7.2 stable after the developer installed `4.7.2.stable.arch_linux.ed1daf0bf`. The runner enforces the stable release and accepts distribution-specific build suffixes.
-- Developer verified the graphical GDScript smoke on X11 with Intel UHD OpenGL Compatibility. The coding session verified the exact installed build and passed the headless GDScript smoke.
-- Seven Python tests passed with zero failures, including the engine-pin regression test. A local ClassDB probe verified the ENet smoke methods and documented telemetry entry points. Raw version, headless, API, and Python logs are preserved under `benchmarks/results/phase02b-runtime-8mHjXm/`.
+- Phase 02 artifacts on Godot `4.7.2.stable.arch_linux.ed1daf0bf` passed at 2, 4, 7 and 10 total localhost processes. Inspected manifests and host/client logs for bidirectional reliable and unreliable ordered exchange, unique IDs, disconnects, port conflict and timeout. Earlier failed manifests remain in the archive.
+- Implemented the production direct-IP lobby, authoritative movement and collision, versioned reliable roster/lifecycle, full snapshots with input acknowledgments, and remote interpolation. The arena keeps the normal 4–10 roster and has an explicit development override.
+- Added production scripted workload, measurement windows, raw samples, aggregation, same-tick convergence checks and disconnect tests. Added offline regressions for admission rules, authority, collision, stale state, counters and aggregation.
+- Nine Python tests and 28 Godot regression assertions passed. The production menu initialized headlessly and the original Phase 02 headless scene still passed. Local logs are under `benchmarks/results/phase03-local-odLK35/`.
 
-## Remaining decisions and blockers
+## Pending validation and decisions
 
-- Godot/GDScript, authoritative ENet listen server, hybrid replication, 4–10 players, explicit seven-player Wi-Fi validation, and versioned seeded maps remain the project direction.
-- The v1 synthetic layout contract and proposed PRNG are documented. Final generator traversal and placement vectors, recovery cadence, prediction, and snapshot tuning remain open.
-- The coding session denied localhost UDP binding. The two-process ENet exchange, reliable and unreliable ordered delivery, disconnect, port conflict, and connection timeout checks remain pending. The 4-, 7-, and 10-process runs also remain pending.
-- The developer confirmed active Wi-Fi. A loopback smoke run and a two-device LAN smoke run validate different paths. Cross-device reachability, active-connection telemetry, and packet capture permissions remain unverified.
+- Production benchmark attempt `arena-4-d6f430d12f5148ce8281654dbecbab65` failed at host creation. The coding session denies loopback UDP socket creation. No production multiplayer or bandwidth data was collected. The pending graphical host, join/start, synchronization, runtime telemetry and disconnect gates need a normal terminal.
+- Physical Wi-Fi is still unvalidated. The Phase 02 artifacts are localhost evidence only. User-verified display environment is Intel UHD OpenGL Compatibility on Omarchy with i5-13450HX, 15 GiB visible RAM and RTX 4050 Laptop GPU.
+- Keep the simple full batch as the comparison baseline. Prediction/reconciliation, durable recovery for game objectives, delta state, interest management and other tuning remain deferred.
 
 ## Next action
 
-Run the two-process ENet check from a normal terminal using [the harness guide](tests/README.md), then run the 4-, 7-, and 10-process localhost checks if it passes. Run the separate two-device smoke when a second device is available and retain both ends' logs. Start Phase 03 — LAN Networking Foundation and Baseline Measurements only after the Phase 02 gate passes and the user authorizes it.
+Run [the short production regression and 1/4/7/10-player benchmark matrix](tests/README.md#phase-03-arena) outside the coding sandbox, complete a graphical host/client check, and retain the logs. Schedule a separate physical Wi-Fi check. Once Phase 03 passes and the user authorizes it, proceed to **Phase 04 — Core Gameplay Implementation**.

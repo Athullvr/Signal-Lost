@@ -18,13 +18,13 @@ for players in 4 7 10; do
 done
 ```
 
-For graphical and headless validation, run `godot --path .` and `godot --headless --path .`. Each must print `SMOKE script_ok` and exit with status 0. Intel OpenGL Compatibility is acceptable for this phase.
+For graphical and headless validation, run `godot --path . res://tests/smoke.tscn` and `godot --headless --path . res://tests/smoke.tscn`. Each must print `SMOKE script_ok` and exit with status 0. Intel OpenGL Compatibility is acceptable for this phase.
 
 For real LAN validation, use the same project and build on both machines. After observing the host readiness line, run the client command on a second machine, substituting the host's actual LAN address.
 
 ```bash
-godot --headless --path . -- host 0.0.0.0 31852 1 60
-godot --headless --path . -- client HOST_LAN_IP 31852 1 20
+godot --headless --path . res://tests/smoke.tscn -- host 0.0.0.0 31852 1 60
+godot --headless --path . res://tests/smoke.tscn -- client HOST_LAN_IP 31852 1 20
 ```
 
 Preserve both processes' stdout and stderr and record the physical topology. No sandbox or network configuration changes are required by these commands. For local capacity checks the Python runner supports 2–10 total processes including the host. It fails on missing prerequisites, waits for explicit readiness, validates both transfer modes and peer IDs, checks address-in-use and a silent UDP receiver, and reaps its subprocesses on exit. The ordered smoke exchange exercises the configured channel on a healthy path and does not establish sequencing behavior under impairment.
@@ -51,3 +51,25 @@ Preserve both processes' stdout and stderr and record the physical topology. No 
 The runner writes `result.json` and raw process logs under the directory convention in BENCHMARK_SPEC.md. The versioned schema is in `benchmarks/result.schema.json`. For future measured runs, preserve the timestamped per-peer raw samples in a sibling JSONL file and specify the capture layer and direction in the manifest. Keep run directories outside Git and archive the complete directories with the assessment evidence, including failures. Git revision identifies HEAD, so record the working-tree patch or a clean build identifier when comparisons matter.
 
 Use nearest-rank percentiles, selecting element ceil(p × n / 100) in ascending order with one-based indexing. Use the arithmetic mean and divide directional bytes by measured positive seconds for throughput. Null means unavailable, while zero is an observed numerical value. Foundation fixtures are synthetic and the smoke suite is functional validation.
+
+## Phase 03 arena
+
+Launch the normal menu in each graphical instance. On the host, enter a distinct name and click **Host game**. The default bind address listens on local interfaces. On each client, enter a unique name, the host's actual IP and the same UDP port (default 31853), then click **Join game**. On one machine use `127.0.0.1` for the client IP. The host can click **Start arena** when at least four players are present. Move with WASD or arrows, and hold Shift to sprint.
+
+```bash
+godot --path .
+godot --path . -- --development  # optional for a host with fewer than four players
+```
+
+Run these from the project root. The first two commands are socket-independent. The last set expects a terminal that allows UDP and independent child processes.
+
+```bash
+python3 -m unittest discover -s tests -v
+godot --headless --path . --script res://tests/arena_regression.gd
+python3 tools/smoke.py --players 2 --port 31852
+python3 tools/arena_bench.py --players 4 --repeat 1 --warmup 1 --duration 3 --port 31853
+python3 tools/arena_bench.py --players 1 4 7 10 --repeat 3 --warmup 5 --duration 40 --port 31853
+python3 tools/arena_bench.py --players 4 --workload idle --repeat 1 --port 31853
+```
+
+The short production run checks admission, rosters, spawns, movement, checkpoints, telemetry, removal and shutdown. The matrix uses independent processes on loopback. Add `--render-host` for the same workload with a graphical host. Archive each result directory with the assessment evidence. For Wi-Fi integration, launch the graphical menu on separate devices and use the host's LAN address. Keep those observations separate from scripted localhost benchmark results.

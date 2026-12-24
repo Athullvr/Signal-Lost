@@ -3,6 +3,7 @@ import argparse
 from contextlib import ExitStack
 from datetime import datetime, timezone
 import json
+from pathlib import Path
 import platform
 import shutil
 import subprocess
@@ -106,7 +107,7 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     logs.mkdir(parents=True)
     config = dict(players=players, port=args.port, warmup=args.warmup, duration=args.duration,
                   simulation_hz=args.simulation_hz, input_hz=args.input_hz, snapshot_hz=args.snapshot_hz,
-                  seed=args.seed)
+                  seed=args.seed, workload=args.workload)
     config_path = logs / "config.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
     cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
@@ -117,8 +118,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
         "godot_version": version, "hardware": {"cpu": cpu, "visible_ram_kib": int(
             Path("/proc/meminfo").read_text().splitlines()[0].split()[1])},
         "operating_system": platform.platform(), "topology": "localhost", "player_count": players,
-        "workload": "arena-script-v1", "config": config, "render_host": args.render_host,
-        "duration_seconds": args.duration, "frequencies_hz": dict(
+        "workload": f"arena-{args.workload}-v1", "config": config, "render_host": args.render_host,
+        "duration_seconds": None, "frequencies_hz": dict(
             simulation=args.simulation_hz, input=args.input_hz, snapshot=args.snapshot_hz),
         "metrics": dict.fromkeys(("transport_rtt_ms", "jitter_ms", "application_bytes", "wire_bytes",
                                   "packet_counts", "server_tick_ms", "client_frame_ms")),
@@ -204,6 +205,7 @@ def main():
     parser.add_argument("--duration", type=int, default=40)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--workload", choices=("mixed", "idle"), default="mixed")
     parser.add_argument("--simulation-hz", type=int, default=60)
     parser.add_argument("--input-hz", type=int, default=30)
     parser.add_argument("--snapshot-hz", type=int, default=20)

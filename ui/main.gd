@@ -67,7 +67,7 @@ func _ready() -> void:
 	_status = _label("")
 	_roster = _label("")
 	_view = ArenaView.new()
-	_view.position = Vector2(24, 105)
+	_view.position = Vector2(24, 147)
 	_view.session = session
 	add_child(_view)
 	session.changed.connect(_refresh)

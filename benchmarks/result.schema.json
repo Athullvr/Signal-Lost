@@ -12,7 +12,7 @@
     "operating_system": {"type": "string"},
     "topology": {"type": "string"},
     "player_count": {"type": "integer", "minimum": 1},
-    "duration_seconds": {"type": "number", "minimum": 0},
+    "duration_seconds": {"type": ["number", "null"], "minimum": 0},
     "frequencies_hz": {
       "type": "object",
       "required": ["simulation", "input", "snapshot"],

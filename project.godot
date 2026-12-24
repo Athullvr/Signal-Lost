@@ -10,6 +10,5 @@ renderer/rendering_method="gl_compatibility"
 
 [display]
 window/size/viewport_width=880
-window/size/viewport_height=650
+window/size/viewport_height=675
 window/stretch/mode="canvas_items"
-

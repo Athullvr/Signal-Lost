@@ -27,3 +27,13 @@ Deliver a polished 2D top-down cooperative survival horror game for 4–10 playe
 - Test deterministic generation, collision and authority checks, event replay and recovery, maze connectivity, and round resolution. Exercise a participating host and remote clients through a complete LAN round and validate the supported player counts in the benchmark matrix.
 - Instrument before tuning. Freeze a reproducible baseline, compare equivalent workloads, and retain raw outputs, build identifiers, and configuration. Report localhost and Wi-Fi evidence separately.
 - Label application payload, measured network traffic, transport RTT, and gameplay latency separately. State unavailable metrics and failed runs explicitly. Never fabricate values, promote targets to results, or describe an optimization as beneficial without evidence.
+
+## Development-tool policy
+
+- Use Godot MCP for visual inspection, runtime debugging, scene inspection, and automated interaction.
+- Use screenshot-driven iteration during visual engineering.
+- Never run MCP-managed gameplay sessions concurrently with official network benchmarks.
+- Stop the MCP runtime and verify `McpBridge` autoload removal from `project.godot` before benchmarking or exporting.
+- Preserve the existing Python benchmark harness.
+- Exclude MCP artifacts (such as `.mcp/`) from production exports.
+- Never disable security approval mechanisms merely for convenience.

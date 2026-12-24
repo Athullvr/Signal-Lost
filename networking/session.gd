@@ -41,8 +41,12 @@ var _join_deadline := 0
 func _ready() -> void:
 	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.connected_to_server.connect(_connected)
-	multiplayer.connection_failed.connect(func(): leave("Connection failed. Check the address, port, and free slots.", true))
-	multiplayer.server_disconnected.connect(func(): leave("Host disconnected.", true))
+	multiplayer.connection_failed.connect(func():
+		if peer != null:
+			leave("Connection failed. Check the address, port, and whether the lobby is open or full.", true))
+	multiplayer.server_disconnected.connect(func():
+		if peer != null:
+			leave("Host disconnected.", true))
 	multiplayer.peer_connected.connect(_peer_connected)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
 
@@ -134,7 +138,7 @@ func leave(reason := "Disconnected.", failed := false) -> void:
 	session_ended.emit(reason)
 
 func can_start() -> bool:
-	return hosting and not playing and _pending.is_empty() and roster.size() >= (1 if development else 4)
+	return hosting and not playing and _pending.is_empty() and roster.size() >= (1 if development else 4) and roster.size() <= Protocol.CAPACITY
 
 func start_game() -> bool:
 	if not can_start():
@@ -313,20 +317,7 @@ func _control(data: PackedByteArray) -> void:
 			snapshot_received.emit(tick)
 
 func _admit(id: int, message: Array) -> void:
-	var reason := ""
-	if message.size() != 3 or message[0] != "hello" or message[1] != Protocol.VERSION:
-		reason = "Protocol mismatch. Run the same project build as the host."
-	elif playing:
-		reason = "The arena has already started. Ask the host to open a new lobby."
-	elif roster.size() >= Protocol.CAPACITY:
-		reason = "The lobby is full."
-	elif not message[2] is String or not valid_name(message[2]):
-		reason = "Invalid player name."
-	else:
-		for player_name: String in roster.values():
-			if player_name.nocasecmp_to(message[2]) == 0:
-				reason = "That name is already in use. Choose another name."
-				break
+	var reason := _admission_error(message)
 	if not reason.is_empty():
 		_send_control(id, ["reject", reason])
 		var connection := peer.get_peer(id)
@@ -336,6 +327,20 @@ func _admit(id: int, message: Array) -> void:
 	_pending.erase(id)
 	roster[id] = message[2]
 	_publish_roster()
+
+func _admission_error(message: Array) -> String:
+	if message.size() != 3 or message[0] != "hello" or message[1] != Protocol.VERSION:
+		return "Protocol mismatch. Run the same project build as the host."
+	if playing:
+		return "The arena has already started. Ask the host to open a new lobby."
+	if roster.size() >= Protocol.CAPACITY:
+		return "The lobby is full."
+	if not message[2] is String or not valid_name(message[2]):
+		return "Invalid player name."
+	for player_name: String in roster.values():
+		if player_name.nocasecmp_to(message[2]) == 0:
+			return "That name is already in use. Choose another name."
+	return ""
 
 func _error(message: String) -> void:
 	status = message

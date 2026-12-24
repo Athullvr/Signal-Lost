@@ -20,6 +20,7 @@ var _sample := {}
 var _measuring := false
 var _deadline := 0
 var _seen_snapshots := 0
+var _last_frame_usec := 0
 
 func _ready() -> void:
 	process_physics_priority = -10
@@ -80,27 +81,30 @@ func _physics_process(_delta: float) -> void:
 	if not _started or _finished:
 		return
 	var phase_seconds := float(session.tick) / session.simulation_hz
-	var moving := phase_seconds >= 0.25
 	var segment := 0 if phase_seconds < 2.25 else 1 + floori((phase_seconds - 2.25) / 0.8)
 	# Seed fixes the common first direction; every actor then follows the same
 	# timed direction schedule with an individual sprint phase.
 	var direction_index := posmod(segment + int(_config.seed), DIRECTIONS.size())
 	if segment == 0:
 		direction_index = 0
+	var moving: bool = _config.workload == "mixed" and phase_seconds >= 0.25 and segment % 8 != 7
 	session.direction = DIRECTIONS[direction_index] if moving else Vector2.ZERO
 	session.sprint = (_slot + segment) % 3 != 2
 	if _host and session.tick >= _end_tick():
 		session.moves_enabled = false
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if Time.get_ticks_msec() >= _deadline:
 		_fail("workload deadline expired")
 		return
 	if _host and session.admitted and not _started and session.roster.size() == int(_config.players):
 		if FileAccess.file_exists(_command("start")):
 			session.start_game()
-	if session.telemetry.active and DisplayServer.get_name() != "headless":
-		session.telemetry.frame_ms.append(delta * 1000.0)
+	if DisplayServer.get_name() != "headless":
+		var now := Time.get_ticks_usec()
+		if session.telemetry.active and _last_frame_usec != 0:
+			session.telemetry.frame_ms.append((now - _last_frame_usec) / 1000.0)
+		_last_frame_usec = now
 	if _finished and not _planned_leave and FileAccess.file_exists(_command("close-%d" % _slot)):
 		_planned_leave = true
 		session.leave("benchmark complete")
@@ -139,8 +143,9 @@ func _end_tick() -> int:
 	return roundi((_config.warmup + _config.duration) * session.simulation_hz)
 
 func _write_sample(tick: int) -> void:
-	if _sample.is_empty() or _moved.size() != session.roster.size() or _seen_snapshots < 2:
-		_fail("missing measurement or a player did not move")
+	var expected_moved := session.roster.size() if _config.workload == "mixed" else 0
+	if _sample.is_empty() or _moved.size() != expected_moved or _seen_snapshots < 2:
+		_fail("missing measurement or unexpected actor movement")
 		return
 	if int(session.acks.get(session.local_id, 0)) <= 0:
 		_fail("no processed input acknowledgement")
