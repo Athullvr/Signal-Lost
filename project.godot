@@ -1,0 +1,8 @@
+config_version=5
+
+[application]
+config/name="SIGNAL LOST"
+run/main_scene="res://tests/smoke.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

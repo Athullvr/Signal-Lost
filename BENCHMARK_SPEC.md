@@ -48,3 +48,5 @@ On supported infrastructure, test the seven-peer case with a bounded delay/jitte
 ## Raw results and reporting
 
 Use `benchmarks/results/<utc-date>/<build-id>/<scenario>-<peers>-<run-id>/`. Store a manifest with build or Git ID, engine and OS, host/client hardware and roles, network topology, capture interface, Wi-Fi conditions, scenario and seed, frequencies and tuning, profiling overhead, timestamps, and durations. Keep per-peer time series, event logs, and capture-derived summaries alongside analysis. Keep raw captures locally where collection is permitted and document how to reproduce summaries. Preserve failures and deviations. Report sample sizes, percentile method, environment, deltas against matched baseline runs, and unresolved gaps.
+
+Phase 02 introduces [the result schema](benchmarks/result.schema.json) and the raw-log retention and percentile rules in [the harness guide](tests/README.md). The functional smoke run leaves gameplay metrics null. Synthetic known-value fixtures provide no measured performance evidence.

@@ -1,0 +1,8 @@
+.godot/
+*.translation
+export_presets.local.cfg
+__pycache__/
+*.py[cod]
+*.tmp
+*.swp
+benchmarks/results/

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schema_version", "run_id", "timestamp", "git_revision", "godot_version", "hardware", "operating_system", "topology", "player_count", "duration_seconds", "frequencies_hz", "metrics", "errors", "disconnections", "checks"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "run_id": {"type": "string"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "git_revision": {"type": ["string", "null"]},
+    "godot_version": {"type": ["string", "null"]},
+    "hardware": {"type": "object"},
+    "operating_system": {"type": "string"},
+    "topology": {"type": "string"},
+    "player_count": {"type": "integer", "minimum": 1},
+    "duration_seconds": {"type": "number", "minimum": 0},
+    "frequencies_hz": {
+      "type": "object",
+      "required": ["simulation", "input", "snapshot"],
+      "additionalProperties": {"type": ["number", "null"], "minimum": 0}
+    },
+    "metrics": {
+      "type": "object",
+      "required": ["transport_rtt_ms", "jitter_ms", "application_bytes", "wire_bytes", "packet_counts", "server_tick_ms", "client_frame_ms"],
+      "properties": {
+        "transport_rtt_ms": {"$ref": "#/$defs/samples"},
+        "jitter_ms": {"$ref": "#/$defs/number"},
+        "application_bytes": {"$ref": "#/$defs/directional"},
+        "wire_bytes": {"$ref": "#/$defs/directional"},
+        "packet_counts": {"$ref": "#/$defs/directional"},
+        "server_tick_ms": {"$ref": "#/$defs/samples"},
+        "client_frame_ms": {"$ref": "#/$defs/samples"}
+      }
+    },
+    "errors": {"type": "array", "items": {"type": "string"}},
+    "disconnections": {"type": ["array", "null"], "items": {"type": "integer"}},
+    "checks": {"type": "object", "additionalProperties": {"enum": ["passed", "failed", "blocked"]}}
+  },
+  "$defs": {
+    "number": {"type": ["number", "null"], "minimum": 0},
+    "samples": {"type": ["array", "null"], "items": {"type": "number", "minimum": 0}},
+    "directional": {
+      "type": ["object", "null"],
+      "required": ["upload", "download"],
+      "properties": {
+        "upload": {"type": ["integer", "null"], "minimum": 0},
+        "download": {"type": ["integer", "null"], "minimum": 0}
+      }
+    }
+  }
+}
