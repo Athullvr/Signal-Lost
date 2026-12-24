@@ -22,9 +22,9 @@ def wait_for(peers, predicate, timeout, label):
     while time.monotonic() < deadline:
         if predicate():
             return
-        for slot, process in peers.items():
-            if process.poll() is not None:
-                raise RuntimeError(f"peer {slot} exited with {process.returncode} before {label}")
+        exited = {slot: code for slot, process in peers.items() if (code := process.poll()) is not None}
+        if exited:
+            raise RuntimeError(f"peer exit codes {exited} before {label}")
         time.sleep(0.02)
     raise TimeoutError(f"timed out waiting for {label}")
 

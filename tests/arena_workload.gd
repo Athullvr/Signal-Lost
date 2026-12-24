@@ -246,7 +246,9 @@ func _command(name: String) -> String:
 	return _output.path_join(name)
 
 func _on_ended(reason: String) -> void:
-	if _finished and (_planned_leave or (not _host and reason == "Host disconnected.")):
+	var planned_host_shutdown := not _host and reason == "Host disconnected." \
+		and FileAccess.file_exists(_command("close-0"))
+	if _finished and (_planned_leave or planned_host_shutdown):
 		print("ARENA exit slot=", _slot, " reason=", reason)
 		get_tree().quit(0)
 	else:

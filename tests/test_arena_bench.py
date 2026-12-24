@@ -1,9 +1,10 @@
 import sys
 import unittest
+from unittest.mock import Mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from arena_bench import compare_states, summarize_peer
+from arena_bench import compare_states, summarize_peer, wait_for
 
 
 class ArenaBenchTests(unittest.TestCase):
@@ -18,6 +19,12 @@ class ArenaBenchTests(unittest.TestCase):
         client["checkpoints"]["9"] = {"1": [8, 4], "2": [12, 1]}
         with self.assertRaisesRegex(ValueError, "state disagreement"):
             compare_states([host, client])
+
+    def test_wait_reports_all_observed_exit_codes(self):
+        peers = {1: Mock(**{"poll.return_value": 0}), 0: Mock(**{"poll.return_value": -11}),
+                 2: Mock(**{"poll.return_value": None})}
+        with self.assertRaisesRegex(RuntimeError, r"peer exit codes \{1: 0, 0: -11\} before round expiry"):
+            wait_for(peers, lambda: False, 1, "round expiry")
 
     def test_aggregation_keeps_measurement_layers_separate(self):
         report = summarize_peer({

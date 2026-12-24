@@ -1,6 +1,6 @@
 # SIGNAL LOST progress
 
-**Current phase:** Phase 04A implementation, offline verification and functional localhost runtime acceptance passed. Independent manual graphical multiplayer and physical Wi-Fi validation remain outstanding.
+**Current phase:** Phase 04B core implementation, offline verification and functional localhost hunter acceptance passed. Independent manual graphical multiplayer and physical Wi-Fi validation remain outstanding.
 
 ## Earlier phases
 
@@ -44,6 +44,16 @@ The audit passed all applicable functional checks in six external runs on clean 
 
 The rendered host observed a 16.894 ms frame interval P95 against the provisional 16.67 ms target. The headless seven-player run recorded one client's 40/60 accepted snapshots, and the rendered host accepted 133 inputs against 539 client application sends. The trials still passed the functional gate. Sustained performance and the causes of the observed rate shortfalls remain unassessed.
 
+## Phase 04B hunter handoff
+
+- Implemented host-only patrol, investigation, pursuit, search, capture and recovery. The hunter uses a cached BFS field, grid sight and host-generated sprint noise. The host validates held E rescue, a 45-second captive window, three-second holds and two seconds of immunity after rescue.
+- The normal menu uses protocol v3 with a 12-byte snapshot trailer and reliable capture/rescue state. The arena and procedural workloads keep their v1 and v2 contracts. The opt-in hunter workload exercises real sight, pursuit, host capture and remote rescue with an interrupted hold.
+- Godot `4.7.2.stable.arch_linux.ed1daf0bf` passed 46 hunter assertions, 1,855 procedural assertions and 28 arena assertions. Nine Python regressions passed. Short headless localhost trials passed at 4, 7 and 10 total players with 20 matching hunter and player checkpoints per trial, zero reported player position error, and planned disconnects. Both legacy four-player runs passed. The rendered seven-player retry passed its functional checks, with one all-peer checkpoint, a 16.990 ms frame P95, and one client receiving only two measured snapshots. The earlier rendered run disconnected before expiry. The measured windows used three seconds and primarily covered hold/recovery, so sustained pursuit and update delivery remain uncharacterized. [Phase 04B evidence](benchmarks/PHASE_04B_RUNTIME.md)
+
+## Rendered-host diagnostic
+
+Matched seven-player hunter trials passed with five seconds of warm-up and a nominal 30-second window. The rendered trial had three roughly one-second frame intervals and a 32.6-second wall-clock measurement. The historical severe snapshot deficit occurred before game validation and reduced the shared trace to one tick. Temporary instrumentation reproduced input suppression on two low-throttle ENet sender links with zero game-level input rejections. The first rendered host exit and the exact historical downlink suppression cause remain unresolved. The benchmark now treats unplanned host loss as a failed client exit and reports all exit codes observed during a failed polling pass. [Diagnostic and raw evidence](benchmarks/RENDERED_HOST_DIAGNOSTIC.md)
+
 ## Next action
 
-Record independent manual graphical multiplayer with simultaneous controls, visible remote motion and collision. Complete and archive a full eight-minute seven-player physical Wi-Fi round with device topology, expiry, lobby reset and host shutdown. Phase 04B remains outside the current authorization. [Validation procedure](tests/README.md#phase-04a-procedural-world)
+Run independent manual graphical gameplay, including a lost-target chase, concurrent captives and rescue during a disconnect. Complete and archive a human seven-player physical Wi-Fi session before claiming Wi-Fi acceptance. Phase 04C remains outside the current authorization. [Validation procedure](tests/README.md#phase-04b-hunter)
