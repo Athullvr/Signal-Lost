@@ -43,11 +43,11 @@ func _initialize() -> void:
 	_session.signal_round.lamps[1].charge_ms = 120000
 	_session.signal_round.lamps[1].anchor_ms = Time.get_ticks_msec()
 	root.add_child(_session)
-
+	_session.set_physics_process(false)
+	_session.set_process(false)
 	_view = ArenaView.new()
 	_view.session = _session
 	root.add_child(_view)
-	_view.accept_snapshot(1)
 
 func _place(p1: Vector2, p2: Vector2, hp: Vector2, facing: Vector2, lamp_on := true) -> void:
 	_session.positions[1] = p1
@@ -58,6 +58,9 @@ func _place(p1: Vector2, p2: Vector2, hp: Vector2, facing: Vector2, lamp_on := t
 	_session.signal_round.lamps[1].on = lamp_on
 	_session.signal_round.lamps[1].anchor_ms = Time.get_ticks_msec()
 	_view.accept_snapshot(_session.tick + 1)
+	_view._hunter_from = hp
+	_view._hunter_to = hp
+	_view._from.clear()
 	_session.tick += 1
 
 func _process(_delta: float) -> bool:
@@ -88,8 +91,10 @@ func _process(_delta: float) -> bool:
 	var ep1 := map.center(sr.door_endpoints[1])
 	match _step:
 		0:
+			_session.set_physics_process(false)
+			_session.set_process(false)
 			# 1. Survivor in normally illuminated corridor + terminal + visible hunter slice
-			_place(t0 + Vector2(36, 0), t0 + Vector2(72, 0), t0 + Vector2(115, 0), Vector2.RIGHT, true)
+			_place(t0 + Vector2(36, 0), t0 + Vector2(84, 0), t0 + Vector2(140, 0), Vector2.RIGHT, true)
 			sr.station_state[0] = SignalRound.StationState.WORKING
 			sr.station_work[0] = 180
 			_view._laboratory.refresh_markers()
@@ -115,9 +120,15 @@ func _process(_delta: float) -> bool:
 			_view._sync_lighting_grid(map)
 		3:
 			_save("03-hunter-hidden-closed-door.png")
-			# 4. Captured survivor & rescue presentation
-			_session.hunter_rows[2] = [Hunter.Status.CAPTURED, map.index(Vector2i((r0 / 48.0).floor())), Time.get_ticks_msec() + 34000, 0, ""]
-			_place(r0 + Vector2(-28, 0), r0, t0 + Vector2(300, 0), Vector2.RIGHT, true)
+			# 4. Captured survivor & rescue presentation (place rescuer on valid neighbor floor)
+			var r_floor := r0 + Vector2(48, 0)
+			for step in Maze.DIRECTIONS:
+				var nb := map.coordinates(sr.stations[2].pads[0]) + step
+				if map.floor_at(nb):
+					r_floor = map.center(map.index(nb))
+					break
+			_session.hunter_rows[2] = [Hunter.Status.CAPTURED, sr.stations[2].pads[0], Time.get_ticks_msec() + 34000, 0, ""]
+			_place(r_floor, r0, t0 + Vector2(300, 0), (r0 - r_floor).normalized(), true)
 		4:
 			_save("04-captured-rescue.png")
 			# 5. Cooperative relay interaction (2 operators, rate 3)
@@ -129,17 +140,29 @@ func _process(_delta: float) -> bool:
 			_view._laboratory.refresh_markers()
 		5:
 			_save("05-coop-relay.png")
-			# 6. Locked exit bulkhead
+			# 6. Locked exit bulkhead (stand on valid adjacent floor cell)
+			var g_floor := gate
+			for step in Maze.DIRECTIONS:
+				var nb := map.coordinates(map.exit_cell) + step
+				if map.floor_at(nb):
+					g_floor = map.center(map.index(nb))
+					break
 			sr.exit_unlocked = false
-			_place(gate + Vector2(-36, 0), t0, t0 + Vector2(300, 0), Vector2.RIGHT, true)
+			_place(g_floor, t0, t0 + Vector2(300, 0), (gate - g_floor).normalized(), true)
 			_view._laboratory.refresh_markers()
 		6:
 			_save("06-exit-locked.png")
 			# 7. Unlocked exit bulkhead
+			var g_floor2 := gate
+			for step in Maze.DIRECTIONS:
+				var nb := map.coordinates(map.exit_cell) + step
+				if map.floor_at(nb):
+					g_floor2 = map.center(map.index(nb))
+					break
 			sr.exit_unlocked = true
 			sr.completed_mask = 7
 			sr.fragments = 3
-			_place(gate + Vector2(-36, 0), t0, t0 + Vector2(300, 0), Vector2.RIGHT, true)
+			_place(g_floor2, t0, t0 + Vector2(300, 0), (gate - g_floor2).normalized(), true)
 			_view._laboratory.refresh_markers()
 		7:
 			_save("07-exit-unlocked.png")

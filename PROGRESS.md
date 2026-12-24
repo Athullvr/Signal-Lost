@@ -104,6 +104,14 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Visually verified 5 screenshots (`930×713`, compositor-clamped) on Godot `4.7.2.stable.arch_linux.ed1daf0bf` Intel UHD Compatibility with zero rendering warnings. All Godot/Python regressions passed with zero failures. See [PHASE_05B2_REPORT.md](PHASE_05B2_REPORT.md).
 - **Next action:** On authorization, start **Phase 05B.3 — Flashlight, Wall Occlusion, Visibility, Shadows and Shaders**.
 
+## Phase 05B.4 actors & objective assets handoff
+
+- Created original sprite sheets (`assets/lab/actors/survivor_sheet.png`, `hunter_sheet.png`, `assets/lab/landmarks/landmarks_sheet.png`) via `tools/generate_actor_landmark_assets.py` and documented them in `assets/PROVENANCE.md`.
+- Implemented `ui/lab_actors.gd` (pooled `Sprite2D` technicians & hunter, velocity-driven stride animation, snap/checkpoint/reset helpers, restrained team tints) and `ui/lab_landmarks.gd` (terminal, relay A/B, and locked/unlocked exit bulkhead bound to `marker_material`). Integrated into `ui/arena_view.gd` and `ui/laboratory_view.gd` while keeping headless rendering isolated and all Phase 05B.3 visibility checks intact.
+- Visually verified all 8 screenshots (`930×713`, Intel UHD Compatibility), including visible hunter through the open shortcut doorway and completely hidden hunter when closed.
+- All regressions passed: `actors_landmarks_regression.gd` (14), `lighting_regression.gd` (15), `complete_regression.gd` (1,555), `hunter_regression.gd` (46), `arena_regression.gd` (28), `procedural_regression.gd` (1,855), and Python unit tests (11). See [PHASE_05B4_REPORT.md](PHASE_05B4_REPORT.md).
+- **Next action:** On authorization, start **Phase 05B.5 — Professional Main Menu, Lobby, HUD and Round Outcome Screens**.
+
 ## Phase 05B.3 lighting handoff
 
 - Implemented a Compatibility CanvasItem beam and local visibility against committed maze tiles. Shortcuts update the cached occupancy texture and visibility in the same presentation update. Balanced and Low preserve local geometry and conceal hunter poses through walls.
