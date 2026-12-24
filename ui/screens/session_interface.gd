@@ -9,6 +9,7 @@ const PREFS := "user://display.cfg"
 
 var session: Session
 var view: Node
+var audio: Node
 var development := false
 var hud: Hud
 var start_button: Button
@@ -143,7 +144,10 @@ func _button(parent: Control, text: String, run: Callable) -> Button:
 	button.text = text
 	button.custom_minimum_size.y = 42
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.pressed.connect(run)
+	button.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		run.call())
 	parent.add_child(button)
 	return button
 
@@ -329,9 +333,60 @@ func _build_settings() -> void:
 		_save_preference("interpolate", enabled))
 	body.add_child(interpolate)
 	_rule(body)
+	var master_val := float(_prefs.get_value("audio", "master", 0.85))
+	var sfx_val := float(_prefs.get_value("audio", "sfx", 0.85))
+	var ambient_val := float(_prefs.get_value("audio", "ambient", 0.70))
+	var mute_val := bool(_prefs.get_value("audio", "mute", false))
+	var audio_state := {"master": master_val, "sfx": sfx_val, "ambient": ambient_val, "mute": mute_val}
+	var push_audio := func():
+		if audio != null:
+			audio.apply_settings(audio_state.master, audio_state.sfx, audio_state.ambient, audio_state.mute)
+	push_audio.call()
+	_add_audio_slider(body, "Master volume", master_val, func(v: float):
+		audio_state.master = v
+		_save_audio_pref("master", v)
+		push_audio.call())
+	_add_audio_slider(body, "Effects volume", sfx_val, func(v: float):
+		audio_state.sfx = v
+		_save_audio_pref("sfx", v)
+		push_audio.call())
+	_add_audio_slider(body, "Ambience volume", ambient_val, func(v: float):
+		audio_state.ambient = v
+		_save_audio_pref("ambient", v)
+		push_audio.call())
+	var mute_toggle := CheckButton.new()
+	mute_toggle.text = "Mute all audio"
+	mute_toggle.button_pressed = mute_val
+	mute_toggle.toggled.connect(func(on: bool):
+		audio_state.mute = on
+		_save_audio_pref("mute", on)
+		push_audio.call())
+	body.add_child(mute_toggle)
+	_rule(body)
 	_text(body, "WASD / arrows   Move\nShift   Sprint\nE   Repair, rescue, extract\nF   Flashlight\nEsc   Expedition menu", 16)
 	_focus.settings = graphics
 	_button(body, "Back", _back)
+
+func _add_audio_slider(parent: Control, title: String, initial: float, on_change: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
+	var label := Industrial.label(title, 15, Industrial.MUTED)
+	label.custom_minimum_size.x = 132
+	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = clampf(initial, 0.0, 1.0)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(on_change)
+	row.add_child(slider)
+
+func _save_audio_pref(key: String, value: Variant) -> void:
+	if DisplayServer.get_name() != "headless":
+		_prefs.set_value("audio", key, value)
+		_prefs.save(PREFS)
 
 func _set_quality(low: bool) -> void:
 	view.set_low_lighting(low)

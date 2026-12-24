@@ -14,3 +14,15 @@ All distributed visual assets in `assets/lab/` are original, project-authored as
 
 - `assets/ui/lab-backdrop.png` is an original Signal Lost viewport still. It was rendered from generator-v2 seed 2026 with the existing Phase 05B.2 atlas, Phase 05B.3 beam and Phase 05B.4 original actor art. The staged camera closes in on the open shortcut, with player nameplates omitted. No external screenshot pixels are included.
 - The interface uses the engine's embedded default typeface. Headings use Godot's `FontVariation` emboldening of the same fallback resource. No separate font files are distributed by this stage. Retain the engine's notices for the default Open Sans and embedded fallback fonts when packaging. [Godot font documentation](https://docs.godotengine.org/en/4.7/tutorials/ui/gui_using_fonts.html) · [Godot third-party notices](https://github.com/godotengine/godot/blob/master/COPYRIGHT.txt)
+
+## Phase 05C audio assets
+
+All 26 audio assets under `assets/audio/` (1,004 KiB total) are original, project-authored procedural WAV files synthesized at 22,050 Hz, 16-bit mono PCM using Python stdlib (`wave`, `struct`, `math`, `random`) via `tools/generate_audio_assets.py`. No external recordings, samples, copyrighted game audio, or paid dependencies are included.
+
+| Group | Asset paths | Count | Duration / loop | License |
+| --- | --- | --- | --- | --- |
+| Ambience | `assets/audio/ambience/lab_hum.wav`, `blackout_drone.wav` | 2 | 4.0 s seamless loop (`LOOP_FORWARD`) | Project license (original work) |
+| Footsteps (concrete & metal) | `assets/audio/sfx/step_concrete_0..2.wav`, `step_metal_0..1.wav` | 5 | One-shot variations | Project license (original work) |
+| Hunter | `assets/audio/sfx/hunter_step_0..1.wav`, `hunter_breath.wav`, `hunter_pursue.wav`, `hunter_capture.wav` | 5 | One-shot cues | Project license (original work) |
+| Machinery & world events | `assets/audio/sfx/machinery_loop.wav` (2.0 s loop), `fragment_complete.wav`, `door_servo.wav`, `lamp_click.wav`, `battery_low.wav`, `blackout_drop.wav`, `blackout_restore.wav`, `exit_unlock.wav`, `extracted.wav` | 9 | Loop / one-shot | Project license (original work) |
+| Interface & outcomes | `assets/audio/ui/ui_click.wav`, `countdown_tick.wav`, `outcome_victory.wav`, `outcome_partial.wav`, `outcome_defeat.wav` | 5 | One-shot cues | Project license (original work) |
