@@ -1,7 +1,6 @@
 extends Node
 
 const Session = preload("res://networking/session.gd")
-const Arena = preload("res://gameplay/arena.gd")
 const DIRECTIONS := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 
 var session: Session
@@ -21,11 +20,13 @@ var _measuring := false
 var _deadline := 0
 var _seen_snapshots := 0
 var _last_frame_usec := 0
+var _world_phase := -1
+var _second_started := false
 
 func _ready() -> void:
 	process_physics_priority = -10
 	if arguments.size() != 4:
-		_fail("expected arena-bench CONFIG SLOT OUTPUT")
+		_fail("expected arena-bench or procedural-bench CONFIG SLOT OUTPUT")
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(arguments[1]))
 	if not parsed is Dictionary:
@@ -37,7 +38,10 @@ func _ready() -> void:
 	_output = arguments[3]
 	_deadline = Time.get_ticks_msec() + int((_config.warmup + _config.duration + 35) * 1000)
 	Engine.max_fps = 60
-	session.arena_mode = true
+	session.arena_mode = arguments[0] == "arena-bench"
+	if not session.arena_mode:
+		session.countdown_ms = int(_config.countdown_ms)
+		session.active_ms = int(_config.active_ms)
 	session.simulation_hz = int(_config.simulation_hz)
 	session.input_hz = int(_config.input_hz)
 	session.snapshot_hz = int(_config.snapshot_hz)
@@ -57,6 +61,23 @@ func _ready() -> void:
 		_fail(session.status)
 
 func _on_changed() -> void:
+	if not session.arena_mode:
+		var phase := session.round_state.phase
+		if phase != _world_phase:
+			_world_phase = phase
+			match phase:
+				Session.RoundState.Phase.COUNTDOWN:
+					print("WORLD map round=", session.round_state.id, " digest=", session.world.digest())
+				Session.RoundState.Phase.ACTIVE:
+					if session.round_state.id == 2:
+						print("WORLD active round=2")
+				Session.RoundState.Phase.ROUND_ENDED:
+					if session.round_state.outcome != Session.RoundState.Outcome.TIME_EXPIRED or not _finished:
+						_fail("procedural round ended before measurement or without expiry")
+					print("WORLD expired round=", session.round_state.id)
+				Session.RoundState.Phase.LOBBY:
+					if session.round_state.id == 1 and session.world == null and session.positions.is_empty():
+						print("WORLD reset round=1")
 	if _finished and session.playing:
 		print("ARENA final_roster count=", session.roster.size())
 	if session.admitted and not session.playing:
@@ -68,7 +89,7 @@ func _on_changed() -> void:
 		var distinct := {}
 		for id in session.positions:
 			var point: Vector2 = session.positions[id]
-			if not Arena.valid_position(point) or distinct.has(point):
+			if not session.valid_position(point) or distinct.has(point):
 				_fail("invalid or duplicate spawn")
 				return
 			distinct[point] = true
@@ -98,9 +119,17 @@ func _process(_delta: float) -> void:
 	if Time.get_ticks_msec() >= _deadline:
 		_fail("workload deadline expired")
 		return
-	if _host and session.admitted and not _started and session.roster.size() == int(_config.players):
-		if FileAccess.file_exists(_command("start")):
-			session.start_game()
+	if _host and session.can_start() and session.roster.size() == int(_config.players):
+		if not _started and FileAccess.file_exists(_command("start")):
+			if not session.start_game(-1 if session.arena_mode else int(_config.seed)):
+				_fail(session.status)
+		elif _finished and not session.arena_mode and not _second_started and FileAccess.file_exists(_command("restart")):
+			_second_started = true
+			session.active_ms = Session.RoundState.ACTIVE_MS
+			if not session.start_game((int(_config.seed) + 1) & 0xffffffff):
+				_fail(session.status)
+	if _host and _finished and FileAccess.file_exists(_command("return")):
+		session.return_to_lobby()
 	if DisplayServer.get_name() != "headless":
 		var now := Time.get_ticks_usec()
 		if session.telemetry.active and _last_frame_usec != 0:
@@ -119,7 +148,7 @@ func _on_snapshot(tick: int) -> void:
 		return
 	for id in session.positions:
 		var point: Vector2 = session.positions[id]
-		if not Arena.valid_position(point):
+		if not session.valid_position(point):
 			_fail("invalid authoritative position")
 			return
 		if point.distance_to(_starting_positions[id]) > 1.0:

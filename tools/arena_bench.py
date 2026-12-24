@@ -1,4 +1,4 @@
-"""Run production ENet arena peers and preserve raw samples and validation results."""
+"""Run production ENet arena or procedural-world peers and preserve raw samples and validation results."""
 import argparse
 from contextlib import ExitStack
 from datetime import datetime, timezone
@@ -64,6 +64,20 @@ def compare_states(samples):
             "maximum_position_error_px": maximum}
 
 
+def map_agreement(logs, peers, round_id):
+    prefix = f"WORLD map round={round_id} digest="
+    reported = []
+    for slot in peers:
+        sizes = [line.removeprefix(prefix) for line in text(logs, slot).splitlines()
+                 if line.startswith(prefix)]
+        if len(sizes) != 1 or len(sizes[0]) != 64:
+            raise ValueError(f"missing or duplicate map digest for slot {slot}, round {round_id}")
+        reported.append(sizes[0])
+    if len(set(reported)) != 1:
+        raise ValueError(f"map digest disagreement in round {round_id}")
+    return reported[0]
+
+
 def summarize_peer(raw):
     elapsed = raw["duration_seconds"]
     if elapsed <= 0 or raw["errors"] or raw["disconnections"]:
@@ -103,11 +117,13 @@ def summarize_peer(raw):
 def run_once(args, engine, version, revision, dirty, players, repeat):
     timestamp = datetime.now(timezone.utc)
     run_id = uuid.uuid4().hex
-    logs = ROOT / "benchmarks/results" / timestamp.date().isoformat() / revision / f"arena-{players}-{run_id}"
+    logs = ROOT / "benchmarks/results" / timestamp.date().isoformat() / revision / f"{args.world}-{players}-{run_id}"
     logs.mkdir(parents=True)
     config = dict(players=players, port=args.port, warmup=args.warmup, duration=args.duration,
                   simulation_hz=args.simulation_hz, input_hz=args.input_hz, snapshot_hz=args.snapshot_hz,
                   seed=args.seed, workload=args.workload)
+    if args.world == "procedural":
+        config.update(countdown_ms=600, active_ms=round((args.warmup + args.duration + 4) * 1000))
     config_path = logs / "config.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
     cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
@@ -118,7 +134,7 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
         "godot_version": version, "hardware": {"cpu": cpu, "visible_ram_kib": int(
             Path("/proc/meminfo").read_text().splitlines()[0].split()[1])},
         "operating_system": platform.platform(), "topology": "localhost", "player_count": players,
-        "workload": f"arena-{args.workload}-v1", "config": config, "render_host": args.render_host,
+        "workload": f"{args.world}-{args.workload}-v1", "config": config, "render_host": args.render_host,
         "duration_seconds": None, "frequencies_hz": dict(
             simulation=args.simulation_hz, input=args.input_hz, snapshot=args.snapshot_hz),
         "metrics": dict.fromkeys(("transport_rtt_ms", "jitter_ms", "application_bytes", "wire_bytes",
@@ -127,6 +143,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
         "checks": dict.fromkeys(("roster", "movement_and_convergence", "instrumentation",
                                  "client_disconnect", "host_disconnect"), "blocked"),
     }
+    if args.world == "procedural":
+        result["checks"].update(map_agreement="blocked", round_lifecycle="blocked")
     stage = "roster"
     try:
         with ExitStack() as stack:
@@ -134,7 +152,7 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                 display = [] if slot == 0 and args.render_host else ["--headless"]
                 command = [engine, *display, "--path", str(ROOT), "--log-file",
                            str(logs / f"peer-{slot}.engine.log"), "--",
-                           "arena-bench", str(config_path), str(slot), str(logs)]
+                           f"{args.world}-bench", str(config_path), str(slot), str(logs)]
                 return launch(stack, command, logs, f"peer-{slot}")
 
             peers = {0: start(0)}
@@ -169,6 +187,25 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                 if key in host:
                     result["metrics"][key] = host[key]
             result["checks"][stage] = "passed"
+            if args.world == "procedural":
+                stage = "map_agreement"
+                first_digest = map_agreement(logs, peers, 1)
+                result["checks"][stage] = "passed"
+                stage = "round_lifecycle"
+
+                def all_logged(marker):
+                    return all(marker in text(logs, slot) for slot in peers)
+
+                wait_for(peers, lambda: all_logged("WORLD expired round=1"), 12, "round expiry")
+                (logs / "return").touch()
+                wait_for(peers, lambda: all_logged("WORLD reset round=1"), 8, "round reset")
+                (logs / "restart").touch()
+                wait_for(peers, lambda: all_logged("WORLD active round=2"), 12, "second round")
+                second_digest = map_agreement(logs, peers, 2)
+                if first_digest == second_digest:
+                    raise ValueError("restarted round reused the first map digest")
+                result["map_digests"] = [first_digest, second_digest]
+                result["checks"][stage] = "passed"
             if players > 1:
                 stage = "client_disconnect"
                 (logs / "close-1").touch()
@@ -205,6 +242,7 @@ def main():
     parser.add_argument("--duration", type=int, default=40)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--world", choices=("arena", "procedural"), default="arena")
     parser.add_argument("--workload", choices=("mixed", "idle"), default="mixed")
     parser.add_argument("--simulation-hz", type=int, default=60)
     parser.add_argument("--input-hz", type=int, default=30)
@@ -215,6 +253,8 @@ def main():
             and 1 <= args.repeat <= 10 and 20 <= args.simulation_hz <= 120
             and 1 <= args.input_hz <= args.simulation_hz and 5 <= args.snapshot_hz <= args.simulation_hz):
         parser.error("invalid port, duration, repeat count, or frequencies")
+    if args.world == "procedural" and not 0 <= args.seed <= 0xffffffff:
+        parser.error("procedural map seed must fit an unsigned 32-bit integer")
     engine = shutil.which(args.godot)
     if engine is None:
         parser.error("Godot executable is missing")

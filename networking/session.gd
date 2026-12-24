@@ -493,6 +493,9 @@ func _control(data: PackedByteArray) -> void:
 	var message: Variant = bytes_to_var(data)
 	if not message is Array or message.is_empty():
 		return
+	_handle_control_message(sender, message)
+
+func _handle_control_message(sender: int, message: Array) -> void:
 	if hosting:
 		if _pending.has(sender):
 			_admit(sender, message)
