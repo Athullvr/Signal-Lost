@@ -90,3 +90,8 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - [Visual design](PHASE_05A_VISUAL_DESIGN.md) specifies the laboratory art direction, Compatibility rendering and LOS, player and hunter presentation, menu and HUD, local audio, asset provenance and performance gates. Production scripts and scenes were left as found.
 - Captured [the menu](docs/visual-baseline/01-menu.png), [two-peer localhost development lobby](docs/visual-baseline/09-multiplayer-lobby.png), and an accelerated solo scenario with [terminal interaction](docs/visual-baseline/05-terminal-working.png), [blackout](docs/visual-baseline/06-blackout-lamp-off.png), and [timeout](docs/visual-baseline/08-time-expired.png) on Godot 4.7.2 Compatibility and Intel UHD Graphics. The 930×713 captures are a presentation baseline. Independent graphical multiplayer and physical Wi-Fi validation remain pending.
 - When Phase 05B is authorized, start with the representative 48 px laboratory tile, wall treatment and occluded beam, and compare screenshots before expanding across the generated map. The 1080p performance target still requires measurement.
+
+## Phase 05B.1 visual reference handoff
+
+- Reviewed the four unique user reference images in `visual_refernce/` and all nine Phase 05A baseline viewport captures. The [implementation plan](PHASE_05B_IMPLEMENTATION_PLAN.md) assigns ownership, dependencies and measurable gates to 05B.2–05B.7.
+- Start with 05B.2 when authorized. Prove the wall, floor and prop treatment on a pinned laboratory seed before lighting integration. This review changed only documentation.
