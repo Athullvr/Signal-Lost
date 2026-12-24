@@ -293,6 +293,32 @@ func reset_state() -> void:
 	_nav_map = null
 	_nav_rev = -1
 	stop_all()
+	_stop_outcome()
+
+# The outcome cue outlives stop_all() while its screen is up, and ends with it.
+func _stop_outcome() -> void:
+	if _ui_player != null and _ui_player.stream != null and _ui_player.stream in [
+			_streams.get("outcome_victory"), _streams.get("outcome_partial"), _streams.get("outcome_defeat")]:
+		_ui_player.stop()
+
+# Playbacks still active at engine exit leak. Freeing the players releases them;
+# stop() alone does not when the application quits in the same frame.
+func shutdown() -> void:
+	_enabled = false
+	for child in get_children():
+		if child is AudioStreamPlayer or child is AudioStreamPlayer2D:
+			child.stop()
+			child.free()
+	_ambience_hum = null
+	_ambience_drone = null
+	_ui_player = null
+	_personal_player = null
+	_spatial_pool.clear()
+	_machinery_pool.clear()
+	_streams.clear()
+
+func _exit_tree() -> void:
+	shutdown()
 
 func stop_all() -> void:
 	if not _enabled:
@@ -360,10 +386,10 @@ func handle_phase_change(phase: int, sr: SignalRound, rows: Dictionary, local_id
 	elif phase == RoundState.Phase.ROUND_ENDED:
 		if _last_phase != RoundState.Phase.ROUND_ENDED:
 			stop_all()
-			var outcome := str(summary.get("outcome", ""))
-			if outcome == "VICTORY":
+			var outcome := int(summary.get("outcome", RoundState.Outcome.NONE))
+			if outcome == RoundState.Outcome.VICTORY:
 				play_ui("outcome_victory")
-			elif outcome == "PARTIAL_ESCAPE":
+			elif outcome == RoundState.Outcome.PARTIAL_ESCAPE:
 				play_ui("outcome_partial")
 			else:
 				play_ui("outcome_defeat")

@@ -134,3 +134,10 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Preserved `gameplay/`, `networking/`, `project.godot`, ENet configuration, send frequencies, and the Python benchmark harness. Verified `McpBridge` absent from `project.godot`.
 - Passed all regressions: `audio_regression.gd` (50), `interface_regression.gd` (22), `actors_landmarks_regression.gd` (14), `lighting_regression.gd` (15), `complete_regression.gd` (1,555), `hunter_regression.gd` (46), `arena_regression.gd` (28), `procedural_regression.gd` (1,855), Python unit tests (11), headless boot, and graphical Compatibility launch (`godot --path . --quit-after 30`, exit 0, zero script/audio errors). Note: initialization passed; subjective audio listening requires manual verification. See [PHASE_05C_REPORT.md](PHASE_05C_REPORT.md).
 - **Next action:** Consolidated Phase 05B.7 validation (manual listening pass + multiplayer visual/audio acceptance check) before Phase 06 networking optimization.
+
+## Phase 05D handoff (2026-12-25)
+
+- Added cosmetic sector identities (`ui/lab_sectors.gd`), local effects and transitions (`ui/lab_effects.gd`), an original prop atlas and `tests/environment_regression.gd`. No gameplay, protocol or configuration changes. Details and evidence: [PHASE_05D_REPORT.md](PHASE_05D_REPORT.md).
+- Evidence: all Godot suites and 11 Python tests pass; Compatibility launch in Balanced and Low; localhost host + guest round with no script errors; median frame cost about 0.16–0.23 ms in one static uncapped scene.
+- Open: manual in-motion visual review and listening pass; multiplayer performance matrix; graphical bench render load changed by the new effects.
+- Next action: consolidated Phase 05 validation (two-machine play with visual and audio acceptance). Phase 06 not started.

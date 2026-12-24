@@ -129,8 +129,15 @@ func _initialize() -> void:
 
 	# Round outcomes
 	audio.triggered_events.clear()
-	audio.handle_phase_change(RoundState.Phase.ROUND_ENDED, sr, rows, 1, map, 1, {"outcome": "VICTORY"}, 1000, 1000)
+	audio.handle_phase_change(RoundState.Phase.ROUND_ENDED, sr, rows, 1, map, 1, {"outcome": RoundState.Outcome.VICTORY}, 1000, 1000)
 	_check(audio.triggered_events.has("ui:outcome_victory"), "victory outcome cue")
+	# The authoritative outcome is an enum; every value needs its own cue.
+	for pair: Array in [[RoundState.Outcome.PARTIAL_ESCAPE, "ui:outcome_partial"],
+			[RoundState.Outcome.DEFEAT, "ui:outcome_defeat"], [RoundState.Outcome.TIME_EXPIRED, "ui:outcome_defeat"]]:
+		audio.handle_phase_change(RoundState.Phase.LOBBY, sr, rows, 1, map, 1, {}, 1000, 1000)
+		audio.triggered_events.clear()
+		audio.handle_phase_change(RoundState.Phase.ROUND_ENDED, sr, rows, 1, map, 1, {"outcome": pair[0]}, 1000, 1000)
+		_check(audio.triggered_events == [pair[1]], "enum outcome cue " + pair[1])
 
 	# Disconnected actor removal from step tracking
 	audio.reset_state()

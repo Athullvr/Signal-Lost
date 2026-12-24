@@ -178,7 +178,7 @@ func _build_menu() -> void:
 	_focus.menu = _button(body, "Host Session", func(): open_route("host"))
 	_button(body, "Join Session", func(): open_route("join"))
 	_button(body, "Settings", func(): _open_settings())
-	_button(body, "Exit Game", func(): get_tree().quit())
+	_button(body, "Exit Game", func(): get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST))
 
 func _build_connection(host: bool) -> void:
 	var key := "host" if host else "join"

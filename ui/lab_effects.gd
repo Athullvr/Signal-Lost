@@ -221,16 +221,16 @@ func _draw_dust() -> void:
 		var drift := Vector2(3.5 + float(i % 5), -1.5 - float(i % 3)) * _time
 		drift.y += sin(_time * 0.6 + float(i)) * 6.0
 		var point := origin + (_dust[i] + drift - origin).posmod(DUST_BOX)
-		var size := 1.2 + float(i % 3) * 0.6
-		draw_rect(Rect2(point, Vector2(size, size)), Color(0.93, 0.94, 0.86, 0.34 + float(i % 4) * 0.09))
+		var size := 1.5 + float(i % 3) * 0.6
+		draw_rect(Rect2(point, Vector2(size, size)), Color(0.93, 0.94, 0.86, 0.48 + float(i % 4) * 0.1))
 
 func _draw_steam(source: Vector2, salt: int) -> void:
 	for i in range(PUFFS):
 		var t := fposmod(_time * 0.28 + float(i) / PUFFS + float(salt) * 0.31, 1.0)
 		var point := source + Vector2(sin(t * 5.0 + i) * 6.0, t * 22.0 - 4.0)
-		var size := 14.0 + t * 30.0
+		var size := 18.0 + t * 34.0
 		draw_texture_rect(_puff, Rect2(point - Vector2.ONE * size * 0.5, Vector2.ONE * size), false,
-			Color(0.88, 0.97, 0.95, sin(t * PI) * 0.55))
+			Color(0.88, 0.97, 0.95, sin(t * PI) * 0.72))
 
 func _draw_sparks(source: Vector2, period: float, offset: float, count: int) -> void:
 	var clock := _time + offset

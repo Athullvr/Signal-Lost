@@ -41,6 +41,7 @@ var _signal_round: SignalRound
 var _atlas: Texture2D
 var _sector_atlas: Texture2D
 var sectors: Sectors
+var _tint_mesh: ArrayMesh
 var _tileset: TileSet
 var _floor_layer: TileMapLayer
 var _detail_layer: OverlayLayer
@@ -223,6 +224,7 @@ func _rebuild_full_layers() -> void:
 	_props.clear()
 	_pipes.clear()
 	sectors = Sectors.build(_map, _signal_round)
+	_rebuild_tints()
 	for y in range(_map.height):
 		for x in range(_map.width):
 			var p := Vector2i(x, y)
@@ -313,9 +315,8 @@ func _draw_details(canvas: CanvasItem) -> void:
 	if _map == null or not _has_art:
 		return
 	var unit := Vector2.ONE * Maze.CELL_SIZE
-	for room: Dictionary in sectors.rooms:
-		for cell: int in room.cells:
-			canvas.draw_rect(Rect2(Vector2(_map.coordinates(cell)) * unit, unit), Sectors.TINTS[room.sector])
+	if _tint_mesh != null:
+		canvas.draw_mesh(_tint_mesh, null)
 	for ao: Dictionary in _ao_edges:
 		canvas.draw_texture_rect_region(_atlas, Rect2(ao.pos, unit), _region_rect(ao.col, 3))
 	for d: Dictionary in _decals:
@@ -325,6 +326,59 @@ func _draw_details(canvas: CanvasItem) -> void:
 	for prop: Dictionary in _props:
 		canvas.draw_texture_rect_region(_atlas, Rect2(prop.pos, unit), _region_rect(prop.col, 5))
 	_draw_sectors(canvas)
+
+# Corner colors average the floor cells meeting there, so tints feather into
+# neighbouring sectors and corridors instead of ending on a tile edge.
+func _rebuild_tints() -> void:
+	_tint_mesh = null
+	var vertices := PackedVector2Array()
+	var vertex_colors := PackedColorArray()
+	var corners := {}
+	for y in range(_map.height):
+		for x in range(_map.width):
+			var p := Vector2i(x, y)
+			if not _map.floor_at(p):
+				continue
+			var quad := PackedVector2Array()
+			var colors := PackedColorArray()
+			var visible_alpha := 0.0
+			for offset: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var corner := p + offset
+				if not corners.has(corner):
+					corners[corner] = _corner_tint(corner)
+				quad.append(Vector2(corner) * TILE)
+				colors.append(corners[corner])
+				visible_alpha += corners[corner].a
+			if visible_alpha > 0.0:
+				for i: int in [0, 1, 2, 0, 2, 3]:
+					vertices.append(quad[i])
+					vertex_colors.append(colors[i])
+	if vertices.is_empty():
+		return
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = vertex_colors
+	_tint_mesh = ArrayMesh.new()
+	_tint_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+func _corner_tint(corner: Vector2i) -> Color:
+	var sum := Vector3.ZERO
+	var alpha := 0.0
+	var floors := 0
+	for offset: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]:
+		var p := corner + offset
+		if not _map.floor_at(p):
+			continue
+		floors += 1
+		var cell := _map.index(p)
+		if sectors.room_cells.has(cell):
+			var tint: Color = Sectors.TINTS[sectors.room_cells[cell]]
+			sum += Vector3(tint.r, tint.g, tint.b) * tint.a
+			alpha += tint.a
+	if alpha <= 0.0:
+		return Color(0, 0, 0, 0)
+	return Color(sum.x / alpha, sum.y / alpha, sum.z / alpha, alpha / floors)
 
 func _draw_sectors(canvas: CanvasItem) -> void:
 	if _sector_atlas == null:

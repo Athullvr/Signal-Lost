@@ -309,6 +309,27 @@ def shared(col):
         shards(STEEL, 8)
 
 
+def contact_shadow():
+    """Bake a soft drop shadow (away from the wall) under the current frame."""
+    alpha = [[pix[((oy + y) * W + ox + x) * 4 + 3] for x in range(F)] for y in range(F)]
+    for y in range(1, F - 1):
+        for x in range(1, F - 1):
+            total = 0
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    sx, sy = x + dx - 2, y + dy - 4
+                    if 0 <= sx < F and 0 <= sy < F:
+                        total += alpha[sy][sx]
+            shade_a = int(total / 25 * 0.6)
+            own = alpha[y][x] / 255
+            out = own + shade_a / 255 * (1 - own)
+            if shade_a and out > 0:
+                i = ((oy + y) * W + ox + x) * 4
+                for k in range(3):
+                    pix[i + k] = int(pix[i + k] * own / out)
+                pix[i + 3] = int(out * 255)
+
+
 def chunk(tag, data):
     return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
@@ -317,6 +338,8 @@ for row, painter in enumerate((research, containment, electrical, medical, stora
     for column in range(COLS):
         ox, oy = column * F, row * F
         painter(column)
+        if row < 5 and column < 4:
+            contact_shadow()
 raw = b"".join(b"\0" + bytes(pix[y * W * 4:(y + 1) * W * 4]) for y in range(H))
 OUT.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))

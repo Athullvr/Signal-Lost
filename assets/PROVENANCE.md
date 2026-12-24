@@ -26,3 +26,9 @@ All 26 audio assets under `assets/audio/` (1,004 KiB total) are original, projec
 | Hunter | `assets/audio/sfx/hunter_step_0..1.wav`, `hunter_breath.wav`, `hunter_pursue.wav`, `hunter_capture.wav` | 5 | One-shot cues | Project license (original work) |
 | Machinery & world events | `assets/audio/sfx/machinery_loop.wav` (2.0 s loop), `fragment_complete.wav`, `door_servo.wav`, `lamp_click.wav`, `battery_low.wav`, `blackout_drop.wav`, `blackout_restore.wav`, `exit_unlock.wav`, `extracted.wav` | 9 | Loop / one-shot | Project license (original work) |
 | Interface & outcomes | `assets/audio/ui/ui_click.wav`, `countdown_tick.wav`, `outcome_victory.wav`, `outcome_partial.wav`, `outcome_defeat.wav` | 5 | One-shot cues | Project license (original work) |
+
+## Phase 05D sector props
+
+| Asset path | Author / origin | Generator / date | License | Notes |
+| --- | --- | --- | --- | --- |
+| `assets/lab/environment/sector_props.png` | SIGNAL LOST project (original procedural raster) | `tools/generate_sector_props.py` (Python stdlib), 2026-12-25 | Project license (original work) | 288×288 RGBA, 36 frames of 48 px: five sector rows of wall props and floor details plus one row of shared floor markings. No reference-image pixels. |

@@ -38,6 +38,8 @@ func _ready() -> void:
 	add_child(_view)
 	_audio = LabAudio.new()
 	add_child(_audio)
+	# Release audio before the engine tears down; see LabAudio.shutdown().
+	get_tree().auto_accept_quit = false
 	var canvas := CanvasLayer.new()
 	canvas.layer = 10
 	add_child(canvas)
@@ -52,7 +54,7 @@ func _ready() -> void:
 		if _audio != null:
 			_audio.handle_phase_change(session.round_state.phase, session.signal_round,
 				session.hunter_rows, session.local_id, session.world, session.map_revision,
-				session.complete_summary, Time.get_ticks_msec(), session.round_state.deadline_ms))
+				{"outcome": session.round_state.outcome}, Time.get_ticks_msec(), session.round_state.deadline_ms))
 	session.snapshot_received.connect(_view.accept_snapshot)
 	session.complete_changed.connect(func(kind: String):
 		if _audio != null:
@@ -66,6 +68,15 @@ func _ready() -> void:
 		if _audio != null:
 			_audio.reset_state())
 	_view.accept_snapshot(session.tick)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _interface != null:
+		quit_game()
+
+func quit_game() -> void:
+	if _audio != null:
+		_audio.shutdown()
+	get_tree().quit()
 
 func _process(delta: float) -> void:
 	if _interface == null:

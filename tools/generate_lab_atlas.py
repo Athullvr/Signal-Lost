@@ -138,13 +138,13 @@ def concrete_tile(variant: int) -> list[list[list[int]]]:
         for x in range(TILE):
             n = fbm(x, y, seed)
             grit = (hash2d(x, y, seed + 99) - 0.5) * 0.14
-            t = 0.25 + n * 0.55 + grit
+            t = 0.32 + n * 0.42 + grit * 0.8
             col = mix(CONCRETE_DARK, CONCRETE_LIGHT, t)
             # Subtle tile border expansion joint
             if x == 0 or y == 0:
-                col = mix(col, (22, 26, 28), 0.72)
+                col = mix(col, (22, 26, 28), 0.26)
             elif x == TILE - 1 or y == TILE - 1:
-                col = mix(col, CONCRETE_LIGHT, 0.14)
+                col = mix(col, CONCRETE_LIGHT, 0.04)
             set_px(tile, x, y, col, 255)
     # Variant details
     if variant == 1:
@@ -152,8 +152,8 @@ def concrete_tile(variant: int) -> list[list[list[int]]]:
         draw_line(tile, 22, 19, 34, 15, (22, 26, 28), 0.20, 0.7)
     elif variant == 2:
         for y in range(TILE):
-            blend_px(tile, 24, y, (26, 30, 33), 0.55)
-            blend_px(tile, 25, y, CONCRETE_LIGHT, 0.18)
+            blend_px(tile, 24, y, (26, 30, 33), 0.24)
+            blend_px(tile, 25, y, CONCRETE_LIGHT, 0.07)
     elif variant == 3:
         for y in range(TILE):
             for x in range(TILE):
@@ -172,9 +172,9 @@ def metal_tile(variant: int) -> list[list[list[int]]]:
             n = fbm(x, y, seed + 7)
             col = mix(METAL_DARK, METAL_HI, 0.32 + n * 0.36 + brush)
             if x in (0, TILE - 1) or y in (0, TILE - 1):
-                col = mix(col, (18, 22, 24), 0.82)
+                col = mix(col, (18, 22, 24), 0.38)
             elif x == 1 or y == 1:
-                col = mix(col, METAL_HI, 0.30)
+                col = mix(col, METAL_HI, 0.12)
             set_px(tile, x, y, col, 255)
     # Corner rivets
     for rx, ry in ((5, 5), (TILE - 6, 5), (5, TILE - 6), (TILE - 6, TILE - 6)):
