@@ -74,6 +74,11 @@ func _ready() -> void:
 	_marker_layer.z_index = 4
 	add_child(_marker_layer)
 	_has_art = true
+	if _map != null:
+		_rebuild_full_layers()
+		_detail_layer.queue_redraw()
+		_marker_layer.queue_redraw()
+		queue_redraw()
 
 func _build_tileset() -> void:
 	_tileset = TileSet.new()
@@ -245,7 +250,7 @@ func _maybe_add_detail(cell: int, p: Vector2i) -> void:
 	var pos := Vector2(p) * TILE
 	var h := _cell_hash(cell, COSMETIC_SALT + 97)
 	var deg := _map.degree(cell)
-	if deg >= 3 and not _map.floor_at(p + Vector2i.UP) and (h % 9) == 0:
+	if deg >= 3 and not _map.floor_at(p + Vector2i.UP) and (h % 5) == 0:
 		_props.append({"pos": pos, "col": h % 6})
 		return
 	if (h % 5) == 0:

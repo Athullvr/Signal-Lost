@@ -33,10 +33,10 @@ func _setup_seed(seed_val: int, players: int) -> void:
 	_sr = SignalRound.new(_map, roster, 60, 1, desc, _map.digest(), 0)
 	_lab.show_map(_map, _sr.map_revision, _sr)
 
-func _process(_delta: float) -> void:
+func _process(_delta: float) -> bool:
 	_wait += 1
 	if _wait < 4:
-		return
+		return false
 	_wait = 0
 	match _step:
 		0:
@@ -75,8 +75,9 @@ func _process(_delta: float) -> void:
 			_save("05-room-seed42-7p.png")
 			print("CAPTURE_05B2 DONE")
 			quit(0)
-			return
+			return true
 	_step += 1
+	return false
 
 func _save(filename: String) -> void:
 	var img := root.get_texture().get_image()

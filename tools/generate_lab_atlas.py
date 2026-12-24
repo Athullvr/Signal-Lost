@@ -148,8 +148,8 @@ def concrete_tile(variant: int) -> list[list[list[int]]]:
             set_px(tile, x, y, col, 255)
     # Variant details
     if variant == 1:
-        draw_line(tile, 8, 6, 22, 19, (22, 26, 28), 0.65, 1.0)
-        draw_line(tile, 22, 19, 34, 15, (22, 26, 28), 0.45, 0.8)
+        draw_line(tile, 8, 6, 22, 19, (22, 26, 28), 0.28, 0.9)
+        draw_line(tile, 22, 19, 34, 15, (22, 26, 28), 0.20, 0.7)
     elif variant == 2:
         for y in range(TILE):
             blend_px(tile, 24, y, (26, 30, 33), 0.55)
