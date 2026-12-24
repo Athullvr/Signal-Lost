@@ -22,10 +22,13 @@ var _local_facing := Vector2.RIGHT
 var _last_map_rev := -1
 var _lighting: Node
 var _actors: LabActors
+var _effects: Node2D
 
 func set_low_lighting(enabled: bool) -> void:
 	if _lighting != null:
 		_lighting.set_low_quality(enabled)
+	if _effects != null:
+		_effects.set_low_quality(enabled)
 
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
@@ -39,6 +42,12 @@ func _ready() -> void:
 	_actors = LabActors.new()
 	_actors.z_index = 1
 	add_child(_actors)
+	if _lighting != null:
+		_effects = load("res://ui/lab_effects.gd").new()
+		_effects.z_index = 5
+		_effects.material = _lighting.marker_material
+		_effects.set_low_quality(OS.get_cmdline_user_args().has("--low-lighting"))
+		add_child(_effects)
 	_camera = Camera2D.new()
 	_camera.enabled = false
 	add_child(_camera)
@@ -64,6 +73,8 @@ func accept_snapshot(tick: int) -> void:
 		_has_hunter = false
 		if _actors != null:
 			_actors.reset_all()
+		if _effects != null:
+			_effects.reset()
 		return
 	if session.direction.length_squared() > 0.01:
 		_local_facing = session.direction.normalized()
@@ -96,6 +107,8 @@ func _accept_hunter_event(kind: String, ids: Array) -> void:
 		if _actors != null and session.positions.has(id):
 			_actors.reset_player(id, session.positions[id])
 	if kind == "checkpoint":
+		if _effects != null:
+			_effects.rebaseline()
 		_hunter_from = _hunter_to
 		if _actors != null:
 			_actors.reset_hunter(_hunter_to)
@@ -103,6 +116,8 @@ func _accept_hunter_event(kind: String, ids: Array) -> void:
 func _accept_complete_event(_kind: String) -> void:
 	if session.door_recovery_frozen:
 		return
+	if _effects != null and _kind == "checkpoint":
+		_effects.rebaseline()
 	_laboratory.show_map(session.world, session.map_revision, session.signal_round)
 	_sync_lighting_grid(session.world)
 	_laboratory.refresh_markers()
@@ -172,6 +187,9 @@ func _process(delta: float) -> void:
 			_actors.hide_unused_players(seen)
 			var h_point := _hunter_draw_position()
 			_actors.sync_hunter(h_point, _hunter_facing, _has_hunter and _actor_visible(h_point, _hunter_to), delta)
+		if _effects != null:
+			_effects.update_effects(session.world if _laboratory.visible else null, session.signal_round,
+				_laboratory.sectors, session.hunter_rows, session.positions, session.local_id, delta)
 		queue_redraw()
 
 func _position(id: int) -> Vector2:

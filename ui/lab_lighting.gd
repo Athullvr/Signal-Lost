@@ -94,7 +94,11 @@ func update_view(point: Vector2, facing: Vector2, state: SignalRound, id: int,
 	_update_material_pose(world_material, world_offset)
 	_update_material_pose(marker_material, world_offset)
 	world_material.set_shader_parameter("blackout", _blackout)
-	world_material.set_shader_parameter("charge_gain", 0.78 if _band == 1 else 1.0)
+	var gain := 0.78 if _band == 1 else 1.0
+	if _band == 1 and not _low_quality:
+		# Slow, shallow sag as a failing-battery cue; presentation only.
+		gain -= 0.12 * pow(maxf(0.0, sin(now * 0.0031)), 10.0)
+	world_material.set_shader_parameter("charge_gain", gain)
 	world_material.set_shader_parameter("fixture_a", _fixture_a)
 	world_material.set_shader_parameter("fixture_b", _fixture_b)
 	var fixture_gain := _blackout if emergency_pools else 1.0

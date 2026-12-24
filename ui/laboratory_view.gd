@@ -3,12 +3,14 @@ extends Node2D
 const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 const LabLandmarks = preload("res://ui/lab_landmarks.gd")
+const Sectors = preload("res://ui/lab_sectors.gd")
 
 const ATLAS_PATH := "res://assets/lab/environment/lab_atlas.png"
 const TILE := 48
 const GUTTER := 4
 const PITCH := 56
 const COSMETIC_SALT := 0x51a70b
+const SECTOR_PATH := "res://assets/lab/environment/sector_props.png"
 const VOID_COLOR := Color("#080B0D")
 
 # Themes reserve stable IDs. A palette enables this renderer for a theme.
@@ -37,6 +39,8 @@ var _map: Maze
 var _revision := -1
 var _signal_round: SignalRound
 var _atlas: Texture2D
+var _sector_atlas: Texture2D
+var sectors: Sectors
 var _tileset: TileSet
 var _floor_layer: TileMapLayer
 var _detail_layer: OverlayLayer
@@ -57,6 +61,7 @@ func _ready() -> void:
 		_atlas = load(ATLAS_PATH)
 	if _atlas == null:
 		return
+	_sector_atlas = load(SECTOR_PATH)
 	_build_tileset()
 	_floor_layer = TileMapLayer.new()
 	_floor_layer.tile_set = _tileset
@@ -131,6 +136,7 @@ func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> voi
 		_props.clear()
 		_ao_edges.clear()
 		_pipes.clear()
+		sectors = null
 		if _landmarks != null:
 			_landmarks.update_state(null, null)
 		_detail_layer.queue_redraw()
@@ -216,6 +222,7 @@ func _rebuild_full_layers() -> void:
 	_decals.clear()
 	_props.clear()
 	_pipes.clear()
+	sectors = Sectors.build(_map, _signal_round)
 	for y in range(_map.height):
 		for x in range(_map.width):
 			var p := Vector2i(x, y)
@@ -267,7 +274,7 @@ func _rebuild_ao_edges() -> void:
 				_ao_edges.append({"pos": pos, "col": 7})
 
 func _maybe_add_detail(cell: int, p: Vector2i) -> void:
-	if _is_reserved(cell):
+	if _is_reserved(cell) or sectors.room_cells.has(cell):
 		return
 	var pos := Vector2(p) * TILE
 	var h := _cell_hash(cell, COSMETIC_SALT + 97)
@@ -306,6 +313,9 @@ func _draw_details(canvas: CanvasItem) -> void:
 	if _map == null or not _has_art:
 		return
 	var unit := Vector2.ONE * Maze.CELL_SIZE
+	for room: Dictionary in sectors.rooms:
+		for cell: int in room.cells:
+			canvas.draw_rect(Rect2(Vector2(_map.coordinates(cell)) * unit, unit), Sectors.TINTS[room.sector])
 	for ao: Dictionary in _ao_edges:
 		canvas.draw_texture_rect_region(_atlas, Rect2(ao.pos, unit), _region_rect(ao.col, 3))
 	for d: Dictionary in _decals:
@@ -314,6 +324,22 @@ func _draw_details(canvas: CanvasItem) -> void:
 		canvas.draw_texture_rect_region(_atlas, Rect2(pipe.pos, unit), _region_rect(pipe.col, 3))
 	for prop: Dictionary in _props:
 		canvas.draw_texture_rect_region(_atlas, Rect2(prop.pos, unit), _region_rect(prop.col, 5))
+	_draw_sectors(canvas)
+
+func _draw_sectors(canvas: CanvasItem) -> void:
+	if _sector_atlas == null:
+		return
+	for prop: Dictionary in sectors.props:
+		var size: Vector2 = Vector2.ONE * Maze.CELL_SIZE * float(prop.scale)
+		canvas.draw_set_transform(_map.center(prop.cell), int(prop.turn) * PI * 0.5)
+		canvas.draw_texture_rect_region(_sector_atlas, Rect2(-size * 0.5, size),
+			Rect2(Vector2(prop.col, prop.row) * TILE, Vector2.ONE * TILE))
+	canvas.draw_set_transform(Vector2.ZERO)
+	var font := ThemeDB.fallback_font
+	for room: Dictionary in sectors.rooms:
+		var at := Vector2(_map.coordinates(room.label_cell)) * Maze.CELL_SIZE + Vector2(6, 42)
+		canvas.draw_string(font, at, room.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+			Color(Sectors.TINTS[room.sector].lightened(0.45), 0.8))
 
 func _draw_markers(canvas: CanvasItem) -> void:
 	if _map == null:
