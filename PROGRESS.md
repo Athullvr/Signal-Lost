@@ -103,3 +103,9 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Added camera bounds/zoom framing in `ui/arena_view.gd` and `refresh_markers()` on `complete_changed`.
 - Visually verified 5 screenshots (`930×713`, compositor-clamped) on Godot `4.7.2.stable.arch_linux.ed1daf0bf` Intel UHD Compatibility with zero rendering warnings. All Godot/Python regressions passed with zero failures. See [PHASE_05B2_REPORT.md](PHASE_05B2_REPORT.md).
 - **Next action:** On authorization, start **Phase 05B.3 — Flashlight, Wall Occlusion, Visibility, Shadows and Shaders**.
+
+## Phase 05B.3 lighting handoff
+
+- Implemented a Compatibility CanvasItem beam and local visibility against committed maze tiles. Shortcuts update the cached occupancy texture and visibility in the same presentation update. Balanced and Low preserve local geometry and conceal hunter poses through walls.
+- Intel UHD graphical fixture captured the active view, blackout, corner and closed/open/reclosed shutter. The far-side floor brightened only while open, and the hunter visibility probe switched false/true/false. Standalone Balanced frame P95 was 17.073 ms at 930×713. This was not a multiplayer timing run.
+- Passed 15 lighting assertions, 3,484 existing Godot assertions, 11 Python tests, headless boot and smoke. The exact seven-player benchmark command and the sprite integration contract are in [PHASE_05B3_REPORT.md](PHASE_05B3_REPORT.md). Continue with 05B.4 when authorized; rendered multiplayer and 1080p timing remain pending.

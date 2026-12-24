@@ -1,6 +1,7 @@
 extends Node2D
 
 const LaboratoryView = preload("res://ui/laboratory_view.gd")
+const LabActors = preload("res://ui/lab_actors.gd")
 const Arena = preload("res://gameplay/arena.gd")
 const Session = preload("res://networking/session.gd")
 
@@ -20,6 +21,7 @@ var _has_hunter := false
 var _local_facing := Vector2.RIGHT
 var _last_map_rev := -1
 var _lighting: Node
+var _actors: LabActors
 
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
@@ -30,6 +32,9 @@ func _ready() -> void:
 	add_child(_laboratory)
 	if _lighting != null:
 		_laboratory.apply_lighting(_lighting.world_material, _lighting.marker_material)
+	_actors = LabActors.new()
+	_actors.z_index = 1
+	add_child(_actors)
 	_camera = Camera2D.new()
 	_camera.enabled = false
 	add_child(_camera)
@@ -53,6 +58,8 @@ func accept_snapshot(tick: int) -> void:
 		_last_tick = -1
 		_last_map_rev = -1
 		_has_hunter = false
+		if _actors != null:
+			_actors.reset_all()
 		return
 	if session.direction.length_squared() > 0.01:
 		_local_facing = session.direction.normalized()
@@ -82,8 +89,12 @@ func _accept_hunter_event(kind: String, ids: Array) -> void:
 	accept_snapshot(session.tick)
 	for id in ids:
 		_from.erase(id)
+		if _actors != null and session.positions.has(id):
+			_actors.reset_player(id, session.positions[id])
 	if kind == "checkpoint":
 		_hunter_from = _hunter_to
+		if _actors != null:
+			_actors.reset_hunter(_hunter_to)
 
 func _accept_complete_event(_kind: String) -> void:
 	if session.door_recovery_frozen:
@@ -96,6 +107,8 @@ func _accept_complete_event(_kind: String) -> void:
 		accept_snapshot(session.tick)
 		_from.clear()
 		_hunter_from = _hunter_to
+		if _actors != null:
+			_actors.reset_hunter(_hunter_to)
 	queue_redraw()
 
 func _hunter_draw_position() -> Vector2:
@@ -142,6 +155,19 @@ func _process(delta: float) -> void:
 			var active: bool = session.playing and (row.is_empty() or row[0] == Session.Hunter.Status.ACTIVE)
 			_lighting.update_view(_position(session.local_id), _local_facing, session.signal_round,
 				session.local_id, active, Time.get_ticks_msec(), delta, global_position)
+		if _actors != null and _actors.has_art():
+			var seen := {}
+			for id in _to:
+				var point := _position(id)
+				var row: Array = session.hunter_rows.get(id, [])
+				var terminal: bool = not row.is_empty() and row[0] in [Session.Hunter.Status.ELIMINATED, Session.Hunter.Status.UNAVAILABLE, Session.Hunter.Status.ESCAPED]
+				var vis: bool = (not terminal) and (id == session.local_id or _actor_visible(point, _to[id]))
+				var captive: bool = not row.is_empty() and row[0] == Session.Hunter.Status.CAPTURED
+				seen[id] = true
+				_actors.sync_player(id, point, _local_facing if id == session.local_id else Vector2.ZERO, vis, captive, id == session.local_id, delta)
+			_actors.hide_unused_players(seen)
+			var h_point := _hunter_draw_position()
+			_actors.sync_hunter(h_point, _hunter_facing, _has_hunter and _actor_visible(h_point, _hunter_to), delta)
 		queue_redraw()
 
 func _position(id: int) -> Vector2:
@@ -160,7 +186,8 @@ func _draw() -> void:
 		_draw_arena()
 	_draw_players()
 	var point := _hunter_draw_position()
-	if _has_hunter and _actor_visible(point, _hunter_to):
+	var use_sprites := _actors != null and _actors.has_art()
+	if not use_sprites and _has_hunter and _actor_visible(point, _hunter_to):
 		var side := _hunter_facing.orthogonal()
 		draw_colored_polygon(PackedVector2Array([point + _hunter_facing * 16, point + side * 10,
 			point - _hunter_facing * 10, point - side * 10]), Color("#df5369"))
@@ -191,6 +218,7 @@ func _draw_arena() -> void:
 
 func _draw_players() -> void:
 	var font := ThemeDB.fallback_font
+	var use_sprites := _actors != null and _actors.has_art()
 	for id in _to:
 		var point := _position(id)
 		if id != session.local_id and not _actor_visible(point, _to[id]):
@@ -202,7 +230,8 @@ func _draw_players() -> void:
 		if not row.is_empty() and row[0] == Session.Hunter.Status.CAPTURED:
 			color = Color("#d3a2ff")
 			var seconds := ceili(maxi(0, row[2] - Time.get_ticks_msec()) / 1000.0)
-			draw_arc(point, 15, 0, TAU, 20, color, 2)
-			draw_string(font, point + Vector2(14, 18), "%ds · Rescue" % seconds, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
-		draw_circle(point, Arena.RADIUS, color)
-		draw_string(font, point + Vector2(12, -9), str(session.roster.get(id, "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+			draw_arc(point, 18, 0, TAU, 24, color, 1.5)
+			draw_string(font, point + Vector2(18, 16), "%ds · Rescue" % seconds, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
+		if not use_sprites:
+			draw_circle(point, Arena.RADIUS, color)
+		draw_string(font, point + Vector2(16, -12), str(session.roster.get(id, "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#E6E8E1"))

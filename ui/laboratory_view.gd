@@ -2,6 +2,7 @@ extends Node2D
 
 const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
+const LabLandmarks = preload("res://ui/lab_landmarks.gd")
 
 const ATLAS_PATH := "res://assets/lab/environment/lab_atlas.png"
 const TILE := 48
@@ -41,6 +42,7 @@ var _floor_layer: TileMapLayer
 var _detail_layer: OverlayLayer
 var _wall_layer: TileMapLayer
 var _marker_layer: OverlayLayer
+var _landmarks: LabLandmarks
 var _decals: Array[Dictionary] = []
 var _props: Array[Dictionary] = []
 var _ao_edges: Array[Dictionary] = []
@@ -73,9 +75,13 @@ func _ready() -> void:
 	_marker_layer.draw_markers = true
 	_marker_layer.z_index = 4
 	add_child(_marker_layer)
+	_landmarks = LabLandmarks.new()
+	_landmarks.z_index = 4
+	add_child(_landmarks)
 	_has_art = true
 	if _map != null:
 		_rebuild_full_layers()
+		_landmarks.update_state(_map, _signal_round)
 		_detail_layer.queue_redraw()
 		_marker_layer.queue_redraw()
 		queue_redraw()
@@ -86,6 +92,8 @@ func apply_lighting(world: ShaderMaterial, markers: ShaderMaterial) -> void:
 		_detail_layer.material = world
 		_wall_layer.material = world
 		_marker_layer.material = markers
+		if _landmarks != null:
+			_landmarks.apply_material(markers)
 
 func _build_tileset() -> void:
 	_tileset = TileSet.new()
@@ -123,6 +131,8 @@ func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> voi
 		_props.clear()
 		_ao_edges.clear()
 		_pipes.clear()
+		if _landmarks != null:
+			_landmarks.update_state(null, null)
 		_detail_layer.queue_redraw()
 		_marker_layer.queue_redraw()
 		queue_redraw()
@@ -131,13 +141,18 @@ func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> voi
 		_rebuild_full_layers()
 	elif rev_changed and _signal_round != null and _signal_round.door_cell >= 0:
 		_refresh_door_region(_signal_round.door_cell)
+	if _landmarks != null:
+		_landmarks.update_state(_map, _signal_round)
 	_detail_layer.queue_redraw()
 	_marker_layer.queue_redraw()
 	queue_redraw()
 
 func refresh_markers() -> void:
-	if _has_art and _marker_layer != null:
-		_marker_layer.queue_redraw()
+	if _has_art:
+		if _landmarks != null:
+			_landmarks.update_state(_map, _signal_round)
+		if _marker_layer != null:
+			_marker_layer.queue_redraw()
 	else:
 		queue_redraw()
 
@@ -302,6 +317,8 @@ func _draw_details(canvas: CanvasItem) -> void:
 
 func _draw_markers(canvas: CanvasItem) -> void:
 	if _map == null:
+		return
+	if _landmarks != null and _landmarks.has_art():
 		return
 	var palette: Dictionary = THEMES[_map.config.theme].palette
 	var font := ThemeDB.fallback_font
