@@ -176,7 +176,7 @@ func _update_overlay(delta: float) -> void:
 			color = _flash_color
 			alpha = 1.0 - smoothstep(0.0, 1.0, _flash_age / _flash_life)
 			if color != Color.BLACK:
-				alpha *= 0.55 if _low else 0.75
+				alpha *= 0.22 if _low else 0.36
 	if alpha <= 0.0 and _local_captured:
 		color = Color(0.2, 0.01, 0.01)
 		alpha = 0.45
@@ -196,7 +196,7 @@ func _draw() -> void:
 				_draw_steam(_layout.vents[i], i)
 		for i in range(_layout.sparks.size()):
 			if _near(_layout.sparks[i]):
-				_draw_sparks(_layout.sparks[i], 3.2 + float(i % 4) * 0.9, float(i) * 1.37, 9)
+				_draw_sparks(_layout.sparks[i], 3.2 + float(i % 4) * 0.9, float(i) * 1.37, 12)
 	for light: Dictionary in _layout.indicators:
 		if _near(light.point):
 			var level := 0.75
@@ -228,9 +228,9 @@ func _draw_steam(source: Vector2, salt: int) -> void:
 	for i in range(PUFFS):
 		var t := fposmod(_time * 0.28 + float(i) / PUFFS + float(salt) * 0.31, 1.0)
 		var point := source + Vector2(sin(t * 5.0 + i) * 6.0, t * 22.0 - 4.0)
-		var size := 10.0 + t * 26.0
+		var size := 14.0 + t * 30.0
 		draw_texture_rect(_puff, Rect2(point - Vector2.ONE * size * 0.5, Vector2.ONE * size), false,
-			Color(0.75, 0.86, 0.84, sin(t * PI) * 0.22))
+			Color(0.88, 0.97, 0.95, sin(t * PI) * 0.55))
 
 func _draw_sparks(source: Vector2, period: float, offset: float, count: int) -> void:
 	var clock := _time + offset
@@ -242,11 +242,11 @@ func _draw_sparks(source: Vector2, period: float, offset: float, count: int) -> 
 	draw_texture_rect(_puff, Rect2(source - Vector2.ONE * 13, Vector2.ONE * 26), false, Color(SPARK_COLOR, fade * 0.4))
 	for i in range(count):
 		var seed_value := float((burst * 31 + i * 17) % 101) / 101.0
-		var velocity := Vector2.from_angle(seed_value * TAU) * (28.0 + float((i * 13 + burst) % 40))
+		var velocity := Vector2.from_angle(seed_value * TAU) * (40.0 + float((i * 13 + burst) % 55))
 		var gravity := Vector2(0, 90.0)
 		var head := source + velocity * age + gravity * age * age
-		var tail := head - (velocity + gravity * 2.0 * age) * 0.035
-		draw_line(tail, head, Color(SPARK_COLOR, fade), 1.2)
+		var tail := head - (velocity + gravity * 2.0 * age) * 0.07
+		draw_line(tail, head, Color(SPARK_COLOR, fade), 2.0)
 
 func _draw_stations() -> void:
 	if _state == null:

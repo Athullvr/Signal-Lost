@@ -214,5 +214,3 @@ func _add_emitters(map: Maze, sector: int, col: int, cell: int, turn: int) -> vo
 		indicators.append({"point": near_wall, "color": Color("#8fe0b0"), "phase": phase})
 	elif sector == Sector.RESEARCH and col == 2:
 		sparks.append(near_wall)
-	elif sector == Sector.STORAGE and col == 1:
-		vents.append(near_wall)

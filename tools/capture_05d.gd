@@ -22,6 +22,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(OUT)
+	# A compositor close request must not truncate the capture set silently.
+	auto_accept_quit = false
+	root.close_requested.connect(func(): print("NOTE ignored window close request"))
 	RenderingServer.set_default_clear_color(Color("#080B0D"))
 	_session = Session.new()
 	_session.complete_mode = true
@@ -39,7 +42,7 @@ func _run() -> void:
 	_session.round_state.transition(1, Session.RoundState.Phase.COUNTDOWN, 0, 600, Session.RoundState.Outcome.NONE)
 	_session.round_state.transition(1, Session.RoundState.Phase.ACTIVE, 600, 480000, Session.RoundState.Outcome.NONE)
 	_session.playing = true
-	_session.hunter_position = _session.world.center(_session.world.hunters[0])
+	_session.hunter_position = Vector2(-4096, -4096) # keep the hunter out of staged shots
 	_session.hunter_rows = {1: [Hunter.Status.ACTIVE, -1, 0, 0, ""], 2: [Hunter.Status.ACTIVE, -1, 0, 0, ""]}
 	_session.positions = {1: _session.world.center(_session.world.spawns[0]), 2: _session.world.center(_session.world.spawns[1])}
 	root.add_child(_session)
@@ -119,6 +122,15 @@ func _run() -> void:
 	_session.hunter_rows[1] = [Hunter.Status.ACTIVE, -1, 0, 0, ""]
 	await _settle(2.0)
 
+	print("VENTS ", _view._laboratory.sectors.vents.size())
+	_stage_emitter(_view._laboratory.sectors.vents[0])
+	await _settle(2.5)
+	_save("12-steam")
+	_stage_emitter(_view._laboratory.sectors.sparks[0])
+	await _settle(0.5)
+	await _await_spark()
+	_save("13-damaged-sparks")
+
 	_view.set_low_lighting(true)
 	_stage_room(Sectors.Sector.CONTAINMENT)
 	await _settle(1.6)
@@ -173,6 +185,19 @@ func _stage_room(sector: int) -> void:
 					from = map.center(cell)
 					facing = direction
 	_place(from, from + facing.orthogonal() * 26.0 if map.valid_position(from + facing.orthogonal() * 26.0) else from, facing)
+
+# Stand on the farthest clear cell (up to 130 px) with sight of an emitter.
+func _stage_emitter(target: Vector2) -> void:
+	var map := _session.world
+	var sight := preload("res://gameplay/hunter_navigation.gd").new(map)
+	var from := target
+	var best := -1.0
+	for cell in range(map.tiles.size()):
+		var distance := map.center(cell).distance_to(target)
+		if map.tiles[cell] == 1 and distance > best and distance < 130.0 and sight.visible(map.center(cell), target):
+			best = distance
+			from = map.center(cell)
+	_place(from, from, (target - from).normalized())
 
 func _stage_corridor() -> void:
 	var map := _session.world
