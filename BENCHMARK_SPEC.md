@@ -64,3 +64,9 @@ See [test commands](tests/README.md#phase-03-arena) for regression, runtime, and
 ### Verified Phase 03 baseline
 
 The [localhost baseline report](benchmarks/PHASE_03_BASELINE.md) freezes revision `f695f43dccd33304ac7d45f4106280970e417862` with clean-tree manifests. All three 40-second trials at each of 1, 4, 7 and 10 players passed the applicable checks. The separate three-second sanity run is excluded. Every trial matched at 20 shared authoritative checkpoint ticks, with 0 px position difference. The 4-, 7- and 10-player mean per-client ENet rates were 2,797.1, 3,756.8 and 4,717.6 B/s. Preserve the clean baseline checkout, raw run directories and exact workload configuration for future matched comparisons. Graphical multiplayer, physical Wi-Fi, wire traffic, gameplay input latency and full-round performance remain unverified.
+
+## Phase 04A procedural workload
+
+Use `tools/arena_bench.py --world procedural` to opt into the generated laboratory. The default runner still selects the Phase 03 arena. The procedural workload uses the same scripted directions, metric definitions and matched-tick comparisons. It checks the seed-specific digest on every peer for both rounds, and verifies accelerated countdown and expiry, clean lobby reset, second-round activation, active-round client removal and host shutdown. The first round uses a 600 ms countdown and an active window of warm-up plus measurement plus four seconds. The second uses the same countdown and the standard active duration. Measurement starts after world verification and excludes initialization, restart and planned departures.
+
+Report procedural results independently of the frozen arena baseline. The accelerated run verifies lifecycle and convergence on localhost. A separate full-duration, rendered Wi-Fi run remains necessary to evaluate the target topology and duration. See the [Phase 04A test commands](tests/README.md#phase-04a-procedural-world).

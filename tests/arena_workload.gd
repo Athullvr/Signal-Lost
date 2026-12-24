@@ -128,7 +128,7 @@ func _process(_delta: float) -> void:
 			session.active_ms = Session.RoundState.ACTIVE_MS
 			if not session.start_game((int(_config.seed) + 1) & 0xffffffff):
 				_fail(session.status)
-	if _host and _finished and FileAccess.file_exists(_command("return")):
+	if _host and _finished and session.round_state.id == 1 and FileAccess.file_exists(_command("return")):
 		session.return_to_lobby()
 	if DisplayServer.get_name() != "headless":
 		var now := Time.get_ticks_usec()

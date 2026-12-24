@@ -243,10 +243,13 @@ func valid_layout() -> bool:
 		if not _separated(cell, spawns, HUNTER_SPACING):
 			return false
 	var field := distances(spawns[0])
+	var has_dead_end := false
 	for cell in range(tiles.size()):
 		if (tiles[cell] == 1) != (field[cell] >= 0):
 			return false
-	return true
+		if not has_dead_end and tiles[cell] == 1:
+			has_dead_end = degree(cell) == 1
+	return has_dead_end
 
 func floor_at(point: Vector2i) -> bool:
 	return _interior(point) and tiles[index(point)] == 1

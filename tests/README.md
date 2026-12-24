@@ -54,7 +54,7 @@ Use nearest-rank percentiles, selecting element ceil(p × n / 100) in ascending 
 
 ## Phase 03 arena
 
-Launch the normal menu in each graphical instance. On the host, enter a distinct name and click **Host game**. The default bind address listens on local interfaces. On each client, enter a unique name, the host's actual IP and the same UDP port (default 31853), then click **Join game**. On one machine use `127.0.0.1` for the client IP. The host can click **Start arena** when at least four players are present. Move with WASD or arrows, and hold Shift to sprint.
+From the Phase 03 baseline checkout, launch the normal menu in each graphical instance. On the host, enter a distinct name and click **Host game**. The default bind address listens on local interfaces. On each client, enter a unique name, the host's actual IP and the same UDP port (default 31853), then click **Join game**. On one machine use `127.0.0.1` for the client IP. The host can click **Start arena** when at least four players are present. Move with WASD or arrows, and hold Shift to sprint.
 
 ```bash
 godot --path .
@@ -73,3 +73,32 @@ python3 tools/arena_bench.py --players 4 --workload idle --repeat 1 --port 31853
 ```
 
 The short production run checks admission, rosters, spawns, movement, checkpoints, telemetry, removal and shutdown. The matrix uses independent processes on loopback. Add `--render-host` for the same workload with a graphical host. Archive each result directory with the assessment evidence. For Wi-Fi integration, launch the graphical menu on separate devices and use the host's LAN address. Keep those observations separate from scripted localhost benchmark results.
+
+## Phase 04A procedural world
+
+From the project root, run the socket-independent checks with Godot 4.7.2 stable.
+
+```bash
+python3 -m unittest discover -s tests -v
+godot --headless --path . --quit-after 5
+godot --headless --path . res://tests/smoke.tscn
+godot --headless --path . --script res://tests/arena_regression.gd
+godot --headless --path . --script res://tests/procedural_regression.gd
+```
+
+The procedural script generates seeds 0–99 twice at each of 4, 7 and 10 players. It checks frozen digests, distinct layouts, spacing, path reachability, alternate routes, blocked overlay rejection, floor centers, open seams and wall boundaries. It also exercises host and client round code with serialized control messages, a seven-player acknowledgement barrier, rejection and timeout paths, round-stamped movement, HUD and camera state, and return to lobby.
+
+Run these commands from a terminal with UDP access. Stop any Godot MCP gameplay session and verify `McpBridge` has been removed from `project.godot` first.
+
+```bash
+cd "$HOME/Documents/Signal Lost"
+godot --version
+rg -n 'McpBridge' project.godot  # expected to print nothing
+python3 tools/arena_bench.py --godot godot --world procedural --players 1 4 7 10 --repeat 1 --warmup 1 --duration 3 --seed 2026 --port 31854
+python3 tools/arena_bench.py --godot godot --world procedural --players 7 --repeat 1 --warmup 1 --duration 3 --seed 2026 --port 31854 --render-host
+python3 tools/arena_bench.py --godot godot --players 4 --repeat 1 --warmup 1 --duration 3 --port 31853
+```
+
+The default arena command preserves the fixture. Use the exact [Phase 03 baseline revision and full replay command](../benchmarks/PHASE_03_BASELINE.md#reproduce) when comparing measured performance. The sandbox attempts for the short procedural and arena runs failed during UDP socket creation. Reproduce them externally and retain the run manifests and per-peer logs.
+
+For manual Wi-Fi validation, run `godot --path .` on the host and every client with the same project revision and engine. Use distinct names, the host's LAN IP for joining and the same UDP port. With seven total players, click **Start round**, verify the three-second countdown and separated spawns, then have independent players walk and sprint into corridors and walls while another player watches remote movement. Let the eight-minute clock expire, return to the lobby, start a second round, and check the remaining clients' status after the host disconnects. Use `godot --path . -- --development` for a solo or two-player graphical check. Record real Wi-Fi device counts and topology separately from localhost results.

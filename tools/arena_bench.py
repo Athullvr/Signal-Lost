@@ -68,11 +68,11 @@ def map_agreement(logs, peers, round_id):
     prefix = f"WORLD map round={round_id} digest="
     reported = []
     for slot in peers:
-        sizes = [line.removeprefix(prefix) for line in text(logs, slot).splitlines()
+        digests = [line.removeprefix(prefix) for line in text(logs, slot).splitlines()
                  if line.startswith(prefix)]
-        if len(sizes) != 1 or len(sizes[0]) != 64:
+        if len(digests) != 1 or len(digests[0]) != 64:
             raise ValueError(f"missing or duplicate map digest for slot {slot}, round {round_id}")
-        reported.append(sizes[0])
+        reported.append(digests[0])
     if len(set(reported)) != 1:
         raise ValueError(f"map digest disagreement in round {round_id}")
     return reported[0]

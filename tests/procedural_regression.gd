@@ -11,13 +11,24 @@ class LocalSession extends Session:
 	func _send_control(id: int, message: Array) -> void:
 		outbox.append([id, bytes_to_var(var_to_bytes(message))])
 
+const SEED_ZERO_DIGESTS := {
+	4: "c5a5639d76847700fdb40efa6a41fc6b917126614840f24d30660386c6ea2a14",
+	7: "b08e8f09c9cd1ebd0d221d02cbb33ea471b80acb6a2bdbc7ba1908e848804282",
+	10: "18fcd6cbba9dabc94338b1c24257da989aa56e81ea76e929d85b3cc2afd1ed73",
+}
+
 var _failures := 0
 var _passed := 0
 
 func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
 	_test_generation()
 	_test_round()
+	_test_barrier()
 	_test_rejection()
+	_test_main_view()
 	print("WORLD UNIT passed=%d failed=%d" % [_passed, _failures])
 	quit(0 if _failures == 0 else 1)
 
@@ -33,6 +44,7 @@ func _test_generation() -> void:
 		var loop_min := 10000
 		var loop_max := 0
 		var route_max := 0
+		var fewest_dead_ends := 10000
 		for seed in range(100):
 			var before := Time.get_ticks_usec()
 			var maze: Maze = Maze.generate(seed, Maze.VERSION, settings)
@@ -56,13 +68,16 @@ func _test_generation() -> void:
 			_check(not maze.routes_connected(maze.spawns, required, overlay), "blocked required route rejected")
 			var floors := 0
 			var edges := 0
+			var dead_ends := 0
 			var collision_agrees := true
 			for cell in range(maze.tiles.size()):
 				var open := maze.tiles[cell] == 1
 				collision_agrees = collision_agrees and (maze.valid_position(maze.center(cell)) == open)
 				if open:
 					floors += 1
-					edges += maze.degree(cell)
+					var degree := maze.degree(cell)
+					edges += degree
+					dead_ends += int(degree == 1)
 					for step in Maze.DIRECTIONS:
 						var boundary := maze.center(cell) + Vector2(step) * (Maze.CELL_SIZE * 0.5 - 1.0)
 						var neighbor := maze.coordinates(cell) + step
@@ -71,6 +86,7 @@ func _test_generation() -> void:
 			@warning_ignore("integer_division")
 			var loops := edges / 2 - floors + 1
 			_check(loops >= settings.loops, "connected topology retains configured independent cycles")
+			fewest_dead_ends = mini(fewest_dead_ends, dead_ends)
 			max_retry = maxi(max_retry, maze.attempt)
 			floor_min = mini(floor_min, floors)
 			floor_max = maxi(floor_max, floors)
@@ -82,10 +98,11 @@ func _test_generation() -> void:
 					route_max = maxi(route_max, distances[target])
 			if seed == 0:
 				print("WORLD fixture players=%d seed=0 digest=%s" % [players, maze.digest()])
+				_check(maze.digest() == SEED_ZERO_DIGESTS[players], "frozen v2 generator vector")
 				_check(maze.digest() == _reference_digest(maze), "canonical little-endian reference encoding")
 		_check(layout_hashes.size() == 100, "100 distinct tile layouts for %d players" % players)
-		print("WORLD stats players=%d seeds=100 mean_ms=%.3f max_ms=%.3f max_retry=%d floors=%d..%d cycles=%d..%d longest_required_tiles=%d" %
-			[players, total_us / 100000.0, max_us / 1000.0, max_retry, floor_min, floor_max, loop_min, loop_max, route_max])
+		print("WORLD stats players=%d seeds=100 mean_ms=%.3f max_ms=%.3f max_retry=%d floors=%d..%d cycles=%d..%d longest_required_tiles=%d fewest_dead_ends=%d" %
+			[players, total_us / 100000.0, max_us / 1000.0, max_retry, floor_min, floor_max, loop_min, loop_max, route_max, fewest_dead_ends])
 	_check(Maze.generate(-1, Maze.VERSION, Maze.defaults(4)) == null, "seed bounds")
 	_check(Maze.generate(0, Maze.VERSION - 1, Maze.defaults(4)) == null, "unsupported generator version")
 	_check(Maze.generate(0, Maze.VERSION, {}) == null, "missing config fields")
@@ -192,8 +209,8 @@ func _test_round() -> void:
 	_check(server.playing, "active round lasts until deadline")
 	server._advance_round(server.round_state.deadline_ms)
 	_deliver(server, client)
-	_check(not server.playing and not client.playing and client.round_state.outcome == RoundState.Outcome.TIME_EXPIRED,
-		"host expiry resolves both peers")
+	_check(not server.playing and not client.playing and client.round_state.outcome == RoundState.Outcome.TIME_EXPIRED
+		and client.positions == server.positions, "host expiry resolves both peers at the final authoritative poses")
 	_check(not server._accept_intent(2, Protocol.stamp_round(input, 1)), "terminal round rejects input")
 	_check(server.return_to_lobby(), "host returns after expiry")
 	_deliver(server, client)
@@ -211,6 +228,23 @@ func _test_round() -> void:
 	_check(server.round_state.phase == RoundState.Phase.COUNTDOWN, "second round accepts its own acknowledgement")
 	server.free()
 	client.free()
+
+func _test_barrier() -> void:
+	var server := _host()
+	for id in range(3, 8):
+		server.roster[id] = "Crew %d" % id
+	_check(server.start_game(2026) and server.outbox.size() == 6, "seven-player initialization fanout")
+	var digest := server.world.digest()
+	for id in range(2, 7):
+		server._accept_map_ack(id, ["map_ready", 1, digest, ""], Time.get_ticks_msec())
+	server._accept_map_ack(2, ["map_ready", 1, digest, ""], Time.get_ticks_msec())
+	_check(server.round_state.phase == RoundState.Phase.WORLD_INITIALIZATION,
+		"duplicate acknowledgement does not satisfy another peer's slot")
+	server._accept_map_ack(7, ["map_ready", 1, digest, ""], Time.get_ticks_msec())
+	_check(server.round_state.phase == RoundState.Phase.COUNTDOWN, "six distinct remote peers satisfy barrier")
+	server._peer_disconnected(7)
+	_check(server.can_start() and server.world == null, "countdown disconnect resets the verified world")
+	server.free()
 
 func _test_rejection() -> void:
 	for field in [2, 4, 5, 6]:
@@ -242,6 +276,33 @@ func _test_rejection() -> void:
 	_check(server.start_game(113) and server.round_state.phase == RoundState.Phase.COUNTDOWN,
 		"development solo round satisfies the empty remote barrier")
 	server.free()
+
+func _test_main_view() -> void:
+	var main := preload("res://ui/main.tscn").instantiate()
+	root.add_child(main)
+	var session: Session = main.get_node("Session")
+	session.hosting = true
+	session.development = true
+	session.local_id = 1
+	session.roster = {1: "Host"}
+	_check(InputMap.action_get_events("move_right").size() == 2 and InputMap.has_action("sprint"),
+		"production input mappings loaded")
+	_check(session.start_game(2026), "normal scene displays solo procedural countdown")
+	main._process(0)
+	_check(main._view.visible and main._view._camera.enabled and main._clock.text.begins_with("Starting in "),
+		"countdown enables camera and HUD")
+	# Expire the countdown on the same clock that the real HUD reads.
+	session.round_state.deadline_ms = Time.get_ticks_msec()
+	session._advance_round(Time.get_ticks_msec())
+	main._process(0)
+	_check(main._clock.text == "08:00" and main._view._camera.position == session.positions[1],
+		"active round HUD starts at eight minutes and follows the local spawn")
+	session._advance_round(session.round_state.deadline_ms)
+	_check(main._return_button.visible and not main._clock.visible, "expiry shows the host return action")
+	main._return_button.pressed.emit()
+	_check(not main._view.visible and not main._view._camera.enabled and main._start_button.visible,
+		"lobby reset hides world and restores the start controls")
+	main.free()
 
 func _check(condition: bool, label: String) -> void:
 	if condition:

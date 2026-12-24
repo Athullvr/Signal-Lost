@@ -8,7 +8,7 @@ Four to ten players explore a dark top-down maze, recover a signal, and escape a
 
 1. The host creates a LAN lobby and selects laboratory, bunker, or forest. Clients join by host LAN address. A roster shows readiness. The human host occupies one of ten slots and can start when four to ten players are ready. Address and port entry is sufficient for launch. LAN discovery is optional.
 2. The host locks the roster and sends the round ID, seed, theme, generator version, and configuration. Peers verify the base map digest and acknowledge readiness. On mismatch, disconnect, or load timeout, abort the start and return the remaining roster to the lobby with a reason.
-3. Spawn the crew at distinct, walkable locations in the start area. The host starts a 480-second clock. Players explore, recover fragments, rescue captives, and reach extraction before time expires.
+3. Spawn the crew at separated, walkable locations across the map. The host starts a 480-second clock. Players explore, recover fragments, rescue captives, and reach extraction before time expires.
 4. Resolve the round when all non-eliminated players have escaped, all players are eliminated, or time expires. Expiry marks players still inside as lost. Captives whose rescue windows are still open remain eligible survivors, so an early escape does not end their rescue opportunity. Zero escaped players is a team loss, some escaped is a partial escape, and the entire starting roster escaping is a full rescue. Show each player's outcome and reason plus team fragments and elapsed time.
 5. The host can return the group to the lobby for a new seed. Round-in-progress joins and reconnects are deferred. A disconnected active or captured player is recorded as lost. Preserve terminal outcomes when escaped or eliminated players disconnect. Host departure ends the session with a visible reason.
 
@@ -43,6 +43,9 @@ Sprint footsteps, machinery, and selected interactions emit host-side noise with
 All themes use the same seeded, versioned grid rules. Place distinct starts, tasks, holding points, and extraction on reachable cells. Mark candidate dynamic doors and route switches at generation time. Before committing a change, check authoritative positions and a trial grid for paths from every active player to the remaining task interaction cells, relevant captive holding points, and extraction. Reject occupied closures and any mutation that removes required routes. Only the host commits revisions.
 
 Choose difficulty at round start from the locked roster. Start with three, four, and five tasks for 4–5, 6–7, and 8–10 players respectively. Increase hunter hearing and shorten the minimum time between blackout opportunities modestly across those bands. Keep rescue timings constant initially. Validate that the eight-minute clock allows realistic completion at each band.
+
+Phase 04A makes the laboratory playable with placeholder geometry. A three-second countdown precedes the eight-minute exploration round. Expiry ends the round and the host can return the connected roster to the lobby. The marked exit and generated objective, hiding and hunter sites are placement candidates for later gameplay. The bunker and forest have reserved presentation entries.
+
 
 ## Presentation and scope
 

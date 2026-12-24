@@ -118,24 +118,12 @@ func _reset() -> void:
 	round_state = RoundState.new()
 	_clear_round()
 	roster.clear()
-	positions.clear()
-	acks.clear()
 	_pending.clear()
-	_intents.clear()
 	hosting = false
 	admitted = false
-	playing = false
 	development = false
 	local_id = 0
-	direction = Vector2.ZERO
-	sprint = false
-	moves_enabled = true
-	tick = 0
 	_revision = 0
-	_input_sequence = 0
-	_snapshot_sequence = 0
-	_input_clock = 0
-	_snapshot_clock = 0
 	_join_deadline = 0
 
 func leave(reason := "Disconnected.", failed := false) -> void:
@@ -152,7 +140,8 @@ func leave(reason := "Disconnected.", failed := false) -> void:
 	session_ended.emit(reason)
 
 func can_start() -> bool:
-	return hosting and not playing and round_state.phase == RoundState.Phase.LOBBY and _pending.is_empty() and roster.size() >= (1 if development else 4) and roster.size() <= Protocol.CAPACITY
+	return hosting and not playing and round_state.phase == RoundState.Phase.LOBBY and _pending.is_empty() \
+		and roster.size() >= (1 if development else 4) and roster.size() <= Protocol.CAPACITY
 
 func start_game(map_seed: int = -1) -> bool:
 	if not can_start():
@@ -236,8 +225,12 @@ func _advance_round(now_ms: int) -> void:
 			finish_round(RoundState.Outcome.TIME_EXPIRED, "Time expired.", now_ms)
 
 func finish_round(result: RoundState.Outcome, reason: String, now_ms: int = Time.get_ticks_msec()) -> bool:
-	return (hosting and round_state.phase == RoundState.Phase.ACTIVE
-		and _host_phase(RoundState.Phase.ROUND_ENDED, now_ms, 0, reason, result))
+	if not hosting or round_state.phase != RoundState.Phase.ACTIVE:
+		return false
+	if not _host_phase(RoundState.Phase.ROUND_ENDED, now_ms, 0, reason, result):
+		return false
+	_publish_roster()
+	return true
 
 func return_to_lobby() -> bool:
 	if not hosting or round_state.phase != RoundState.Phase.ROUND_ENDED:
@@ -320,7 +313,14 @@ func _accept_phase(message: Array) -> void:
 		return
 	if message[2] in [RoundState.Phase.COUNTDOWN, RoundState.Phase.ACTIVE] and world == null:
 		return
-	if round_state.transition(message[1], message[2], Time.get_ticks_msec(), message[3], message[4]):
+	var now := Time.get_ticks_msec()
+	# Estimate the send time with the existing ENet RTT. The host alone transitions phases.
+	if message[3] > 0 and peer != null:
+		var host_connection := peer.get_peer(1)
+		if host_connection != null:
+			var rtt := host_connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)
+			now -= clampi(roundi(rtt * 0.5), 0, 500)
+	if round_state.transition(message[1], message[2], now, message[3], message[4]):
 		_apply_phase(message[5])
 
 func _process(_delta: float) -> void:
