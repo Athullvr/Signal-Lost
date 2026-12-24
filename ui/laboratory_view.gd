@@ -3,49 +3,305 @@ extends Node2D
 const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 
+const ATLAS_PATH := "res://assets/lab/environment/lab_atlas.png"
+const TILE := 48
+const GUTTER := 4
+const PITCH := 56
+const COSMETIC_SALT := 0x51a70b
+const VOID_COLOR := Color("#080B0D")
+
 # Themes reserve stable IDs. A palette enables this renderer for a theme.
 const THEMES := {
 	0: {"name": "Abandoned research laboratory", "palette": {
 		"wall": Color("#26343a"), "floor": Color("#101c20"), "seam": Color("#19292d"),
-		"exit": Color("#6fa28c"), "exit_locked": Color("#6e787a"),
-		"terminal": Color("#5ca9e6"), "relay": Color("#e6a95c"), "complete": Color("#5ce696"),
-		"door_closed": Color("#9c5a4f"), "door_open": Color("#62c9a2"),
+		"exit": Color("#8BC8A8"), "exit_locked": Color("#6e787a"),
+		"terminal": Color("#5ca9e6"), "relay": Color("#D8A45D"), "complete": Color("#8BC8A8"),
+		"door_closed": Color("#A33B37"), "door_open": Color("#8BC8A8"),
 	}},
 	1: {"name": "Underground bunker"},
 	2: {"name": "Dark forest"},
 }
 
+class OverlayLayer extends Node2D:
+	var owner_view: Node2D
+	var draw_markers := false
+	func _draw() -> void:
+		if owner_view != null:
+			if draw_markers:
+				owner_view._draw_markers(self)
+			else:
+				owner_view._draw_details(self)
+
 var _map: Maze
 var _revision := -1
 var _signal_round: SignalRound
+var _atlas: Texture2D
+var _tileset: TileSet
+var _floor_layer: TileMapLayer
+var _detail_layer: OverlayLayer
+var _wall_layer: TileMapLayer
+var _marker_layer: OverlayLayer
+var _decals: Array[Dictionary] = []
+var _props: Array[Dictionary] = []
+var _ao_edges: Array[Dictionary] = []
+var _pipes: Array[Dictionary] = []
+var _has_art := false
+var _last_door_value := -1
+
+func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if ResourceLoader.exists(ATLAS_PATH):
+		_atlas = load(ATLAS_PATH)
+	if _atlas == null:
+		return
+	_build_tileset()
+	_floor_layer = TileMapLayer.new()
+	_floor_layer.tile_set = _tileset
+	_floor_layer.z_index = 1
+	add_child(_floor_layer)
+	_detail_layer = OverlayLayer.new()
+	_detail_layer.owner_view = self
+	_detail_layer.z_index = 2
+	add_child(_detail_layer)
+	_wall_layer = TileMapLayer.new()
+	_wall_layer.tile_set = _tileset
+	_wall_layer.z_index = 3
+	add_child(_wall_layer)
+	_marker_layer = OverlayLayer.new()
+	_marker_layer.owner_view = self
+	_marker_layer.draw_markers = true
+	_marker_layer.z_index = 4
+	add_child(_marker_layer)
+	_has_art = true
+
+func _build_tileset() -> void:
+	_tileset = TileSet.new()
+	_tileset.tile_size = Vector2i(TILE, TILE)
+	var source := TileSetAtlasSource.new()
+	source.texture = _atlas
+	source.margins = Vector2i(GUTTER, GUTTER)
+	source.separation = Vector2i(GUTTER * 2, GUTTER * 2)
+	source.texture_region_size = Vector2i(TILE, TILE)
+	for col in range(8):
+		source.create_tile(Vector2i(col, 0))
+		source.create_tile(Vector2i(col, 1))
+		source.create_tile(Vector2i(col, 2))
+	for col in range(4):
+		source.create_tile(Vector2i(col, 3))
+	_tileset.add_source(source, 0)
 
 func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> void:
-	if _map != map or _revision != revision or _signal_round != signal_round:
-		_map = map
-		_revision = revision
-		_signal_round = signal_round
+	var door_val := signal_round.door_value if signal_round != null else -1
+	var map_changed := (_map != map)
+	var rev_changed := (_revision != revision or _last_door_value != door_val)
+	if not map_changed and not rev_changed and _signal_round == signal_round:
+		return
+	_map = map
+	_revision = revision
+	_signal_round = signal_round
+	_last_door_value = door_val
+	if not _has_art:
+		queue_redraw()
+		return
+	if _map == null:
+		_floor_layer.clear()
+		_wall_layer.clear()
+		_decals.clear()
+		_props.clear()
+		_ao_edges.clear()
+		_pipes.clear()
+		_detail_layer.queue_redraw()
+		_marker_layer.queue_redraw()
+		queue_redraw()
+		return
+	if map_changed:
+		_rebuild_full_layers()
+	elif rev_changed and _signal_round != null and _signal_round.door_cell >= 0:
+		_refresh_door_region(_signal_round.door_cell)
+	_detail_layer.queue_redraw()
+	_marker_layer.queue_redraw()
+	queue_redraw()
+
+func refresh_markers() -> void:
+	if _has_art and _marker_layer != null:
+		_marker_layer.queue_redraw()
+	else:
 		queue_redraw()
 
+func _cell_hash(cell: int, salt: int) -> int:
+	var h := ((_map.seed ^ salt) * 1664525 + cell * 1013904223) & 0xffffffff
+	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0xffffffff
+	return (h ^ (h >> 16)) & 0xffffffff
+
+func _is_reserved(cell: int) -> bool:
+	if cell == _map.exit_cell or _map.spawns.has(cell) or _map.objectives.has(cell):
+		return true
+	if _signal_round != null:
+		if cell == _signal_round.door_cell or _signal_round.door_endpoints.has(cell):
+			return true
+		for st: Dictionary in _signal_round.stations:
+			if st.pads.has(cell):
+				return true
+	return false
+
+func _floor_atlas_coord(cell: int) -> Vector2i:
+	if cell == _map.exit_cell:
+		return Vector2i(7, 0)
+	if _signal_round != null and _signal_round.door_endpoints.has(cell):
+		return Vector2i(7, 0)
+	var p := _map.coordinates(cell)
+	var deg := _map.degree(cell)
+	var h := _cell_hash(cell, COSMETIC_SALT)
+	if deg >= 4:
+		var roll := h % 10
+		if roll < 2:
+			return Vector2i(4 + (h % 2), 0)
+		return Vector2i(h % 4, 0)
+	if (h % 13) == 0:
+		return Vector2i(6, 0)
+	if (h % 7) == 0 and (p.x + p.y) % 2 == 0:
+		return Vector2i(4 + (h % 2), 0)
+	return Vector2i(h % 4, 0)
+
+func _wall_mask(cell: int) -> int:
+	var p := _map.coordinates(cell)
+	var mask := 0
+	if _map.floor_at(p + Vector2i.UP):
+		mask |= 1
+	if _map.floor_at(p + Vector2i.RIGHT):
+		mask |= 2
+	if _map.floor_at(p + Vector2i.DOWN):
+		mask |= 4
+	if _map.floor_at(p + Vector2i.LEFT):
+		mask |= 8
+	return mask
+
+func _wall_atlas_coord(cell: int) -> Vector2i:
+	if _signal_round != null and cell == _signal_round.door_cell:
+		return Vector2i(3 if _signal_round.door_value == 1 else 2, 3)
+	var mask := _wall_mask(cell)
+	return Vector2i(mask % 8, 1 + (mask >> 3))
+
+func _rebuild_full_layers() -> void:
+	_floor_layer.clear()
+	_wall_layer.clear()
+	_decals.clear()
+	_props.clear()
+	_pipes.clear()
+	for y in range(_map.height):
+		for x in range(_map.width):
+			var p := Vector2i(x, y)
+			var cell := _map.index(p)
+			if _map.tiles[cell] == 1:
+				_floor_layer.set_cell(p, 0, _floor_atlas_coord(cell))
+				_wall_layer.erase_cell(p)
+				_maybe_add_detail(cell, p)
+			elif _signal_round != null and cell == _signal_round.door_cell:
+				_floor_layer.set_cell(p, 0, Vector2i(7, 0))
+				_wall_layer.set_cell(p, 0, _wall_atlas_coord(cell))
+			else:
+				_floor_layer.erase_cell(p)
+				_wall_layer.set_cell(p, 0, _wall_atlas_coord(cell))
+	_rebuild_ao_edges()
+
+func _refresh_door_region(door_cell: int) -> void:
+	var dp := _map.coordinates(door_cell)
+	var touched: Array[Vector2i] = [dp, dp + Vector2i.UP, dp + Vector2i.RIGHT, dp + Vector2i.DOWN, dp + Vector2i.LEFT]
+	for p: Vector2i in touched:
+		if p.x < 0 or p.y < 0 or p.x >= _map.width or p.y >= _map.height:
+			continue
+		var cell := _map.index(p)
+		if cell == door_cell:
+			_floor_layer.set_cell(p, 0, Vector2i(7, 0))
+			_wall_layer.set_cell(p, 0, _wall_atlas_coord(cell))
+		elif _map.tiles[cell] == 1:
+			_floor_layer.set_cell(p, 0, _floor_atlas_coord(cell))
+			_wall_layer.erase_cell(p)
+		else:
+			_wall_layer.set_cell(p, 0, _wall_atlas_coord(cell))
+	_rebuild_ao_edges()
+
+func _rebuild_ao_edges() -> void:
+	_ao_edges.clear()
+	for y in range(_map.height):
+		for x in range(_map.width):
+			var p := Vector2i(x, y)
+			if _map.tiles[_map.index(p)] != 1:
+				continue
+			var pos := Vector2(p) * TILE
+			if not _map.floor_at(p + Vector2i.UP):
+				_ao_edges.append({"pos": pos, "col": 4})
+			if not _map.floor_at(p + Vector2i.RIGHT):
+				_ao_edges.append({"pos": pos, "col": 5})
+			if not _map.floor_at(p + Vector2i.DOWN):
+				_ao_edges.append({"pos": pos, "col": 6})
+			if not _map.floor_at(p + Vector2i.LEFT):
+				_ao_edges.append({"pos": pos, "col": 7})
+
+func _maybe_add_detail(cell: int, p: Vector2i) -> void:
+	if _is_reserved(cell):
+		return
+	var pos := Vector2(p) * TILE
+	var h := _cell_hash(cell, COSMETIC_SALT + 97)
+	var deg := _map.degree(cell)
+	if deg >= 3 and not _map.floor_at(p + Vector2i.UP) and (h % 9) == 0:
+		_props.append({"pos": pos, "col": h % 6})
+		return
+	if (h % 5) == 0:
+		_decals.append({"pos": pos, "col": (h >> 4) % 6})
+	elif deg == 2 and (h % 7) == 0:
+		if _map.floor_at(p + Vector2i.LEFT) and _map.floor_at(p + Vector2i.RIGHT):
+			_pipes.append({"pos": pos + Vector2(0, -14), "col": 0})
+		elif _map.floor_at(p + Vector2i.UP) and _map.floor_at(p + Vector2i.DOWN):
+			_pipes.append({"pos": pos + Vector2(-14, 0), "col": 1})
+
+func _region_rect(col: int, row: int) -> Rect2:
+	return Rect2(col * PITCH + GUTTER, row * PITCH + GUTTER, TILE, TILE)
+
 func _draw() -> void:
+	if _map == null:
+		return
+	var map_px := Vector2(_map.width, _map.height) * Vector2.ONE * Maze.CELL_SIZE
+	draw_rect(Rect2(Vector2(-2048, -2048), map_px + Vector2(4096, 4096)), VOID_COLOR)
+	if not _has_art:
+		var palette: Dictionary = THEMES[_map.config.theme].palette
+		var unit := Vector2.ONE * Maze.CELL_SIZE
+		draw_rect(Rect2(Vector2.ZERO, map_px), palette.wall)
+		for cell in range(_map.tiles.size()):
+			if _map.tiles[cell] == 1:
+				var tile := Rect2(Vector2(_map.coordinates(cell)) * unit, unit)
+				draw_rect(tile, palette.floor)
+				draw_rect(tile, palette.seam, false, 1.0)
+		_draw_markers(self)
+
+func _draw_details(canvas: CanvasItem) -> void:
+	if _map == null or not _has_art:
+		return
+	var unit := Vector2.ONE * Maze.CELL_SIZE
+	for ao: Dictionary in _ao_edges:
+		canvas.draw_texture_rect_region(_atlas, Rect2(ao.pos, unit), _region_rect(ao.col, 3))
+	for d: Dictionary in _decals:
+		canvas.draw_texture_rect_region(_atlas, Rect2(d.pos, unit), _region_rect(d.col, 4))
+	for pipe: Dictionary in _pipes:
+		canvas.draw_texture_rect_region(_atlas, Rect2(pipe.pos, unit), _region_rect(pipe.col, 3))
+	for prop: Dictionary in _props:
+		canvas.draw_texture_rect_region(_atlas, Rect2(prop.pos, unit), _region_rect(prop.col, 5))
+
+func _draw_markers(canvas: CanvasItem) -> void:
 	if _map == null:
 		return
 	var palette: Dictionary = THEMES[_map.config.theme].palette
 	var font := ThemeDB.fallback_font
 	var unit := Vector2.ONE * Maze.CELL_SIZE
-	draw_rect(Rect2(Vector2.ZERO, Vector2(_map.width, _map.height) * unit), palette.wall)
-	for cell in range(_map.tiles.size()):
-		if _map.tiles[cell] == 1:
-			var tile := Rect2(Vector2(_map.coordinates(cell)) * unit, unit)
-			draw_rect(tile, palette.floor)
-			draw_rect(tile, palette.seam, false, 1.0)
 	if _signal_round != null:
-		if _signal_round.door_cell >= 0:
+		if _signal_round.door_cell >= 0 and not _has_art:
 			var dpos := Vector2(_map.coordinates(_signal_round.door_cell)) * unit
 			var drect := Rect2(dpos + Vector2(3, 3), unit - Vector2(6, 6))
 			var is_open := _signal_round.door_value == 1
 			var dcol: Color = palette.door_open if is_open else palette.door_closed
-			draw_rect(drect, dcol, false, 2.0)
-			draw_string(font, dpos + Vector2(0, 28), "OPEN" if is_open else "DOOR",
+			canvas.draw_rect(drect, dcol, false, 2.0)
+			canvas.draw_string(font, dpos + Vector2(0, 28), "OPEN" if is_open else "DOOR",
 				HORIZONTAL_ALIGNMENT_CENTER, Maze.CELL_SIZE, 10, dcol)
 		for st: Dictionary in _signal_round.stations:
 			var sid: int = int(st.id)
@@ -58,13 +314,13 @@ func _draw() -> void:
 				var c := _map.center(pads[p_idx])
 				var box := Rect2(c - Vector2(14, 14), Vector2(28, 28))
 				var filled := working and not done
-				draw_rect(box, col, filled, -1.0 if filled else 2.0)
+				canvas.draw_rect(box, col, filled, -1.0 if filled else 2.0)
 				var label := "OK" if done else (("R%d" % (p_idx + 1)) if is_relay else ("T%d" % (sid + 1)))
-				draw_string(font, box.position + Vector2(-2, 19), label,
-					HORIZONTAL_ALIGNMENT_CENTER, 32, 11, Color("#0a1416") if (working and not done) else col)
+				canvas.draw_string(font, box.position + Vector2(-2, 19), label,
+					HORIZONTAL_ALIGNMENT_CENTER, 32, 11, Color("#0a1416") if filled else col)
 	var unlocked := _signal_round == null or _signal_round.exit_unlocked
 	var exit_col: Color = palette.exit if unlocked else palette.exit_locked
 	var exit_marker := Rect2(_map.center(_map.exit_cell) - Vector2(15, 15), Vector2(30, 30))
-	draw_rect(exit_marker, exit_col, false, 2.0)
-	draw_string(font, exit_marker.position + Vector2(-2, 20), "EXIT" if unlocked else "LOCK",
+	canvas.draw_rect(exit_marker, exit_col, false, 2.0)
+	canvas.draw_string(font, exit_marker.position + Vector2(-2, 20), "EXIT" if unlocked else "LOCK",
 		HORIZONTAL_ALIGNMENT_CENTER, 34, 11, exit_col)

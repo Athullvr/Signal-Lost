@@ -78,6 +78,7 @@ func _accept_hunter_event(kind: String, ids: Array) -> void:
 
 func _accept_complete_event(_kind: String) -> void:
 	_laboratory.show_map(session.world, session.map_revision, session.signal_round)
+	_laboratory.refresh_markers()
 	if _kind == "checkpoint" or _kind == "delta_6":
 		_from.clear()
 		_hunter_from = _hunter_to
@@ -89,8 +90,25 @@ func _hunter_draw_position() -> Vector2:
 	return _hunter_from.lerp(_hunter_to, clampf(_since / _blend_seconds, 0.0, 1.0))
 
 func _follow_player() -> void:
-	if _camera.enabled and _to.has(session.local_id):
-		_camera.position = _position(session.local_id)
+	if not _camera.enabled or not _to.has(session.local_id):
+		return
+	var target := _position(session.local_id)
+	if session.world != null:
+		var vp_size := get_viewport_rect().size
+		# Aim for ~17-19 x 9-11 tiles at 16:9 while keeping narrow windows legible.
+		var target_zoom := clampf(vp_size.y / (10.5 * 48.0), 1.0, 1.8)
+		_camera.zoom = Vector2.ONE * target_zoom
+		var half_view := vp_size / (2.0 * target_zoom)
+		var map_size := Vector2(session.world.width, session.world.height) * 48.0
+		if map_size.x > half_view.x * 2.0:
+			target.x = clampf(target.x, half_view.x, map_size.x - half_view.x)
+		else:
+			target.x = map_size.x * 0.5
+		if map_size.y > half_view.y * 2.0:
+			target.y = clampf(target.y, half_view.y, map_size.y - half_view.y)
+		else:
+			target.y = map_size.y * 0.5
+	_camera.position = target
 
 func _process(delta: float) -> void:
 	_since += delta
