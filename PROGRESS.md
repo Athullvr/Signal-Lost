@@ -117,3 +117,10 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Implemented a Compatibility CanvasItem beam and local visibility against committed maze tiles. Shortcuts update the cached occupancy texture and visibility in the same presentation update. Balanced and Low preserve local geometry and conceal hunter poses through walls.
 - Intel UHD graphical fixture captured the active view, blackout, corner and closed/open/reclosed shutter. The far-side floor brightened only while open, and the hunter visibility probe switched false/true/false. Standalone Balanced frame P95 was 17.073 ms at 930×713. This was not a multiplayer timing run.
 - Passed 15 lighting assertions, 3,484 existing Godot assertions, 11 Python tests, headless boot and smoke. The exact seven-player benchmark command and the sprite integration contract are in [PHASE_05B3_REPORT.md](PHASE_05B3_REPORT.md). Continue with 05B.4 when authorized; rendered multiplayer and 1080p timing remain pending.
+
+## Phase 05B.5 interface handoff
+
+- Replaced the prototype menu stack with a themed title, separate host and join forms, LAN lobby, peripheral HUD, settings and authoritative outcome screens. The title uses an original still from the production laboratory renderer. Balanced/Low lighting, windowed/fullscreen and remote interpolation controls use the existing view.
+- Verified real two-process localhost admission, countdown, active round, forced expiry, lobby return and second round. A restart uncovered stale sprite animation state for retained peer IDs. Reinitializing that local state fixed the restart without changing gameplay or networking.
+- Passed 22 interface checks, 15 lighting, 14 actor/landmark, 1,555 complete, 1,855 procedural, 46 hunter, 28 arena and 11 Python checks. Captured the compositor-clamped window and exact 720p/1080p offscreen layouts. [Interface report](PHASE_05B5_REPORT.md)
+- Next authorized work is Phase 05B.6 visual comparison and integration review. Native 1080p, the full performance matrix and physical LAN play remain pending.

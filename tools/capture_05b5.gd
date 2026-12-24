@@ -55,7 +55,24 @@ func _run() -> void:
 		quit()
 		return
 	await _shot("01-main-menu")
-	_ui.open_route("host")
+	var tab := InputEventKey.new()
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	_viewport.push_input(tab, true)
+	await process_frame
+	var focused := _viewport.gui_get_focus_owner() as Button
+	if focused == null or focused.text != "Join Session":
+		printerr("Keyboard focus did not advance from Host Session to Join Session")
+		quit(7)
+		return
+	print("KEYBOARD Tab focus=Join Session")
+	_click(_ui._focus.menu)
+	await process_frame
+	if _ui.screen != "host":
+		printerr("Mouse input did not open Host Session")
+		quit(8)
+		return
+	print("MOUSE Host Session route opened")
 	await _shot("02-host-session")
 	_ui.open_route("join")
 	await _shot("03-join-session")
@@ -66,7 +83,9 @@ func _run() -> void:
 	_ui._name_field.text = "Field Technician"
 	_ui._host_ip.text = "127.0.0.1"
 	_ui._host_port.text = str(PORT)
-	_ui._submit(true)
+	await process_frame
+	_click(_ui._host_submit)
+	await process_frame
 	if _session.peer == null:
 		printerr("Host failed: ", _session.status)
 		quit(2)
@@ -121,6 +140,7 @@ func _run() -> void:
 	sr.station_rate[0] = 1
 	sr.station_work[0] = sr.station_target[0] / 2
 	sr.station_state[0] = sr.StationState.WORKING
+	_session.complete_changed.emit("delta_1")
 	_session.changed.emit()
 	await _shot("06-terminal")
 	var index := sr.stations.size() - 1
@@ -131,6 +151,7 @@ func _run() -> void:
 	sr.station_rate[index] = 3
 	sr.station_work[index] = sr.station_target[index] / 3
 	sr.station_state[index] = sr.StationState.WORKING
+	_session.complete_changed.emit("delta_1")
 	_session.changed.emit()
 	await _shot("07-coop-relay")
 	sr.blackout_active = true
@@ -140,6 +161,8 @@ func _run() -> void:
 	sr.blackout_active = false
 	sr.exit_unlocked = true
 	sr.fragments = sr.required_fragments
+	sr.completed_mask = (1 << sr.required_fragments) - 1
+	_session.complete_changed.emit("delta_2")
 	_session.positions[1] = _session.world.center(_session.world.exit_cell)
 	_session.changed.emit()
 	await _shot("09-exit-unlocked")
@@ -166,10 +189,22 @@ func _run() -> void:
 	_session.development = true
 	_session.roster.clear()
 	for i in range(1, 11):
-		_session.roster[i] = "WideNameWWWWWWWWWWWW_%02d" % i
+		_session.roster[i] = "WideNameWWWWWWWWWWWWW_%02d" % i
 	_session.changed.emit()
 	await _shot("15-ten-name-lobby")
+	_ui._roster_scroll.scroll_vertical = 1000
+	await _shot("16-roster-scrolled")
 	_finish(0)
+
+func _click(button: Button) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = button.get_global_rect().get_center()
+	click.global_position = click.position
+	click.pressed = true
+	_viewport.push_input(click, true)
+	click.pressed = false
+	_viewport.push_input(click, true)
 
 func _shot(label: String) -> void:
 	_ui.refresh()

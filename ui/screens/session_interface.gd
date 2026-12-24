@@ -35,6 +35,7 @@ var _join_status: Label
 var _lan_address: LineEdit
 var _lobby_status: Label
 var _roster: VBoxContainer
+var _roster_scroll: ScrollContainer
 var _crew_count: Label
 var _start_hint: Label
 var _init_status: Label
@@ -249,7 +250,14 @@ func _build_lobby() -> void:
 	_rule(body)
 	_roster = VBoxContainer.new()
 	_roster.add_theme_constant_override("separation", 2)
-	body.add_child(_roster)
+	_roster_scroll = ScrollContainer.new()
+	_roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var roster_backing := PanelContainer.new()
+	roster_backing.add_theme_stylebox_override("panel", Industrial.panel(Color("#0c1113fa"), Industrial.EDGE))
+	body.add_child(roster_backing)
+	roster_backing.add_child(_roster_scroll)
+	_roster_scroll.add_child(_roster)
 	_lan_address = _line(body, "Session address  ·  select to copy")
 	_lan_address.editable = false
 	_lobby_status = _text(body, "", 14, Industrial.MUTED)
@@ -401,7 +409,9 @@ func refresh() -> void:
 		_update_results()
 	if screen != shown:
 		screen = shown
-		if _focus.has(shown):
+		if shown == "results" and session.hosting:
+			return_button.grab_focus.call_deferred()
+		elif _focus.has(shown):
 			(_focus[shown] as Control).grab_focus.call_deferred()
 		elif get_viewport().gui_get_focus_owner() != null:
 			get_viewport().gui_get_focus_owner().release_focus()
@@ -419,6 +429,7 @@ func _update_lobby(minimum: int) -> void:
 	if session.hosting and _host_loopback:
 		_lobby_status.text = "Loopback only · this device"
 	_clear_rows(_roster)
+	_roster_scroll.custom_minimum_size.y = clampi(session.roster.size() * 25, 50, 172)
 	var ids := session.roster.keys()
 	ids.sort()
 	for id in ids:

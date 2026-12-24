@@ -80,6 +80,7 @@ func sync_player(id: int, point: Vector2, heading: Vector2, visible_flag: bool, 
 		spr.modulate = TEAM_TINTS[0 if is_local else (posmod(id, TEAM_TINTS.size() - 1) + 1)]
 		add_child(spr)
 		_player_sprites[id] = spr
+	if not _player_anim.has(id):
 		_player_anim[id] = {"phase": 0.0, "last_pos": point, "facing_row": _facing_row(heading, 0)}
 	spr.visible = visible_flag
 	if not visible_flag:

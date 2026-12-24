@@ -17,7 +17,7 @@ var _battery_panel: PanelContainer
 var _fragment_panel: PanelContainer
 var resume_menu: Button
 var _nav: Sight
-var _station_sample_ms := 0
+var _station_samples := {}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,7 +56,25 @@ func _ready() -> void:
 	resume_menu = Button.new()
 	resume_menu.text = "Esc   Menu"
 	menu.add_child(resume_menu)
-	session.complete_changed.connect(func(_kind: String): _station_sample_ms = Time.get_ticks_msec())
+	session.complete_changed.connect(_capture_station_samples)
+
+func _capture_station_samples(kind: String) -> void:
+	var sr := session.signal_round
+	if sr == null:
+		_station_samples.clear()
+		return
+	if kind != "checkpoint" and kind != "delta_%d" % sr.DeltaKind.STATION_RATE \
+			and kind != "delta_%d" % sr.DeltaKind.STATION_COMPLETE:
+		return
+	if kind == "checkpoint":
+		_station_samples.clear()
+	var now := Time.get_ticks_msec()
+	for i in range(sr.station_work.size()):
+		var old: Array = _station_samples.get(i, [])
+		var work := sr.station_work[i]
+		var rate := sr.station_rate[i]
+		if old.is_empty() or old[0] != sr.round_id or old[1] != work or old[2] != rate:
+			_station_samples[i] = [sr.round_id, work, rate, now]
 
 func _dock(x: float, y: float, dx: int, dy: int) -> PanelContainer:
 	var node := PanelContainer.new()
@@ -172,7 +190,9 @@ func _update_interaction(now: int) -> void:
 	var working: bool = sr.station_operators[index][candidate.pad] == id
 	var work := float(sr.station_work[index])
 	if not session.hosting and rate > 0:
-		work += rate * session.simulation_hz * maxi(0, now - _station_sample_ms) / 1000.0
+		var sample: Array = _station_samples.get(index, [])
+		if not sample.is_empty() and sample[0] == sr.round_id:
+			work += rate * session.simulation_hz * maxi(0, now - int(sample[3])) / 1000.0
 	var percent := clampf(100.0 * work / maxi(1, sr.station_target[index]), 0.0, 99.0)
 	if relay:
 		var operators := 2 if sr.station_active_mask[index] == 3 else (1 if sr.station_active_mask[index] != 0 else 0)

@@ -235,7 +235,19 @@ func _draw_players() -> void:
 			color = Color("#d3a2ff")
 			var seconds := ceili(maxi(0, row[2] - Time.get_ticks_msec()) / 1000.0)
 			draw_arc(point, 18, 0, TAU, 24, color, 1.5)
-			draw_string(font, point + Vector2(18, 16), "%ds · Rescue" % seconds, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
+			_draw_actor_label(font, point + Vector2(18, 16), "%ds · Rescue" % seconds, color)
 		if not use_sprites:
 			draw_circle(point, Arena.RADIUS, color)
-		draw_string(font, point + Vector2(16, -12), str(session.roster.get(id, "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#E6E8E1"))
+		if id != session.local_id or not session.complete_mode:
+			var player_name := str(session.roster.get(id, ""))
+			if not player_name.is_empty():
+				_draw_actor_label(font, point + Vector2(16, -12), player_name, Color("#E6E8E1"))
+
+func _draw_actor_label(font: Font, anchor: Vector2, label: String, color: Color) -> void:
+	var transform := get_global_transform_with_canvas()
+	var pixels := transform * anchor
+	var canvas := get_viewport_rect().size
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * transform.x.length()
+	pixels.x = clampf(pixels.x, 8.0, maxf(8.0, canvas.x - width - 8.0))
+	pixels.y = clampf(pixels.y, 18.0, maxf(18.0, canvas.y - 8.0))
+	draw_string(font, transform.affine_inverse() * pixels, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)

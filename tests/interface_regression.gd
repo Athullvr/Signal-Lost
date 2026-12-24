@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Main = preload("res://ui/main.tscn")
+const ArenaView = preload("res://ui/arena_view.gd")
 const Session = preload("res://networking/session.gd")
 const Round = preload("res://gameplay/round_state.gd")
 
@@ -85,6 +86,16 @@ func _run() -> void:
 		_check(ui.screen == "results" and not ui.hud.visible and not ui.return_button.visible and ui._result_rows.get_child_count() == 1,
 			"outcome shows authoritative roster with client waiting: %s" % outcome)
 	_check(ui._result_rows.get_child(0).get_child(0).text == "Departed Operator", "departed locked name retained")
+	# Rendering isolation is normally headless. Seed an inert sprite to check
+	# the animation cache can recover when a new round reuses a peer ID.
+	var actors := main._view._actors as ArenaView.LabActors
+	actors._has_art = true
+	var sprite := Sprite2D.new()
+	actors.add_child(sprite)
+	actors._player_sprites[1] = sprite
+	actors.reset_all()
+	actors.sync_player(1, Vector2.ONE, Vector2.RIGHT, true, false, true, 0.016)
+	_check(sprite.visible and actors._player_anim.has(1), "retained sprite is reinitialized for a second round")
 	main.free()
 	print("INTERFACE UNIT passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
