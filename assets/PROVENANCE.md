@@ -32,3 +32,5 @@ All 26 audio assets under `assets/audio/` (1,004 KiB total) are original, projec
 | Asset path | Author / origin | Generator / date | License | Notes |
 | --- | --- | --- | --- | --- |
 | `assets/lab/environment/sector_props.png` | SIGNAL LOST project (original procedural raster) | `tools/generate_sector_props.py` (Python stdlib), 2026-12-25 | Project license (original work) | 288×288 RGBA, 36 frames of 48 px: five sector rows of wall props and floor details plus one row of shared floor markings. No reference-image pixels. |
+
+Phase 05 acceptance (2026-12-25): `lab_atlas.png` and `sector_props.png` were regenerated from their original project generators with softer floor seams and baked contact shadows. No external material was added.

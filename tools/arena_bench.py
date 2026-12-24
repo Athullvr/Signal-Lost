@@ -3,6 +3,7 @@ import argparse
 from contextlib import ExitStack
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -159,6 +160,7 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
             Path("/proc/meminfo").read_text().splitlines()[0].split()[1])},
         "operating_system": platform.platform(), "topology": "localhost", "player_count": players,
         "workload": f"{args.world}-{args.workload}-v1", "config": config, "render_host": args.render_host,
+        "full_presentation": getattr(args, "full_presentation", False),
         "duration_seconds": None, "frequencies_hz": dict(
             simulation=args.simulation_hz, input=args.input_hz, snapshot=args.snapshot_hz),
         "metrics": dict.fromkeys(("transport_rtt_ms", "jitter_ms", "application_bytes", "wire_bytes",
@@ -307,7 +309,13 @@ def main():
     parser.add_argument("--input-hz", type=int, default=30)
     parser.add_argument("--snapshot-hz", type=int, default=20)
     parser.add_argument("--render-host", action="store_true")
+    parser.add_argument("--full-presentation", action="store_true",
+                        help="rendered host also runs spatial audio and the production HUD")
     args = parser.parse_args()
+    if args.full_presentation and not args.render_host:
+        parser.error("--full-presentation requires --render-host")
+    # Only the rendered host reacts; headless peers never create presentation nodes.
+    os.environ["SIGNAL_FULL_PRESENTATION"] = "1" if args.full_presentation else "0"
     if not (1 <= args.port <= 65535 and 0 <= args.warmup <= 60 and 3 <= args.duration <= 120
             and 1 <= args.repeat <= 10 and 20 <= args.simulation_hz <= 120
             and 1 <= args.input_hz <= args.simulation_hz and 5 <= args.snapshot_hz <= args.simulation_hz):

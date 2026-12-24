@@ -13,6 +13,13 @@ var _view: ArenaView
 var _interface: Interface
 var _audio: LabAudio
 var _hud_refresh := 0.0
+var _scripted := false
+var _quitting := false
+var _frames := 0
+var _hud_frames := 0
+var _voice_frames := 0
+var _max_voices := 0
+var _peak_db := -200.0
 
 func _ready() -> void:
 	Engine.max_fps = 60
@@ -29,6 +36,12 @@ func _ready() -> void:
 			session.changed.connect(func():
 				_view.accept_snapshot(session.tick))
 			session.snapshot_received.connect(_view.accept_snapshot)
+			if OS.get_environment("SIGNAL_FULL_PRESENTATION") == "1":
+				_scripted = true
+				_view.position = Vector2.ZERO
+				_attach_presentation(false)
+				session.changed.connect(_audio_phase_changed)
+				_connect_audio()
 		add_child(workload)
 		return
 	session.hunter_mode = true
@@ -36,6 +49,16 @@ func _ready() -> void:
 	_view = ArenaView.new()
 	_view.session = session
 	add_child(_view)
+	_attach_presentation(args.has("--development"))
+	session.changed.connect(func():
+		_view.accept_snapshot(session.tick))
+	session.changed.connect(_audio_phase_changed)
+	session.snapshot_received.connect(_view.accept_snapshot)
+	_connect_audio()
+	_view.accept_snapshot(session.tick)
+
+# Audio and HUD, shared by normal play and the full-presentation benchmark.
+func _attach_presentation(development: bool) -> void:
 	_audio = LabAudio.new()
 	add_child(_audio)
 	# Release audio before the engine tears down; see LabAudio.shutdown().
@@ -47,15 +70,10 @@ func _ready() -> void:
 	_interface.session = session
 	_interface.view = _view
 	_interface.audio = _audio
-	_interface.development = args.has("--development")
+	_interface.development = development
 	canvas.add_child(_interface)
-	session.changed.connect(func():
-		_view.accept_snapshot(session.tick)
-		if _audio != null:
-			_audio.handle_phase_change(session.round_state.phase, session.signal_round,
-				session.hunter_rows, session.local_id, session.world, session.map_revision,
-				{"outcome": session.round_state.outcome}, Time.get_ticks_msec(), session.round_state.deadline_ms))
-	session.snapshot_received.connect(_view.accept_snapshot)
+
+func _connect_audio() -> void:
 	session.complete_changed.connect(func(kind: String):
 		if _audio != null:
 			_audio.handle_complete_event(kind, session.signal_round, session.world,
@@ -67,21 +85,53 @@ func _ready() -> void:
 	session.session_ended.connect(func(_reason: String):
 		if _audio != null:
 			_audio.reset_state())
-	_view.accept_snapshot(session.tick)
+
+func _audio_phase_changed() -> void:
+	if _audio != null:
+		_audio.handle_phase_change(session.round_state.phase, session.signal_round,
+			session.hunter_rows, session.local_id, session.world, session.map_revision,
+			{"outcome": session.round_state.outcome}, Time.get_ticks_msec(), session.round_state.deadline_ms)
+
+# Evidence that the benchmark really exercised audio and HUD.
+func _sample_presentation() -> void:
+	_frames += 1
+	_hud_frames += int(_interface.hud.visible)
+	var voices := 0
+	for child in _audio.get_children():
+		if (child is AudioStreamPlayer or child is AudioStreamPlayer2D) and child.playing:
+			voices += 1
+	_voice_frames += int(voices > 0)
+	_max_voices = maxi(_max_voices, voices)
+	_peak_db = maxf(_peak_db, AudioServer.get_bus_peak_volume_left_db(0, 0))
+
+func _exit_tree() -> void:
+	if _scripted and _frames > 0:
+		print("PRESENTATION driver=%s muted=%s low_quality=%s effects=%s frames=%d hud_frames=%d voice_frames=%d max_voices=%d master_peak_db=%.1f viewport=%s max_fps=%d gpu=%s" % [
+			AudioServer.get_driver_name(), _audio.muted, _view._lighting._low_quality, _view._effects != null,
+			_frames, _hud_frames, _voice_frames, _max_voices, _peak_db, get_viewport().get_visible_rect().size,
+			Engine.max_fps, RenderingServer.get_video_adapter_name()])
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _interface != null:
 		quit_game()
 
 func quit_game() -> void:
+	if _quitting:
+		return
+	_quitting = true
 	if _audio != null:
 		_audio.shutdown()
+		# The mix thread releases stopped playbacks asynchronously; quitting in
+		# the same frame can still leak them.
+		await get_tree().create_timer(0.15, true, false, true).timeout
 	get_tree().quit()
 
 func _process(delta: float) -> void:
-	if _interface == null:
+	if _interface == null or _quitting:
 		return
-	if session.playing:
+	if _scripted:
+		_sample_presentation()
+	if session.playing and not _scripted:
 		var enabled := _interface.modal.is_empty()
 		session.direction = Input.get_vector("move_left", "move_right", "move_up", "move_down") if enabled else Vector2.ZERO
 		session.sprint = enabled and Input.is_action_pressed("sprint")

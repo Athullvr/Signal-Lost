@@ -141,3 +141,11 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Evidence: all Godot suites and 11 Python tests pass; Compatibility launch in Balanced and Low; localhost host + guest round with no script errors; median frame cost about 0.16–0.23 ms in one static uncapped scene.
 - Open: manual in-motion visual review and listening pass; multiplayer performance matrix; graphical bench render load changed by the new effects.
 - Next action: consolidated Phase 05 validation (two-machine play with visual and audio acceptance). Phase 06 not started.
+
+## Phase 05 final acceptance (2026-12-25)
+
+- Fixed leaked audio playback at exit and the wrong outcome cue; softened floor seams and tint edges, added prop contact shadows, raised dust and steam visibility; added opt-in `--full-presentation` benchmarking. No gameplay, protocol or configuration changes.
+- Evidence, targets and limits: [PHASE_05_ACCEPTANCE.md](PHASE_05_ACCEPTANCE.md).
+- Blockers for LAN acceptance: a hidden host window throttles to about 1 FPS with default vsync (workaround `--disable-vsync`).
+- Open decisions: vsync behaviour; third-party reference images in the public repository; Antigravity IDE auto commit and push.
+- Next action: two-device LAN round with manual visual and audio review. Phase 06 not started.

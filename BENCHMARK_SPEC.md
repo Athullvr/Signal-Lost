@@ -89,3 +89,9 @@ Use `tools/arena_bench.py --world complete` to run the opt-in protocol v4 comple
 ### Verified Phase 04C localhost acceptance
 
 Six external runs on `a158e2c6c9e4e79e927bc3a379b348905a307730` (dirty worktree with Phase 04C.1/04C.2 fixes) passed all 7 checks with 45/45 clean exits, `20` matching checkpoints, `0.0 px` max error, `PARTIAL_ESCAPE`, `map_revision: 2`, and `recovery_requests: 0`. Peak client ENet rates: `3,307.5 B/s` (4p headless), `4,291.2 B/s` (7p headless), `4,290.6 B/s` (7p X11 host), and `5,286.1 B/s` (10p headless). X11 host frame P95 was `17.080 ms` (max `20.657 ms`). Physical Wi-Fi, independent manual multiplayer, and combined capture+rescue in `complete-bench` remain open. [Phase 04C acceptance audit](PHASE_04C_ACCEPTANCE.md)
+
+## Rendered-host presentation modes (added Phase 05)
+
+- `--render-host` draws the laboratory and effects with no HUD or audio.
+- `--render-host --full-presentation` also runs the production HUD and spatial audio on the host. Report it separately; record the `PRESENTATION` line from `peer-0.stdout`.
+- Keep the rendered window visible for the whole run. A hidden window can throttle to about 1 FPS under vsync, which invalidates the trial.
