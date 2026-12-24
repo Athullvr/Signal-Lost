@@ -52,10 +52,10 @@ func route(destination: int) -> bool:
 	path.reverse()
 	return true
 
-func move(point: Vector2, speed: float, delta: float, endpoint: Vector2) -> Vector2:
+func move(point: Vector2, speed: float, delta: float, endpoint: Vector2, waypoint_radius := 0.1) -> Vector2:
 	if goal < 0:
 		return point
-	while _next < path.size() and point.distance_squared_to(maze.center(path[_next])) < 0.01:
+	while _next < path.size() and point.distance_squared_to(maze.center(path[_next])) < waypoint_radius * waypoint_radius:
 		_next += 1
 	var waypoint := maze.center(path[_next]) if _next < path.size() else endpoint
 	var offset := waypoint - point

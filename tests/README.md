@@ -102,3 +102,23 @@ python3 tools/arena_bench.py --godot godot --players 4 --repeat 1 --warmup 1 --d
 The default arena command preserves the fixture. Use the exact [Phase 03 baseline revision and full replay command](../benchmarks/PHASE_03_BASELINE.md#reproduce) when comparing measured performance. The sandbox attempts for the short procedural and arena runs failed during UDP socket creation. Reproduce them externally and retain the run manifests and per-peer logs.
 
 For manual Wi-Fi validation, run `godot --path .` on the host and every client with the same project revision and engine. Use distinct names, the host's LAN IP for joining and the same UDP port. With seven total players, click **Start round**, verify the three-second countdown and separated spawns, then have independent players walk and sprint into corridors and walls while another player watches remote movement. Let the eight-minute clock expire, return to the lobby, start a second round, and check the remaining clients' status after the host disconnects. Use `godot --path . -- --development` for a solo or two-player graphical check. Record real Wi-Fi device counts and topology separately from localhost results.
+
+## Phase 04B hunter
+
+```bash
+godot --headless --path . --script res://tests/hunter_regression.gd
+python3 -m unittest discover -s tests -v
+godot --headless --path . --script res://tests/arena_regression.gd
+godot --headless --path . --script res://tests/procedural_regression.gd
+```
+
+From a terminal with loopback UDP, stop any Godot MCP runtime and confirm `project.godot` contains no `McpBridge` entry. Run from the project root.
+
+```bash
+python3 tools/arena_bench.py --world hunter --players 4 7 10 --repeat 1 --warmup 1 --duration 3 --port 31855
+python3 tools/arena_bench.py --world hunter --players 7 --repeat 1 --warmup 1 --duration 3 --port 31855 --render-host
+python3 tools/arena_bench.py --world procedural --players 4 --repeat 1 --warmup 1 --duration 3 --port 31854
+python3 tools/arena_bench.py --world arena --players 4 --repeat 1 --warmup 1 --duration 3 --port 31853
+```
+
+For a manual run use `godot --path .` on the host and clients. The host can use `godot --path . -- --development` for a smaller lobby. Join using the host IP and common port. Move with WASD or arrows, hold Shift to sprint, and hold **E** within reach and line of sight of a captive for three seconds. Verify the hunter can lose a target around corners, sprinting attracts attention, captives see a 45-second rescue window, release interrupts the hold, and a rescued player can move immediately. Let a rescue window expire, disconnect a player during a hold, and verify timeout and a fresh round. Record independent graphical controls and a seven-player Wi-Fi run separately.

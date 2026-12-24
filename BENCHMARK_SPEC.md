@@ -75,3 +75,9 @@ Report procedural results independently of the frozen arena baseline. The accele
 ### Verified Phase 04A localhost runtime
 
 Functional localhost acceptance is closed on clean revision `c785d91fc622791d07088718ca82b11440ddbea1`. The four headless procedural runs, separate seven-player X11 host run and four-player arena regression passed all applicable functional checks. Single three-second trials provide runtime smoke evidence and short-window telemetry. The report records the rendered frame target miss and the observed snapshot and input rate shortfalls. Independent manual graphical multiplayer, physical Wi-Fi and sustained performance validation remain outstanding. [Phase 04A audit](benchmarks/PHASE_04A_LOCALHOST.md)
+
+## Phase 04B hunter workload
+
+The opt-in `--world hunter` runs the v3 session with actual sight acquisition, pursuit, capture and held rescue input. It stages the host and rescuer on validated floor cells on the generated map for a reproducible encounter, shortens the test-only hold to 900 ms, and verifies interrupted and completed holds. It compares the hunter pose and durable player ledger at matched authoritative snapshot ticks in addition to normal actor convergence, clock expiry, restart and disconnects. The initial world digest still covers the original map and spawn candidates. Stable play pacing and normal spawn-to-encounter timing require independent playtests.
+
+Use the per-peer hunter samples for simulation, sight, decisions, path work, field rebuilds, replans, transitions and snapshot application bytes. Count the 12-byte trailer once per recipient per snapshot. Report ENet traffic independently and leave wire-level traffic unavailable without a capture. The existing v1 arena and v2 procedural invocations remain independent controls. [Phase 04B commands](tests/README.md#phase-04b-hunter)

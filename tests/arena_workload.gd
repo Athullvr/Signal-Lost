@@ -1,6 +1,7 @@
 extends Node
 
 const Session = preload("res://networking/session.gd")
+const Navigation = preload("res://gameplay/hunter_navigation.gd")
 const DIRECTIONS := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
 
 var session: Session
@@ -22,6 +23,12 @@ var _seen_snapshots := 0
 var _last_frame_usec := 0
 var _world_phase := -1
 var _second_started := false
+var _hunter_marks := {}
+var _hunter_checkpoints := {}
+var _hunter_nav: Navigation
+var _hunter_start_direction := Vector2.ZERO
+var _rescue_tick := 0
+var _first_hold_tick := -1
 
 func _ready() -> void:
 	process_physics_priority = -10
@@ -39,6 +46,9 @@ func _ready() -> void:
 	_deadline = Time.get_ticks_msec() + int((_config.warmup + _config.duration + 35) * 1000)
 	Engine.max_fps = 60
 	session.arena_mode = arguments[0] == "arena-bench"
+	session.hunter_mode = arguments[0] == "hunter-bench"
+	if session.hunter_mode:
+		session.hunter_changed.connect(_on_hunter_event)
 	if not session.arena_mode:
 		session.countdown_ms = int(_config.countdown_ms)
 		session.active_ms = int(_config.active_ms)
@@ -67,9 +77,18 @@ func _on_changed() -> void:
 			_world_phase = phase
 			match phase:
 				Session.RoundState.Phase.COUNTDOWN:
+					if session.hunter_mode and session.round_state.id == 1:
+						_hunter_nav = Navigation.new(session.world)
+						if _host:
+							session.hunter.grace_ticks = 0
+							session.hunter.rescue_ms = int(_config.hunter_rescue_ms)
 					print("WORLD map round=", session.round_state.id, " digest=", session.world.digest())
 				Session.RoundState.Phase.ACTIVE:
+					if session.hunter_mode and session.round_state.id == 1 and _host:
+						_stage_hunter_encounter()
 					if session.round_state.id == 2:
+						if session.hunter_mode and (session.hunter_watermark != 0 or not session.hunter_holds.is_empty()):
+							_fail("hunter state leaked into round two")
 						print("WORLD active round=2")
 				Session.RoundState.Phase.ROUND_ENDED:
 					if session.round_state.outcome != Session.RoundState.Outcome.TIME_EXPIRED or not _finished:
@@ -101,6 +120,9 @@ func _on_changed() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if not _started or _finished:
+		return
+	if session.hunter_mode:
+		_drive_hunter_scenario()
 		return
 	var phase_seconds := float(session.tick) / session.simulation_hz
 	var segment := 0 if phase_seconds < 2.25 else 1 + floori((phase_seconds - 2.25) / 0.8)
@@ -160,13 +182,24 @@ func _on_snapshot(tick: int) -> void:
 			session.telemetry.begin(session.peer)
 	if tick >= _end_tick() and _sample.is_empty():
 		_sample = session.telemetry.finish(session.peer)
-	if tick > _end_tick():
+	if tick > _end_tick() and (not session.hunter_mode or _rescue_tick > 0):
+		if session.hunter_mode:
+			if not session.valid_position(session.hunter_position):
+				_fail("invalid hunter pose")
+				return
+			var ledger := {}
+			for id in session.hunter_rows:
+				var row: Array = session.hunter_rows[id]
+				ledger[str(id)] = [row[0], row[1], row[4]]
+			_hunter_checkpoints[str(tick)] = [session.hunter_watermark,
+				[session.hunter_position.x, session.hunter_position.y], ledger]
 		var comparable := {}
 		for id in session.positions:
 			var position: Vector2 = session.positions[id]
 			comparable[str(id)] = [position.x, position.y]
 		_checkpoints[str(tick)] = comparable
-	if tick >= _end_tick() + session.simulation_hz:
+	var convergence_end := _end_tick() if not session.hunter_mode else maxi(_rescue_tick, _end_tick())
+	if tick >= convergence_end + session.simulation_hz and (not session.hunter_mode or _rescue_tick > 0):
 		_write_sample(tick)
 
 func _end_tick() -> int:
@@ -174,7 +207,7 @@ func _end_tick() -> int:
 
 func _write_sample(tick: int) -> void:
 	var expected_moved := session.roster.size() if _config.workload == "mixed" else 0
-	if _sample.is_empty() or _moved.size() != expected_moved or _seen_snapshots < 2:
+	if _sample.is_empty() or (not session.hunter_mode and _moved.size() != expected_moved) or _seen_snapshots < 2:
 		_fail("missing measurement or unexpected actor movement")
 		return
 	if int(session.acks.get(session.local_id, 0)) <= 0:
@@ -187,6 +220,15 @@ func _write_sample(tick: int) -> void:
 	_sample["end_tick"] = tick
 	_sample["checkpoints"] = _checkpoints
 	_sample["display"] = DisplayServer.get_name()
+	if session.hunter_mode:
+		if not (_hunter_marks.has("capture") and _hunter_marks.has("hold_cancel") and _hunter_marks.has("rescue")):
+			_fail("missing capture, hold interruption or rescue")
+			return
+		if _host and not session.hunter.transitions.has(Session.Hunter.Mode.PURSUE):
+			_fail("hunter did not pursue")
+			return
+		_sample["hunter_checkpoints"] = _hunter_checkpoints
+		_sample["hunter_events"] = _hunter_marks
 	var temporary := _output.path_join("peer-%d.json.tmp" % _slot)
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -215,3 +257,75 @@ func _fail(reason: String) -> void:
 	set_process(false)
 	set_physics_process(false)
 	get_tree().quit(1)
+
+# Benchmark-only staging on the generated map. Contact, perception, held intent
+# and all lifecycle transitions still execute in the production host tick.
+func _stage_hunter_encounter() -> void:
+	var cell := _hunter_nav.cell(session.hunter.position)
+	for step in DIRECTIONS:
+		var tile := session.world.coordinates(cell) + Vector2i(step)
+		if session.world.floor_at(tile):
+			var point := session.world.center(session.world.index(tile))
+			if not session.positions.values().has(point):
+				session.positions[1] = point
+				_hunter_start_direction = -step
+				_stage_rescuer()
+				return
+	_fail("no approach to hunter spawn")
+
+func _stage_rescuer() -> void:
+	var site := session.hunter._holding_site(session.positions)
+	if site < 0:
+		return
+	var rescuer := 0
+	for id: int in session.roster:
+		if session.roster[id] == "Bench 1":
+			rescuer = id
+	if not rescuer:
+		return
+	var map := session.world
+	for step in Navigation.Maze.DIRECTIONS:
+		var tile := map.coordinates(site) + step
+		if map.floor_at(tile):
+			var point := map.center(map.index(tile))
+			if not session.positions.values().has(point):
+				session.positions[rescuer] = point
+				return
+
+func _on_hunter_event(kind: String, snapped: Array) -> void:
+	if session.round_state.id != 1 or kind == "checkpoint":
+		return
+	if kind in ["capture", "hold_begin", "hold_cancel", "rescue"]:
+		print("HUNTER event=", kind, " sequence=", session.hunter_watermark, " tick=", session.tick)
+	if kind == "capture" and snapped.has(1):
+		_hunter_marks[kind] = session.hunter_watermark
+	elif kind == "hold_cancel" and _hunter_marks.has("capture"):
+		_hunter_marks[kind] = session.hunter_watermark
+	elif kind == "rescue" and snapped.has(1):
+		_hunter_marks[kind] = session.hunter_watermark
+		_rescue_tick = session.tick
+
+func _drive_hunter_scenario() -> void:
+	session.direction = Vector2.ZERO
+	session.interact = false
+	session.sprint = true
+	if _host and session.tick < 7:
+		session.direction = _hunter_start_direction
+	if _slot != 1 or not session.positions.has(1) or not session.positions.has(session.local_id):
+		return
+	if session.hunter_rows.get(1, [0])[0] != Session.Hunter.Status.CAPTURED:
+		return
+	var at: Vector2 = session.positions[session.local_id]
+	var destination: Vector2 = session.positions[1]
+	if at.distance_to(destination) <= 35.0 and _hunter_nav.visible(at, destination):
+		if _first_hold_tick < 0 and session.hunter_holds.has(session.local_id):
+			_first_hold_tick = session.tick
+		session.interact = _first_hold_tick < 0 or session.tick >= _first_hold_tick + session.simulation_hz / 2.0
+		return
+	var goal := _hunter_nav.cell(destination)
+	if _hunter_nav.goal != goal:
+		_hunter_nav.refresh(at)
+		if not _hunter_nav.route(goal):
+			return
+	var next := _hunter_nav.move(at, 220.0, 1.0 / session.simulation_hz, destination, 7.0)
+	session.direction = (next - at).normalized()
