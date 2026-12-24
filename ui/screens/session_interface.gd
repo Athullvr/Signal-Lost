@@ -1,0 +1,476 @@
+extends Control
+
+const Industrial = preload("res://ui/screens/industrial_theme.gd")
+const Session = preload("res://networking/session.gd")
+const Hud = preload("res://ui/screens/round_hud.gd")
+const SignalRound = preload("res://gameplay/signal_round.gd")
+const BACKDROP := "res://assets/ui/lab-backdrop.png"
+const PREFS := "user://display.cfg"
+
+var session: Session
+var view: Node
+var development := false
+var hud: Hud
+var start_button: Button
+var return_button: Button
+var screen := ""
+var modal := ""
+var route := "menu"
+var port := 31853
+var endpoint := ""
+var _host_loopback := false
+var _screens := {}
+var _focus := {}
+var _backdrop: Control
+var _name_field: LineEdit
+var _join_name: LineEdit
+var _host_ip: LineEdit
+var _join_ip: LineEdit
+var _host_port: LineEdit
+var _join_port: LineEdit
+var _host_submit: Button
+var _join_submit: Button
+var _host_status: Label
+var _join_status: Label
+var _lan_address: LineEdit
+var _lobby_status: Label
+var _roster: VBoxContainer
+var _crew_count: Label
+var _start_hint: Label
+var _init_status: Label
+var _result_heading: Label
+var _result_reason: Label
+var _result_stats: Label
+var _result_rows: VBoxContainer
+var _result_wait: Label
+var _prefs := ConfigFile.new()
+
+func _ready() -> void:
+	theme = Industrial.build()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_backdrop()
+	_build_menu()
+	_build_connection(true)
+	_build_connection(false)
+	_build_lobby()
+	_build_initialization()
+	_build_results()
+	_build_pause()
+	_build_settings()
+	hud = Hud.new()
+	hud.session = session
+	add_child(hud)
+	hud.resume_menu.pressed.connect(_toggle_pause)
+	session.changed.connect(refresh)
+	session.session_ended.connect(func(_reason: String):
+		modal = ""
+		refresh())
+	refresh()
+
+func _build_backdrop() -> void:
+	_backdrop = Control.new()
+	add_child(_backdrop)
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var base := ColorRect.new()
+	base.color = Industrial.INK
+	_backdrop.add_child(base)
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if DisplayServer.get_name() == "headless":
+		return
+	var image := TextureRect.new()
+	image.texture = load(BACKDROP)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.modulate = Color(0.91, 0.93, 0.94)
+	_backdrop.add_child(image)
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.set_anchor(SIDE_LEFT, 0.30)
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.33, 0.59, 1.0])
+	gradient.colors = PackedColorArray([Industrial.INK, Industrial.INK, Color("#090c0d66"), Color("#090c0d00")])
+	var mask := GradientTexture2D.new()
+	mask.gradient = gradient
+	mask.width = 512
+	mask.height = 2
+	var fade := TextureRect.new()
+	fade.texture = mask
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_backdrop.add_child(fade)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _page(key: String, width: int, centered := false) -> VBoxContainer:
+	var full := MarginContainer.new()
+	add_child(full)
+	full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		full.add_theme_constant_override("margin_" + side, 42 if side in ["left", "right"] else (54 if key == "menu" and side == "top" else 28))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	full.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.custom_minimum_size.x = width
+	body.add_theme_constant_override("separation", 12)
+	if centered:
+		var align := CenterContainer.new()
+		scroll.add_child(align)
+		align.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		align.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", Industrial.panel(Color("#101517f8"), Industrial.EDGE, 3))
+		align.add_child(panel)
+		panel.add_child(body)
+	else:
+		scroll.add_child(body)
+		body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_screens[key] = full
+	return body
+
+func _text(parent: Control, text: String, size := 16, color := Industrial.IVORY, strong := false) -> Label:
+	var label := Industrial.label(text, size, color, strong)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+func _button(parent: Control, text: String, run: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size.y = 42
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.pressed.connect(run)
+	parent.add_child(button)
+	return button
+
+func _line(parent: Control, title: String, text := "") -> LineEdit:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	parent.add_child(box)
+	_text(box, title, 14, Industrial.MUTED)
+	var input := LineEdit.new()
+	input.text = text
+	input.custom_minimum_size.y = 38
+	box.add_child(input)
+	return input
+
+func _rule(parent: Control) -> void:
+	var bar := ColorRect.new()
+	bar.custom_minimum_size.y = 2
+	bar.color = Industrial.EDGE
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(bar)
+
+func _build_menu() -> void:
+	var body := _page("menu", 336)
+	_text(body, "LAN CO-OP SURVIVAL HORROR", 13, Industrial.AMBER, true)
+	_text(body, "SIGNAL\nLOST", 68, Industrial.IVORY, true).add_theme_constant_override("line_spacing", -13)
+	_text(body, "Restore the signal. Get your crew out.", 16, Industrial.MUTED)
+	_rule(body)
+	_focus.menu = _button(body, "Host Session", func(): open_route("host"))
+	_button(body, "Join Session", func(): open_route("join"))
+	_button(body, "Settings", func(): _open_settings())
+	_button(body, "Exit Game", func(): get_tree().quit())
+
+func _build_connection(host: bool) -> void:
+	var key := "host" if host else "join"
+	var body := _page(key, 360)
+	_text(body, "LOCAL NETWORK", 13, Industrial.AMBER, true)
+	_text(body, "Host Session" if host else "Join Session", 43, Industrial.IVORY, true)
+	_text(body, "Create a lobby on this network." if host else "Enter the LAN address shared by your host.", 15, Industrial.MUTED)
+	_rule(body)
+	var name_field := _line(body, "Player name", "Player")
+	name_field.max_length = 24
+	var ip := _line(body, "Listen address" if host else "Host IP address", "0.0.0.0" if host else "")
+	ip.placeholder_text = "192.168.1.24"
+	if host:
+		_text(body, "0.0.0.0 listens on all local interfaces.", 13, Industrial.MUTED)
+	var port_field := _line(body, "UDP port", str(port))
+	port_field.max_length = 5
+	var notice := _text(body, "", 15, Industrial.AMBER)
+	var submit := _button(body, "Create Lobby" if host else "Connect", func(): _submit(host))
+	_button(body, "Back / Cancel", _back)
+	_focus[key] = name_field
+	port_field.text_submitted.connect(func(_value): _submit(host))
+	if host:
+		_name_field = name_field
+		_host_ip = ip
+		_host_port = port_field
+		_host_status = notice
+		_host_submit = submit
+	else:
+		_join_name = name_field
+		_join_ip = ip
+		_join_port = port_field
+		_join_status = notice
+		_join_submit = submit
+
+func open_route(next: String) -> void:
+	if next == "join":
+		_join_name.text = _name_field.text
+	elif route == "join" and next == "host":
+		_name_field.text = _join_name.text
+	route = next
+	refresh()
+
+func _submit(host: bool) -> void:
+	if session.peer != null:
+		return
+	var field := _host_port if host else _join_port
+	port = field.text.to_int() if field.text.is_valid_int() else 0
+	if host:
+		var bind := _host_ip.text.strip_edges()
+		_host_loopback = bind.begins_with("127.") or bind == "::1"
+		endpoint = bind if _host_loopback else _lan_ip(bind)
+		session.host_game(_name_field.text, bind, port, development)
+	else:
+		endpoint = _join_ip.text.strip_edges()
+		session.join_game(_join_name.text, endpoint, port)
+
+static func _lan_ip(bind: String = "") -> String:
+	if bind.is_valid_ip_address() and bind not in ["0.0.0.0", "::"] and not bind.begins_with("127.") and bind != "::1":
+		return bind
+	if bind.begins_with("127.") or bind == "::1":
+		return ""
+	for ip in IP.get_local_addresses():
+		if ip.contains(".") and not ip.begins_with("127.") and not ip.begins_with("169.254.") and ip != "0.0.0.0":
+			return ip
+	return ""
+
+func _build_lobby() -> void:
+	var body := _page("lobby", 490)
+	_text(body, "LABORATORY", 13, Industrial.AMBER, true)
+	_text(body, "Session Lobby", 47, Industrial.IVORY, true)
+	_text(body, "Recover signal fragments. Rescue captured crew and reach extraction.", 16, Industrial.MUTED)
+	_crew_count = _text(body, "", 17, Industrial.GREEN, true)
+	_rule(body)
+	_roster = VBoxContainer.new()
+	_roster.add_theme_constant_override("separation", 2)
+	body.add_child(_roster)
+	_lan_address = _line(body, "Session address  ·  select to copy")
+	_lan_address.editable = false
+	_lobby_status = _text(body, "", 14, Industrial.MUTED)
+	_start_hint = _text(body, "", 14, Industrial.AMBER)
+	start_button = _button(body, "Start Expedition", func(): session.start_game())
+	_button(body, "Leave Session", func(): session.leave())
+	_focus.lobby = _lan_address
+
+func _build_initialization() -> void:
+	var body := _page("initialization", 380, true)
+	_text(body, "Establishing Signal", 35, Industrial.IVORY, true)
+	_init_status = _text(body, "", 16, Industrial.MUTED)
+	_focus.initialization = _button(body, "Leave Session", func(): session.leave())
+
+func _build_results() -> void:
+	var body := _page("results", 480, true)
+	_text(body, "EXPEDITION REPORT", 13, Industrial.AMBER, true)
+	_result_heading = _text(body, "", 45, Industrial.IVORY, true)
+	_result_reason = _text(body, "", 16, Industrial.MUTED)
+	_rule(body)
+	_result_stats = _text(body, "", 16)
+	_result_rows = VBoxContainer.new()
+	body.add_child(_result_rows)
+	_result_wait = _text(body, "", 15, Industrial.MUTED)
+	return_button = _button(body, "Return to Lobby", func(): session.return_to_lobby())
+	_focus.results = _button(body, "Leave Session", func(): session.leave())
+
+func _build_pause() -> void:
+	var body := _page("pause", 330, true)
+	_text(body, "Expedition Menu", 34, Industrial.IVORY, true)
+	_text(body, "The round continues while this menu is open.", 15, Industrial.MUTED)
+	_focus.pause = _button(body, "Resume", _toggle_pause)
+	_button(body, "Settings", _open_settings)
+	_button(body, "Leave Session", func(): session.leave())
+
+func _build_settings() -> void:
+	var body := _page("settings", 390, true)
+	_text(body, "Settings", 42, Industrial.IVORY, true)
+	_prefs.load(PREFS)
+	_text(body, "Lighting quality", 15, Industrial.MUTED)
+	var graphics := OptionButton.new()
+	graphics.custom_minimum_size.y = 42
+	graphics.add_item("Balanced")
+	graphics.add_item("Low")
+	body.add_child(graphics)
+	var low := OS.get_cmdline_user_args().has("--low-lighting") or bool(_prefs.get_value("display", "low", false))
+	graphics.select(int(low))
+	_set_quality(low)
+	graphics.item_selected.connect(func(i: int):
+		_set_quality(i == 1)
+		_save_preference("low", i == 1))
+	_text(body, "Window mode", 15, Industrial.MUTED)
+	var mode := OptionButton.new()
+	mode.custom_minimum_size.y = 42
+	mode.add_item("Windowed")
+	mode.add_item("Fullscreen")
+	body.add_child(mode)
+	var graphical := DisplayServer.get_name() != "headless"
+	mode.disabled = not graphical
+	if graphical:
+		mode.select(int(get_window().mode == Window.MODE_FULLSCREEN))
+		mode.item_selected.connect(func(i: int): get_window().mode = Window.MODE_FULLSCREEN if i == 1 else Window.MODE_WINDOWED)
+	var interpolate := CheckButton.new()
+	interpolate.text = "Interpolate remote movement"
+	interpolate.button_pressed = bool(_prefs.get_value("display", "interpolate", true))
+	view.interpolate_remote = interpolate.button_pressed
+	interpolate.toggled.connect(func(enabled: bool):
+		view.interpolate_remote = enabled
+		_save_preference("interpolate", enabled))
+	body.add_child(interpolate)
+	_rule(body)
+	_text(body, "WASD / arrows   Move\nShift   Sprint\nE   Repair, rescue, extract\nF   Flashlight\nEsc   Expedition menu", 16)
+	_focus.settings = graphics
+	_button(body, "Back", _back)
+
+func _set_quality(low: bool) -> void:
+	view.set_low_lighting(low)
+
+func _save_preference(key: String, value: Variant) -> void:
+	if DisplayServer.get_name() != "headless":
+		_prefs.set_value("display", key, value)
+		_prefs.save(PREFS)
+
+func _open_settings() -> void:
+	modal = "settings"
+	refresh()
+
+func _toggle_pause() -> void:
+	modal = "pause" if modal.is_empty() else ""
+	refresh()
+
+func _back() -> void:
+	if modal == "settings":
+		modal = "pause" if session.playing else ""
+	elif modal == "pause":
+		modal = ""
+	elif screen in ["host", "join"]:
+		route = "menu"
+		if session.peer != null and not session.admitted:
+			session.leave("Connection canceled.")
+	refresh()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel") or event.is_echo():
+		return
+	if session.playing and modal.is_empty():
+		_toggle_pause()
+	elif not modal.is_empty() or screen in ["host", "join"]:
+		_back()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func refresh() -> void:
+	var phase := session.round_state.phase
+	var next := route
+	match phase:
+		Session.RoundState.Phase.WORLD_INITIALIZATION: next = "initialization"
+		Session.RoundState.Phase.COUNTDOWN, Session.RoundState.Phase.ACTIVE: next = "hud"
+		Session.RoundState.Phase.ROUND_ENDED: next = "results"
+		_:
+			if session.admitted or session.hosting:
+				next = "lobby"
+			elif screen in ["lobby", "hud", "results", "initialization"]:
+				modal = ""
+	if next == "results" or next == "initialization" or (modal == "pause" and next != "hud"):
+		modal = ""
+	var shown := modal if not modal.is_empty() else next
+	_backdrop.visible = next in ["menu", "host", "join", "lobby", "initialization"]
+	hud.visible = shown == "hud"
+	for key in _screens:
+		_screens[key].visible = key == shown
+	var has_status := session.status != "Choose Host or Join."
+	_host_status.text = session.status if route == "host" and has_status else ""
+	_join_status.text = session.status if route == "join" and has_status else ""
+	_host_status.visible = not _host_status.text.is_empty()
+	_join_status.visible = not _join_status.text.is_empty()
+	_host_submit.disabled = session.peer != null
+	_join_submit.disabled = session.peer != null
+	start_button.visible = session.hosting
+	start_button.disabled = not session.can_start()
+	_start_hint.visible = session.hosting and start_button.disabled
+	var minimum := 1 if session.development else 4
+	_start_hint.text = "Need %d more to start." % maxi(0, minimum - session.roster.size()) if session.roster.size() < minimum else "Waiting for connections to finish."
+	_init_status.text = session.status
+	if next == "lobby":
+		_update_lobby(minimum)
+	if next == "results":
+		_update_results()
+	if screen != shown:
+		screen = shown
+		if _focus.has(shown):
+			(_focus[shown] as Control).grab_focus.call_deferred()
+		elif get_viewport().gui_get_focus_owner() != null:
+			get_viewport().gui_get_focus_owner().release_focus()
+	if hud.visible:
+		hud.update_readout(Time.get_ticks_msec())
+
+func _update_lobby(minimum: int) -> void:
+	_crew_count.text = "%02d / 10 CREW   ·   %d–10 players%s" % [session.roster.size(), minimum, "  (development)" if session.development else ""]
+	_lobby_status.text = session.status if session.hosting else "Connected to host"
+	var address := endpoint
+	if session.hosting and address.is_empty():
+		address = _lan_ip()
+	var socket := "[%s]:%d" % [address, port] if address.contains(":") else "%s:%d" % [address, port]
+	_lan_address.text = socket if not address.is_empty() else "No LAN address detected"
+	if session.hosting and _host_loopback:
+		_lobby_status.text = "Loopback only · this device"
+	_clear_rows(_roster)
+	var ids := session.roster.keys()
+	ids.sort()
+	for id in ids:
+		_row(_roster, str(session.roster[id]), "HOST" if id == 1 else "CONNECTED", Industrial.GREEN)
+
+func _update_results() -> void:
+	var summary := session.complete_summary
+	var outcome := session.round_state.outcome
+	var titles := {
+		Session.RoundState.Outcome.VICTORY: ["Victory", Industrial.GREEN],
+		Session.RoundState.Outcome.PARTIAL_ESCAPE: ["Partial Escape", Industrial.AMBER],
+		Session.RoundState.Outcome.DEFEAT: ["Defeat", Industrial.DANGER],
+		Session.RoundState.Outcome.TIME_EXPIRED: ["Time Expired", Industrial.DANGER],
+	}
+	var card: Array = titles.get(outcome, ["Round Complete", Industrial.IVORY])
+	_result_heading.text = card[0]
+	_result_heading.add_theme_color_override("font_color", card[1])
+	_result_reason.text = str(summary.get("reason", session.status))
+	_result_stats.text = ""
+	_clear_rows(_result_rows)
+	if not summary.is_empty():
+		var elapsed := int(summary.get("elapsed_ms", 0)) / 1000
+		_result_stats.text = "Signal %d/%d   ·   Escaped %d/%d   ·   %02d:%02d" % [
+			summary.fragments, summary.required, summary.escaped, summary.total, elapsed / 60, elapsed % 60]
+		var names := session.signal_round.locked_names if session.signal_round != null else session.roster
+		var rows: Dictionary = summary.get("rows", {})
+		var ids := rows.keys()
+		ids.sort()
+		for id in ids:
+			var detail: Array = rows[id]
+			var escaped: bool = detail[0] == Session.Hunter.Status.ESCAPED
+			var reason := str(SignalRound.REASON_TEXT.get(detail[1], ""))
+			if reason.is_empty():
+				reason = "Extracted" if escaped else "Did not escape"
+			_row(_result_rows, str(names.get(id, "Crew member")), reason, Industrial.GREEN if escaped else Industrial.MUTED)
+	return_button.visible = session.hosting
+	_result_wait.visible = not session.hosting
+	_result_wait.text = "Waiting for the host to return to the lobby."
+
+func _clear_rows(box: VBoxContainer) -> void:
+	for node in box.get_children():
+		box.remove_child(node)
+		node.queue_free()
+
+func _row(box: VBoxContainer, title: String, right: String, color: Color) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var name_label := Industrial.label(title, 16)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.tooltip_text = title
+	row.add_child(name_label)
+	var state := Industrial.label(right, 14, color)
+	row.add_child(state)

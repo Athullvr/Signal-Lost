@@ -23,6 +23,10 @@ var _last_map_rev := -1
 var _lighting: Node
 var _actors: LabActors
 
+func set_low_lighting(enabled: bool) -> void:
+	if _lighting != null:
+		_lighting.set_low_quality(enabled)
+
 func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		_lighting = load("res://ui/lab_lighting.gd").new()

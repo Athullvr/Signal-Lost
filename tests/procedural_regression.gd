@@ -289,18 +289,18 @@ func _test_main_view() -> void:
 		"production input mappings loaded")
 	_check(session.start_game(2026), "normal scene displays solo procedural countdown")
 	main._process(0)
-	_check(main._view.visible and main._view._camera.enabled and main._clock.text.begins_with("Starting in "),
+	_check(main._view.visible and main._view._camera.enabled and main._interface.hud.clock.text.begins_with("Starting in "),
 		"countdown enables camera and HUD")
 	# Expire the countdown on the same clock that the real HUD reads.
 	session.round_state.deadline_ms = Time.get_ticks_msec()
 	session._advance_round(Time.get_ticks_msec())
 	main._process(0)
-	_check(main._clock.text == "08:00" and main._view._camera.position == session.positions[1],
+	_check(main._interface.hud.clock.text == "08:00" and main._view._camera.position == session.positions[1],
 		"active round HUD starts at eight minutes and follows the local spawn")
 	session._advance_round(session.round_state.deadline_ms)
-	_check(main._return_button.visible and not main._clock.visible, "expiry shows the host return action")
-	main._return_button.pressed.emit()
-	_check(not main._view.visible and not main._view._camera.enabled and main._start_button.visible,
+	_check(main._interface.return_button.visible and not main._interface.hud.clock.visible, "expiry shows the host return action")
+	main._interface.return_button.pressed.emit()
+	_check(not main._view.visible and not main._view._camera.enabled and main._interface.start_button.visible,
 		"lobby reset hides world and restores the start controls")
 	main.free()
 

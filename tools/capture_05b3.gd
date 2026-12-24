@@ -113,9 +113,7 @@ func _corner() -> Array[Vector2]:
 
 func _shot(name: String) -> void:
 	# The staged pose stays still while the existing HUD reads the committed state.
-	main._clock.text = "08:00"
-	main._objective_hud.visible = true
-	main._objective_hud.text = main._objective_text()
+	main._interface.hud.update_readout(Time.get_ticks_msec())
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
