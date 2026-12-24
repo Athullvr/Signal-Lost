@@ -80,6 +80,13 @@ func _ready() -> void:
 		_marker_layer.queue_redraw()
 		queue_redraw()
 
+func apply_lighting(world: ShaderMaterial, markers: ShaderMaterial) -> void:
+	if _has_art:
+		_floor_layer.material = world
+		_detail_layer.material = world
+		_wall_layer.material = world
+		_marker_layer.material = markers
+
 func _build_tileset() -> void:
 	_tileset = TileSet.new()
 	_tileset.tile_size = Vector2i(TILE, TILE)

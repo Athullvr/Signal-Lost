@@ -19,11 +19,17 @@ var _hunter_facing := Vector2.RIGHT
 var _has_hunter := false
 var _local_facing := Vector2.RIGHT
 var _last_map_rev := -1
+var _lighting: Node
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		_lighting = load("res://ui/lab_lighting.gd").new()
+		add_child(_lighting)
 	_laboratory = LaboratoryView.new()
-	_laboratory.z_index = -1
+	_laboratory.z_index = -5
 	add_child(_laboratory)
+	if _lighting != null:
+		_laboratory.apply_lighting(_lighting.world_material, _lighting.marker_material)
 	_camera = Camera2D.new()
 	_camera.enabled = false
 	add_child(_camera)
@@ -31,10 +37,13 @@ func _ready() -> void:
 	session.complete_changed.connect(_accept_complete_event)
 
 func accept_snapshot(tick: int) -> void:
+	if session.door_recovery_frozen:
+		return
 	var show_world := session.world != null and (
 		session.round_state.phase in [Session.RoundState.Phase.COUNTDOWN, Session.RoundState.Phase.ACTIVE,
 			Session.RoundState.Phase.ROUND_ENDED])
 	_laboratory.show_map(session.world if show_world else null, session.map_revision, session.signal_round if show_world else null)
+	_sync_lighting_grid(session.world if show_world else null)
 	_laboratory.visible = show_world
 	_camera.enabled = show_world
 	visible = show_world or session.playing
@@ -77,9 +86,14 @@ func _accept_hunter_event(kind: String, ids: Array) -> void:
 		_hunter_from = _hunter_to
 
 func _accept_complete_event(_kind: String) -> void:
+	if session.door_recovery_frozen:
+		return
 	_laboratory.show_map(session.world, session.map_revision, session.signal_round)
+	_sync_lighting_grid(session.world)
 	_laboratory.refresh_markers()
 	if _kind == "checkpoint" or _kind == "delta_6":
+		# Publish the committed geometry and current pose in the same frame.
+		accept_snapshot(session.tick)
 		_from.clear()
 		_hunter_from = _hunter_to
 	queue_redraw()
@@ -110,10 +124,24 @@ func _follow_player() -> void:
 			target.y = map_size.y * 0.5
 	_camera.position = target
 
+func _sync_lighting_grid(map: LaboratoryView.Maze) -> void:
+	if _lighting != null:
+		var door := session.signal_round.door_cell if session.signal_round != null else -1
+		_lighting.set_map(map, session.map_revision, door)
+
 func _process(delta: float) -> void:
+	if session.door_recovery_frozen:
+		return
 	_since += delta
 	if visible:
 		_follow_player()
+		if _lighting != null and session.world != null and _to.has(session.local_id):
+			if session.direction.length_squared() > 0.01:
+				_local_facing = session.direction.normalized()
+			var row: Array = session.hunter_rows.get(session.local_id, [])
+			var active: bool = session.playing and (row.is_empty() or row[0] == Session.Hunter.Status.ACTIVE)
+			_lighting.update_view(_position(session.local_id), _local_facing, session.signal_round,
+				session.local_id, active, Time.get_ticks_msec(), delta, global_position)
 		queue_redraw()
 
 func _position(id: int) -> Vector2:
@@ -130,34 +158,16 @@ func _draw() -> void:
 		return
 	if session.world == null:
 		_draw_arena()
-	_draw_lighting_overlay()
 	_draw_players()
-	if _has_hunter:
-		var point := _hunter_draw_position()
+	var point := _hunter_draw_position()
+	if _has_hunter and _actor_visible(point, _hunter_to):
 		var side := _hunter_facing.orthogonal()
 		draw_colored_polygon(PackedVector2Array([point + _hunter_facing * 16, point + side * 10,
 			point - _hunter_facing * 10, point - side * 10]), Color("#df5369"))
 	_draw_exit_beacon_arrow()
 
-func _draw_lighting_overlay() -> void:
-	if session.signal_round == null or not _to.has(session.local_id):
-		return
-	var local_pos := _position(session.local_id)
-	var bo := session.signal_round.blackout_active
-	if bo:
-		draw_circle(local_pos, 72.0, Color(0.75, 0.85, 0.9, 0.10))
-		draw_arc(local_pos, 72.0, 0, TAU, 32, Color(0.75, 0.85, 0.9, 0.25), 1.0)
-	var lamp: Dictionary = session.signal_round.lamps.get(session.local_id, {})
-	if bool(lamp.get("on", false)) and session.signal_round.lamp_charge_at(session.local_id, Time.get_ticks_msec()) > 0:
-		var spread := 0.45
-		var length := 180.0
-		var a1 := _local_facing.angle() - spread
-		var a2 := _local_facing.angle() + spread
-		var pts := PackedVector2Array([local_pos])
-		for i in range(9):
-			var ang := lerpf(a1, a2, float(i) / 8.0)
-			pts.append(local_pos + Vector2.from_angle(ang) * length)
-		draw_colored_polygon(pts, Color(1.0, 0.95, 0.72, 0.22 if bo else 0.14))
+func _actor_visible(display_pose: Vector2, current_pose: Vector2) -> bool:
+	return _lighting == null or session.world == null or _lighting.is_actor_visible(display_pose, current_pose)
 
 func _draw_exit_beacon_arrow() -> void:
 	if session.signal_round == null or not session.signal_round.exit_unlocked or session.world == null or not _to.has(session.local_id):
@@ -183,6 +193,8 @@ func _draw_players() -> void:
 	var font := ThemeDB.fallback_font
 	for id in _to:
 		var point := _position(id)
+		if id != session.local_id and not _actor_visible(point, _to[id]):
+			continue
 		var row: Array = session.hunter_rows.get(id, [])
 		if not row.is_empty() and row[0] in [Session.Hunter.Status.ELIMINATED, Session.Hunter.Status.UNAVAILABLE, Session.Hunter.Status.ESCAPED]:
 			continue

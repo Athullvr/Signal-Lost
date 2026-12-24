@@ -95,3 +95,11 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 
 - Reviewed the four unique user reference images in `visual_refernce/` and all nine Phase 05A baseline viewport captures. The [implementation plan](PHASE_05B_IMPLEMENTATION_PLAN.md) assigns ownership, dependencies and measurable gates to 05B.2–05B.7.
 - Start with 05B.2 when authorized. Prove the wall, floor and prop treatment on a pinned laboratory seed before lighting integration. This review changed only documentation.
+
+## Phase 05B.2 environment rendering handoff
+
+- Generated original 1024×1024 RGBA atlas (`assets/lab/environment/lab_atlas.png`, 59,308 B compressed, 44 regions, 4 px extruded gutters) via `tools/generate_lab_atlas.py`, with manifest and `assets/PROVENANCE.md`.
+- Upgraded `ui/laboratory_view.gd` to batched `TileMapLayer` floors/walls (16 cardinal adjacency masks, 7 px beveled faces, `#737B78` edge lip, closed/open shortcut shutter with incremental 5-cell revision refresh), baked floor AO edges, sparse deterministic decals, conduit pipes, room prop clusters (`deg >= 3` only), and `#080B0D` void surround. Kept headless paths lightweight and preserved `Maze.digest()`.
+- Added camera bounds/zoom framing in `ui/arena_view.gd` and `refresh_markers()` on `complete_changed`.
+- Visually verified 5 screenshots (`930×713`, compositor-clamped) on Godot `4.7.2.stable.arch_linux.ed1daf0bf` Intel UHD Compatibility with zero rendering warnings. All Godot/Python regressions passed with zero failures. See [PHASE_05B2_REPORT.md](PHASE_05B2_REPORT.md).
+- **Next action:** On authorization, start **Phase 05B.3 — Flashlight, Wall Occlusion, Visibility, Shadows and Shaders**.
