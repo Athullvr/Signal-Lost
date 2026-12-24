@@ -127,13 +127,14 @@ def research(col):
     elif col == 4:  # scattered papers
         for _ in range(8):
             x, y = rng.randint(5, 33), rng.randint(9, 34)
-            rect(x, y, rng.randint(7, 10), rng.randint(5, 8), PALE, rng.randint(110, 180))
-            rect(x + 2, y + 2, 4, 1, DARK, 180)
-    else:  # overturned stool
-        disc(18, 27, 8, DARK)
-        disc(18, 27, 5, STEEL)
-        for dx, dy in ((14, -8), (17, 1), (12, 9)):
-            line(24, 27, 24 + dx, 27 + dy, STEEL, 230, 2)
+            rect(x, y, rng.randint(6, 9), rng.randint(4, 7), shade(PALE, -56), rng.randint(80, 135))
+            rect(x + 2, y + 2, 4, 1, DARK, 150)
+    else:  # toppled monitor and its cable
+        box(11, 19, 19, 13, DARK)
+        rect(14, 22, 11, 7, (26, 40, 44))
+        line(15, 23, 23, 28, STEEL, 150)
+        line(30, 26, 37, 31, EDGE, 230, 2)
+        line(37, 31, 42, 24, EDGE, 230, 2)
 
 
 def containment(col):
@@ -164,8 +165,8 @@ def containment(col):
     elif col == 4:
         shards(GLASS, 22)
     else:
-        stain((66, 122, 78), 190)
-        stain((110, 168, 100), 90, 22, 25, 6)
+        stain((46, 86, 58), 165)
+        stain((76, 116, 74), 60, 22, 25, 6)
 
 
 def electrical(col):
@@ -197,8 +198,8 @@ def electrical(col):
         line(14, 16, 18, 26, EDGE, 255, 2)
         line(36, 16, 33, 23, EDGE, 255, 2)
     elif col == 4:
-        cable(RED, 20)
-        cable(AMBER, 31)
+        cable((92, 50, 44), 20)
+        cable((104, 84, 52), 31)
     else:  # scorch
         stain((6, 7, 8), 230, 24, 25, 11)
         for _ in range(12):
@@ -279,10 +280,10 @@ def storage(col):
 
 def shared(col):
     if col == 0:  # containment ring marking
-        disc(24, 24, 22, AMBER, 120, inner=19.5)
-        disc(24, 24, 13, AMBER, 70, inner=12)
+        disc(24, 24, 22, AMBER, 66, inner=20.5)
+        disc(24, 24, 13, AMBER, 40, inner=12)
         for x, y in ((24, 3), (24, 41), (3, 24), (41, 24)):
-            rect(x - 1, y, 3, 5, AMBER, 150)
+            rect(x - 1, y, 3, 5, AMBER, 84)
     elif col == 1:  # hazard stripe strip
         for x in range(1, 47):
             for y in range(19, 29):
@@ -292,10 +293,11 @@ def shared(col):
         disc(24, 24, 12, STEEL, 180, inner=10)
         for y in range(17, 33, 4):
             rect(15, y, 19, 2, STEEL, 150)
-    elif col == 3:  # work-zone corner brackets
-        for x, y, dx, dy in ((3, 3, 1, 1), (44, 3, -1, 1), (3, 44, 1, -1), (44, 44, -1, -1)):
-            line(x, y, x + 11 * dx, y, PALE, 120, 2)
-            line(x, y, x, y + 11 * dy, PALE, 120, 2)
+    elif col == 3:  # worn anti-static work mat
+        rect(5, 11, 38, 27, (24, 40, 46), 190)
+        for x in range(9, 40, 5):
+            rect(x, 14, 1, 21, (70, 92, 98), 90)
+        stain((12, 16, 18), 120, 32, 30, 6)
     elif col == 4:  # floor cable hatch
         box(8, 12, 32, 24, shade(DARK, 8))
         for x, y in ((11, 15), (36, 15), (11, 32), (36, 32)):

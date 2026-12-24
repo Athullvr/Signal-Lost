@@ -12,8 +12,8 @@ const SALT := 0x5ec70a
 const NAMES: Array[String] = ["RESEARCH", "CONTAINMENT", "ELECTRICAL", "MEDICAL", "STORAGE"]
 const CODES: Array[String] = ["R", "C", "E", "M", "S"]
 const TINTS: Array[Color] = [
-	Color(0.25, 0.48, 0.68, 0.13), Color(0.26, 0.62, 0.40, 0.14), Color(0.68, 0.46, 0.18, 0.13),
-	Color(0.62, 0.72, 0.70, 0.12), Color(0.52, 0.34, 0.22, 0.14),
+	Color(0.25, 0.48, 0.68, 0.17), Color(0.26, 0.62, 0.40, 0.17), Color(0.68, 0.46, 0.18, 0.17),
+	Color(0.62, 0.72, 0.70, 0.14), Color(0.52, 0.34, 0.22, 0.18),
 ]
 # Shared-row column used as each sector's central floor marking.
 const CENTERPIECE: Array[int] = [3, 0, 4, 2, 5]
@@ -152,7 +152,7 @@ func _furnish(map: Maze, random: Maze.SeedRandom, sector: int, cells: PackedInt3
 			best = distance
 			center_cell = cell
 	rooms.append({"sector": sector, "cells": cells, "center_cell": center_cell,
-		"label": "%s-%02d %s" % [CODES[sector], rooms.size() + 1, NAMES[sector]], "label_cell": cells[0]})
+		"label": "%s-%02d %s" % [CODES[sector], rooms.size() + 1, NAMES[sector]], "label_cell": -1})
 
 	var placed: Array[Vector2i] = []
 	var column := random.below(4)
@@ -181,6 +181,21 @@ func _furnish(map: Maze, random: Maze.SeedRandom, sector: int, cells: PackedInt3
 		var at := random.below(interior.size())
 		props.append({"cell": interior[at], "col": 4 + i % 2, "row": sector, "turn": random.below(4), "scale": 1.0})
 		interior.remove_at(at)
+	_place_label(map, cells)
+
+# A sign needs three clear room cells in a row; rooms without space stay unsigned.
+func _place_label(map: Maze, cells: PackedInt32Array) -> void:
+	var used := {}
+	for prop: Dictionary in props:
+		used[prop.cell] = true
+		if prop.scale > 1.0:
+			for step in Maze.DIRECTIONS:
+				used[map.index(map.coordinates(prop.cell) + step)] = true
+	for cell in cells:
+		if cells.has(cell + 1) and cells.has(cell + 2) and not used.has(cell) \
+				and not used.has(cell + 1) and not used.has(cell + 2):
+			rooms.back().label_cell = cell
+			return
 
 func _add_emitters(map: Maze, sector: int, col: int, cell: int, turn: int) -> void:
 	var center := map.center(cell)

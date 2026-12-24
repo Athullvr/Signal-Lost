@@ -337,6 +337,8 @@ func _draw_sectors(canvas: CanvasItem) -> void:
 	canvas.draw_set_transform(Vector2.ZERO)
 	var font := ThemeDB.fallback_font
 	for room: Dictionary in sectors.rooms:
+		if room.label_cell < 0:
+			continue
 		var at := Vector2(_map.coordinates(room.label_cell)) * Maze.CELL_SIZE + Vector2(6, 42)
 		canvas.draw_string(font, at, room.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
 			Color(Sectors.TINTS[room.sector].lightened(0.45), 0.8))

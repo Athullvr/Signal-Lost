@@ -59,6 +59,8 @@ func _run() -> void:
 			[Sectors.Sector.STORAGE, "10-storage"]]:
 		_stage_room(shot[0])
 		await _settle(2.0)
+		if shot[0] == Sectors.Sector.ELECTRICAL:
+			await _await_spark()
 		_save(shot[1])
 
 	var map := _session.world
@@ -77,8 +79,16 @@ func _run() -> void:
 	var beside := _neighbor(sr.stations[0].pads[0])
 	_place(beside, map.center(sr.stations[0].pads[0]), (pad - beside).normalized())
 	_view._laboratory.refresh_markers()
-	await _settle(1.85)
+	await _settle(0.5)
+	while fposmod(_view._effects._time, 0.8) > 0.14:
+		await process_frame
+	await RenderingServer.frame_post_draw
 	_save("05-machinery")
+	var relay_pad := map.center(relay.pads[0])
+	var relay_side := _neighbor(relay.pads[0])
+	_place(relay_side, relay_pad, (relay_pad - relay_side).normalized())
+	await _settle(0.6)
+	_save("05b-relay")
 
 	sr.completed_mask = 1
 	sr.station_state[0] = SignalRound.StationState.COMPLETE
@@ -181,6 +191,23 @@ func _stage_corridor() -> void:
 				from = map.center(cell)
 				facing = Vector2(step)
 	_place(from, from, facing)
+
+# Wait for a burst from the emitter nearest the staged viewer.
+func _await_spark() -> void:
+	var layout := _view._laboratory.sectors
+	var nearest := -1
+	for i in range(layout.sparks.size()):
+		if nearest < 0 or layout.sparks[i].distance_squared_to(_session.positions[1]) < layout.sparks[nearest].distance_squared_to(_session.positions[1]):
+			nearest = i
+	if nearest < 0:
+		return
+	var period := 3.2 + float(nearest % 4) * 0.9
+	while true:
+		var age := fposmod(_view._effects._time + float(nearest) * 1.37, period)
+		if age > 0.05 and age < 0.15:
+			break
+		await process_frame
+	await RenderingServer.frame_post_draw
 
 func _settle(seconds: float) -> void:
 	var until := Time.get_ticks_msec() + int(seconds * 1000.0)

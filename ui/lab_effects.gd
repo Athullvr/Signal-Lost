@@ -9,7 +9,7 @@ const SignalRound = preload("res://gameplay/signal_round.gd")
 const Sectors = preload("res://ui/lab_sectors.gd")
 const Hunter = preload("res://gameplay/hunter_round.gd")
 
-const DUST_COUNT := 110
+const DUST_COUNT := 160
 const DUST_BOX := 448.0
 const PUFFS := 7
 const EMITTER_RANGE := 300.0
@@ -221,7 +221,7 @@ func _draw_dust() -> void:
 		var drift := Vector2(3.5 + float(i % 5), -1.5 - float(i % 3)) * _time
 		drift.y += sin(_time * 0.6 + float(i)) * 6.0
 		var point := origin + (_dust[i] + drift - origin).posmod(DUST_BOX)
-		var size := 1.0 + float(i % 3) * 0.5
+		var size := 1.2 + float(i % 3) * 0.6
 		draw_rect(Rect2(point, Vector2(size, size)), Color(0.93, 0.94, 0.86, 0.34 + float(i % 4) * 0.09))
 
 func _draw_steam(source: Vector2, salt: int) -> void:
