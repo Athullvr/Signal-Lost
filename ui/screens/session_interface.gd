@@ -429,7 +429,7 @@ func _update_lobby(minimum: int) -> void:
 	if session.hosting and _host_loopback:
 		_lobby_status.text = "Loopback only · this device"
 	_clear_rows(_roster)
-	_roster_scroll.custom_minimum_size.y = clampi(session.roster.size() * 25, 50, 172)
+	_roster_scroll.custom_minimum_size.y = clampi(session.roster.size() * 25, 50, 150)
 	var ids := session.roster.keys()
 	ids.sort()
 	for id in ids:
