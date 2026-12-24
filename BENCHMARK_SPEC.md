@@ -85,3 +85,7 @@ Use the per-peer hunter samples for simulation, sight, decisions, path work, fie
 ## Phase 04C complete workload
 
 Use `tools/arena_bench.py --world complete` to run the opt-in protocol v4 complete-game workload (`complete-bench`). It preserves all three legacy workloads (`arena`, `procedural`, `hunter`). It records shortened test-only schedules in `config.json`, stages actors near station pads without injecting completion/rescue/escape state, drives real held `E`/`F` input and movement, and exports per-kind `complete` event counts/bytes, recovery requests, door attempts/rejections, validation µs, ack delays, and map revision agreement alongside existing hunter and ENet metrics. [Phase 04C commands](tests/README.md#phase-04c-complete-cooperative-loop)
+
+### Verified Phase 04C localhost acceptance
+
+Six external runs on `a158e2c6c9e4e79e927bc3a379b348905a307730` (dirty worktree with Phase 04C.1/04C.2 fixes) passed all 7 checks with 45/45 clean exits, `20` matching checkpoints, `0.0 px` max error, `PARTIAL_ESCAPE`, `map_revision: 2`, and `recovery_requests: 0`. Peak client ENet rates: `3,307.5 B/s` (4p headless), `4,291.2 B/s` (7p headless), `4,290.6 B/s` (7p X11 host), and `5,286.1 B/s` (10p headless). X11 host frame P95 was `17.080 ms` (max `20.657 ms`). Physical Wi-Fi, independent manual multiplayer, and combined capture+rescue in `complete-bench` remain open. [Phase 04C acceptance audit](PHASE_04C_ACCEPTANCE.md)

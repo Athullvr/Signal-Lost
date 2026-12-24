@@ -57,7 +57,8 @@ func _draw() -> void:
 			for p_idx in range(pads.size()):
 				var c := _map.center(pads[p_idx])
 				var box := Rect2(c - Vector2(14, 14), Vector2(28, 28))
-				draw_rect(box, col, working and not done, 2.0)
+				var filled := working and not done
+				draw_rect(box, col, filled, -1.0 if filled else 2.0)
 				var label := "OK" if done else (("R%d" % (p_idx + 1)) if is_relay else ("T%d" % (sid + 1)))
 				draw_string(font, box.position + Vector2(-2, 19), label,
 					HORIZONTAL_ALIGNMENT_CENTER, 32, 11, Color("#0a1416") if (working and not done) else col)

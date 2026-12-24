@@ -64,6 +64,24 @@ def compare_states(samples):
             "maximum_position_error_px": maximum}
 
 
+VALID_COMPLETE_OUTCOMES = {"VICTORY", "PARTIAL_ESCAPE", "DEFEAT", "TIME_EXPIRED"}
+
+
+def outcome_agreement(logs, peers, round_id):
+    """Verify every peer recorded the same valid authoritative terminal outcome."""
+    prefix = f"WORLD ended round={round_id} outcome="
+    reported = []
+    for slot in peers:
+        outcomes = [line.removeprefix(prefix).strip() for line in text(logs, slot).splitlines()
+                    if line.startswith(prefix)]
+        if len(outcomes) != 1 or outcomes[0] not in VALID_COMPLETE_OUTCOMES:
+            raise ValueError(f"missing or invalid round outcome for slot {slot}, round {round_id}: {outcomes}")
+        reported.append(outcomes[0])
+    if len(set(reported)) != 1:
+        raise ValueError(f"round outcome disagreement in round {round_id}: {reported}")
+    return reported[0]
+
+
 def map_agreement(logs, peers, round_id):
     prefix = f"WORLD map round={round_id} digest="
     reported = []
@@ -198,6 +216,9 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                 revs = {sample["map_revision"] for sample in samples}
                 if len(revs) != 1:
                     raise ValueError(f"map revision disagreement: {revs}")
+                if any(sample.get("early_end") for sample in samples):
+                    result["early_round_end"] = True
+                    raise ValueError("complete round ended before full measurement window completed")
                 result["complete_measurement"] = samples[0].get("complete")
                 result["map_revision"] = samples[0]["map_revision"]
                 result["fragments"] = samples[0]["fragments"]
@@ -228,7 +249,13 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                 def all_logged(marker):
                     return all(marker in text(logs, slot) for slot in peers)
 
-                wait_for(peers, lambda: all_logged("WORLD expired round=1"), 36 if args.world == "hunter" else 12, "round expiry")
+                end_timeout = 36 if args.world in ("hunter", "complete") else 12
+                if args.world == "complete":
+                    end_marker = "WORLD ended round=1 outcome="
+                    wait_for(peers, lambda: all_logged(end_marker), end_timeout, "round terminal outcome")
+                    result["round_outcome"] = outcome_agreement(logs, peers, 1)
+                else:
+                    wait_for(peers, lambda: all_logged("WORLD expired round=1"), end_timeout, "round expiry")
                 (logs / "return").touch()
                 wait_for(peers, lambda: all_logged("WORLD reset round=1"), 8, "round reset")
                 (logs / "restart").touch()

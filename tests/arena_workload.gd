@@ -29,6 +29,7 @@ var _hunter_nav: Navigation
 var _hunter_start_direction := Vector2.ZERO
 var _rescue_tick := 0
 var _first_hold_tick := -1
+var _early_end := false
 
 func _ready() -> void:
 	process_physics_priority = -10
@@ -112,9 +113,20 @@ func _on_changed() -> void:
 							_fail("complete state leaked into round two")
 						print("WORLD active round=2")
 				Session.RoundState.Phase.ROUND_ENDED:
-					if not session.complete_mode and (session.round_state.outcome != Session.RoundState.Outcome.TIME_EXPIRED or not _finished):
-						_fail("procedural round ended before measurement or without expiry")
-					print("WORLD expired round=", session.round_state.id)
+					if session.complete_mode:
+						var outcome_name := _outcome_name(session.round_state.outcome)
+						print("WORLD ended round=", session.round_state.id, " outcome=", outcome_name)
+						if session.round_state.id == 1 and not _finished:
+							_early_end = true
+							if _sample.is_empty() and session.telemetry.active:
+								_sample = session.telemetry.finish(session.peer)
+							if not _sample.is_empty():
+								_record_checkpoint(session.tick)
+								_write_sample(session.tick)
+					else:
+						if session.round_state.outcome != Session.RoundState.Outcome.TIME_EXPIRED or not _finished:
+							_fail("procedural round ended before measurement or without expiry")
+						print("WORLD expired round=", session.round_state.id)
 				Session.RoundState.Phase.LOBBY:
 					if session.round_state.id == 1 and session.world == null and session.positions.is_empty():
 						print("WORLD reset round=1")
@@ -206,25 +218,41 @@ func _on_snapshot(tick: int) -> void:
 			session.telemetry.begin(session.peer)
 	if tick >= _end_tick() and _sample.is_empty():
 		_sample = session.telemetry.finish(session.peer)
-	if tick > _end_tick() and (not session.hunter_mode or _rescue_tick > 0):
-		if session.hunter_mode:
-			if not session.valid_position(session.hunter_position):
-				_fail("invalid hunter pose")
-				return
-			var ledger := {}
-			for id in session.hunter_rows:
-				var row: Array = session.hunter_rows[id]
-				ledger[str(id)] = [row[0], row[1], row[4]]
-			_hunter_checkpoints[str(tick)] = [session.hunter_watermark,
-				[session.hunter_position.x, session.hunter_position.y], ledger]
-		var comparable := {}
-		for id in session.positions:
-			var position: Vector2 = session.positions[id]
-			comparable[str(id)] = [position.x, position.y]
-		_checkpoints[str(tick)] = comparable
-	var convergence_end := _end_tick() if not session.hunter_mode else maxi(_rescue_tick, _end_tick())
-	if tick >= convergence_end + session.simulation_hz and (not session.hunter_mode or _rescue_tick > 0):
+	var wait_rescue := session.hunter_mode and not session.complete_mode
+	if tick > _end_tick() and (not wait_rescue or _rescue_tick > 0):
+		_record_checkpoint(tick)
+	var convergence_end := _end_tick() if not wait_rescue else maxi(_rescue_tick, _end_tick())
+	if tick >= convergence_end + session.simulation_hz and (not wait_rescue or _rescue_tick > 0):
 		_write_sample(tick)
+
+func _record_checkpoint(tick: int) -> void:
+	if session.hunter_mode:
+		if not session.valid_position(session.hunter_position):
+			_fail("invalid hunter pose")
+			return
+		var ledger := {}
+		for id in session.hunter_rows:
+			var row: Array = session.hunter_rows[id]
+			ledger[str(id)] = [row[0], row[1], row[4]]
+		_hunter_checkpoints[str(tick)] = [session.hunter_watermark,
+			[session.hunter_position.x, session.hunter_position.y], ledger]
+	var comparable := {}
+	for id in session.positions:
+		var position: Vector2 = session.positions[id]
+		comparable[str(id)] = [position.x, position.y]
+	_checkpoints[str(tick)] = comparable
+
+func _outcome_name(outcome: int) -> String:
+	match outcome:
+		Session.RoundState.Outcome.VICTORY:
+			return "VICTORY"
+		Session.RoundState.Outcome.PARTIAL_ESCAPE:
+			return "PARTIAL_ESCAPE"
+		Session.RoundState.Outcome.DEFEAT:
+			return "DEFEAT"
+		Session.RoundState.Outcome.TIME_EXPIRED:
+			return "TIME_EXPIRED"
+	return "NONE"
 
 func _end_tick() -> int:
 	return roundi((_config.warmup + _config.duration) * session.simulation_hz)
@@ -258,6 +286,7 @@ func _write_sample(tick: int) -> void:
 		_sample["fragments"] = session.signal_round.fragments if session.signal_round != null else 0
 		_sample["exit_unlocked"] = session.signal_round.exit_unlocked if session.signal_round != null else false
 		_sample["complete_watermark"] = session.hunter_watermark
+		_sample["early_end"] = _early_end
 	var temporary := _output.path_join("peer-%d.json.tmp" % _slot)
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -326,7 +355,7 @@ func _stage_rescuer() -> void:
 func _on_hunter_event(kind: String, snapped: Array) -> void:
 	if session.round_state.id != 1 or kind == "checkpoint":
 		return
-	if kind in ["capture", "hold_begin", "hold_cancel", "rescue"]:
+	if kind in ["capture", "hold_begin", "hold_cancel", "rescue", "escape"]:
 		print("HUNTER event=", kind, " sequence=", session.hunter_watermark, " tick=", session.tick)
 	if kind == "capture" and snapped.has(1):
 		_hunter_marks[kind] = session.hunter_watermark

@@ -25,6 +25,7 @@ func _run() -> void:
 	_flashlight_and_blackout()
 	_extraction_and_outcomes()
 	_wire_and_recovery()
+	_workload_sample_gate()
 	print("COMPLETE UNIT passed=%d failed=%d" % [passed, failed])
 	quit(0 if failed == 0 else 1)
 
@@ -343,3 +344,35 @@ func _wire_and_recovery() -> void:
 
 	host.free()
 	client.free()
+
+func _workload_sample_gate() -> void:
+	# Regression for Phase 04C.1: complete-bench must emit checkpoints and
+	# write its sample at end_tick + simulation_hz without blocking on _rescue_tick > 0.
+	const Workload = preload("res://tests/arena_workload.gd")
+	var w := Workload.new()
+	var s := LocalSession.new()
+	s.complete_mode = true
+	s.hunter_mode = true
+	s.roster = {1: "Host"}
+	var map: Maze = Maze.generate(2026, Maze.VERSION, Maze.defaults(4))
+	s.world = map
+	s.positions = {1: map.center(map.spawns[0])}
+	s.hunter_position = map.center(map.hunters[0])
+	s.hunter_rows = {1: [Hunter.Status.ACTIVE, -1, 0, 0, ""]}
+	s.acks = {1: 1}
+	w.session = s
+	w._config = {"players": 1, "warmup": 0, "duration": 1, "workload": "mixed"}
+	w._started = true
+	w._starting_positions = s.positions.duplicate()
+	w._sample = {"duration_seconds": 1.0, "errors": [], "disconnections": []}
+	w._output = "/tmp"
+	w._slot = 99
+	w._rescue_tick = 0
+	var end_tick := w._end_tick()
+	# Simulate a snapshot past end_tick (without triggering _write_sample yet).
+	w._on_snapshot(end_tick + 1)
+	_check(w._checkpoints.has(str(end_tick + 1)) and w._hunter_checkpoints.has(str(end_tick + 1)),
+		"complete-bench records checkpoints without _rescue_tick > 0")
+	s.free()
+	w.free()
+

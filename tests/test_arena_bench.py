@@ -1,10 +1,11 @@
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from arena_bench import compare_states, summarize_peer, wait_for
+from arena_bench import compare_states, outcome_agreement, summarize_peer, wait_for
 
 
 class ArenaBenchTests(unittest.TestCase):
@@ -45,3 +46,16 @@ class ArenaBenchTests(unittest.TestCase):
         self.assertEqual(report["transport_peers"]["1"]["jitter_ms"], 3)
         self.assertIsNone(report["transport_peers"]["1"]["reliable_loss_ratio"])
         self.assertIsNone(report["wire_bytes"])
+
+    def test_outcome_agreement_for_complete_world(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logs = Path(tmp)
+            for slot in (0, 1):
+                (logs / f"peer-{slot}.stdout").write_text("WORLD ended round=1 outcome=PARTIAL_ESCAPE\n")
+            self.assertEqual(outcome_agreement(logs, {0: None, 1: None}, 1), "PARTIAL_ESCAPE")
+            (logs / "peer-1.stdout").write_text("WORLD ended round=1 outcome=VICTORY\n")
+            with self.assertRaisesRegex(ValueError, "outcome disagreement"):
+                outcome_agreement(logs, {0: None, 1: None}, 1)
+            (logs / "peer-1.stdout").write_text("WORLD ended round=1 outcome=BOGUS\n")
+            with self.assertRaisesRegex(ValueError, "missing or invalid"):
+                outcome_agreement(logs, {0: None, 1: None}, 1)
