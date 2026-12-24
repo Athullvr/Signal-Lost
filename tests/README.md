@@ -118,6 +118,28 @@ From a terminal with loopback UDP, stop any Godot MCP runtime and confirm `proje
 python3 tools/arena_bench.py --world hunter --players 4 7 10 --repeat 1 --warmup 1 --duration 3 --port 31855
 python3 tools/arena_bench.py --world hunter --players 7 --repeat 1 --warmup 1 --duration 3 --port 31855 --render-host
 python3 tools/arena_bench.py --world procedural --players 4 --repeat 1 --warmup 1 --duration 3 --port 31854
+```
+
+## Phase 04C complete cooperative loop
+
+From the project root, run the offline deterministic checks:
+
+```bash
+godot --headless --path . --script res://tests/complete_regression.gd
+godot --headless --path . --script res://tests/hunter_regression.gd
+godot --headless --path . --script res://tests/arena_regression.gd
+godot --headless --path . --script res://tests/procedural_regression.gd
+python3 -m unittest discover -s tests -v
+```
+
+From a terminal with loopback UDP access, stop any Godot MCP runtime and confirm `project.godot` has no `McpBridge` entry before running:
+
+```bash
+python3 tools/arena_bench.py --world complete --players 4 7 10 --repeat 1 --warmup 5 --duration 30 --seed 2026 --port 31856
+python3 tools/arena_bench.py --world complete --players 7 --repeat 1 --warmup 5 --duration 30 --seed 2026 --port 31856 --render-host
+```
+
+Manual controls: `WASD`/arrows to move, `Shift` to sprint, `E` to hold (rescue / repair terminal / operate relay pad / extract at unlocked exit), `F` to toggle flashlight.
 python3 tools/arena_bench.py --world arena --players 4 --repeat 1 --warmup 1 --duration 3 --port 31853
 ```
 

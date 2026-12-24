@@ -5,16 +5,19 @@ signal snapshot_received(tick: int)
 signal session_ended(reason: String)
 signal remote_left(id: int)
 signal hunter_changed(kind: String, snapped: Array)
+signal complete_changed(kind: String)
 
 const Maze = preload("res://gameplay/maze.gd")
 const RoundState = preload("res://gameplay/round_state.gd")
 const Arena = preload("res://gameplay/arena.gd")
 const Protocol = preload("res://networking/protocol.gd")
 const Telemetry = preload("res://networking/telemetry.gd")
+const SignalRound = preload("res://gameplay/signal_round.gd")
 
 # Only the historical benchmark opts in to the v1 arena path.
 var arena_mode := false
 var hunter_mode := false
+var complete_mode := false
 const Hunter = preload("res://gameplay/hunter_round.gd")
 var hunter: Hunter
 var hunter_ready := false
@@ -23,6 +26,17 @@ var hunter_rows := {}
 var hunter_holds := {}
 var hunter_watermark := 0
 var interact := false
+var flashlight := false
+var signal_round: SignalRound
+var complete_ready := false
+var complete_summary := {}
+var map_revision := 0
+var map_digest_current := ""
+var descriptor_digest := ""
+var door_recovery_frozen := false
+var _descriptor := {}
+var _awaiting_door_ack := {}
+var _pending_complete_checkpoint: Array = []
 var _future_pose := PackedByteArray()
 var _gap_since := -1
 var _last_recovery := -1000
@@ -181,6 +195,17 @@ func _clear_round() -> void:
 	hunter_holds.clear()
 	hunter_watermark = 0
 	interact = false
+	flashlight = false
+	signal_round = null
+	complete_ready = false
+	complete_summary.clear()
+	map_revision = 0
+	map_digest_current = ""
+	descriptor_digest = ""
+	door_recovery_frozen = false
+	_descriptor.clear()
+	_awaiting_door_ack.clear()
+	_pending_complete_checkpoint.clear()
 	_future_pose.clear()
 	_gap_since = -1
 	_last_recovery = -1000
@@ -214,6 +239,17 @@ func _start_world(map_seed: int) -> bool:
 		_error("Round identifier exhausted. Reopen the lobby.")
 		return false
 	_map_digest = world.digest()
+	map_digest_current = _map_digest
+	map_revision = 0
+	var world_msg := ["world", id, Maze.VERSION, map_seed, settings, _map_digest, {}]
+	if complete_mode:
+		_descriptor = SignalRound.build_descriptor(world)
+		if not SignalRound.validate_descriptor(world, _descriptor):
+			_clear_round()
+			_error("Laboratory descriptor validation failed. Try starting again.")
+			return false
+		descriptor_digest = SignalRound.descriptor_digest(_descriptor, _map_digest)
+		world_msg.append(SignalRound.pack_descriptor(_descriptor))
 	var assignments := {}
 	var ids := roster.keys()
 	ids.sort()
@@ -223,9 +259,10 @@ func _start_world(map_seed: int) -> bool:
 		positions[player] = world.center(world.spawns[slot])
 		if player != 1:
 			_awaiting_map[player] = true
+	world_msg[6] = assignments
 	_lock_roster(true)
 	status = "Verifying laboratory layout…"
-	_broadcast_control(["world", id, Maze.VERSION, map_seed, settings, _map_digest, assignments])
+	_broadcast_control(world_msg)
 	changed.emit()
 	_try_countdown(Time.get_ticks_msec())
 	return true
@@ -236,7 +273,14 @@ func _lock_roster(locked: bool) -> void:
 
 func _try_countdown(now_ms: int) -> void:
 	if round_state.phase == RoundState.Phase.WORLD_INITIALIZATION and _awaiting_map.is_empty():
-		if hunter_mode:
+		if complete_mode:
+			hunter = Hunter.new(world, roster, simulation_hz)
+			signal_round = SignalRound.new(world, roster, simulation_hz, round_state.id, _descriptor, _map_digest, now_ms)
+			hunter_ready = true
+			complete_ready = true
+			_sync_hunter_host(now_ms)
+			_broadcast_control(_complete_checkpoint(now_ms, true))
+		elif hunter_mode:
 			hunter = Hunter.new(world, roster, simulation_hz)
 			hunter_ready = true
 			_sync_hunter_host(now_ms)
@@ -250,6 +294,8 @@ func _advance_round(now_ms: int) -> void:
 		RoundState.Phase.WORLD_INITIALIZATION:
 			_return_round("Map verification timed out.", now_ms)
 		RoundState.Phase.COUNTDOWN:
+			if signal_round != null:
+				signal_round.start_active(now_ms)
 			_host_phase(RoundState.Phase.ACTIVE, now_ms, active_ms, "Explore the laboratory.")
 			if playing:
 				_publish_roster()
@@ -259,13 +305,34 @@ func _advance_round(now_ms: int) -> void:
 func finish_round(result: RoundState.Outcome, reason: String, now_ms: int = Time.get_ticks_msec()) -> bool:
 	if not hosting or round_state.phase != RoundState.Phase.ACTIVE:
 		return false
+	var final_result := result
 	if hunter != null:
 		if result == RoundState.Outcome.TIME_EXPIRED:
 			hunter.expire_round(now_ms)
-		hunter_watermark += 1
-		_sync_hunter_host(now_ms)
-		_broadcast_control(_hunter_checkpoint(now_ms))
-	if not _host_phase(RoundState.Phase.ROUND_ENDED, now_ms, 0, reason, result):
+			if signal_round != null:
+				for id: int in signal_round.lamps:
+					signal_round.force_lamp_off(id, now_ms, tick, true)
+				signal_round.gate_holds.clear()
+		if signal_round != null:
+			var escaped := 0
+			for row: Array in hunter.rows.values():
+				if row[0] == Hunter.Status.ESCAPED:
+					escaped += 1
+			if result == RoundState.Outcome.TIME_EXPIRED:
+				final_result = RoundState.Outcome.PARTIAL_ESCAPE if escaped > 0 else RoundState.Outcome.TIME_EXPIRED
+			else:
+				final_result = hunter.outcome() if hunter.outcome() != RoundState.Outcome.NONE else result
+			signal_round.blackout_active = false
+			signal_round.blackout_end_ms = 0
+			complete_summary = signal_round.build_summary(hunter, final_result, reason, now_ms)
+			hunter_watermark += 1
+			_sync_hunter_host(now_ms)
+			_broadcast_control(_complete_checkpoint(now_ms, true, complete_summary))
+		else:
+			hunter_watermark += 1
+			_sync_hunter_host(now_ms)
+			_broadcast_control(_hunter_checkpoint(now_ms))
+	if not _host_phase(RoundState.Phase.ROUND_ENDED, now_ms, 0, reason, final_result):
 		return false
 	_publish_roster()
 	return true
@@ -298,23 +365,38 @@ func _apply_phase(reason: String) -> void:
 	changed.emit()
 
 func _accept_world(message: Array) -> void:
-	if (not admitted or message.size() != 7 or not message[1] is int
+	var expected_size := 8 if complete_mode else 7
+	if (not admitted or message.size() != expected_size or not message[1] is int
 			or not round_state.begin(message[1], Time.get_ticks_msec(), initialization_ms)):
 		return
 	status = "Reconstructing laboratory…"
 	if message[2] is int and message[3] is int and message[4] is Dictionary:
 		world = Maze.generate(message[3], message[2], message[4])
 	var error := ""
+	var ack_digest := ""
 	if world == null:
 		error = "Invalid or incompatible map configuration."
 	elif not message[5] is String or world.digest() != message[5]:
 		error = "Map digest mismatch."
 	elif not message[6] is Dictionary or not _apply_assignments(message[6]):
 		error = "Invalid player spawn assignments."
+	elif complete_mode:
+		var desc := SignalRound.unpack_descriptor(world, message[7])
+		if desc.is_empty():
+			error = "Invalid laboratory descriptor."
+		else:
+			_descriptor = desc
+			_map_digest = message[5]
+			map_digest_current = _map_digest
+			map_revision = 0
+			descriptor_digest = SignalRound.descriptor_digest(desc, _map_digest)
+			ack_digest = descriptor_digest
+	else:
+		ack_digest = message[5]
 	if not error.is_empty():
 		world = null
 		status = error
-	_send_control(1, ["map_ready", round_state.id, message[5] if error.is_empty() else "", error])
+	_send_control(1, ["map_ready", round_state.id, ack_digest if error.is_empty() else "", error])
 	changed.emit()
 
 func _apply_assignments(assignments: Dictionary) -> bool:
@@ -334,11 +416,12 @@ func _accept_map_ack(sender: int, message: Array, now_ms: int) -> void:
 	if (round_state.phase != RoundState.Phase.WORLD_INITIALIZATION or not _awaiting_map.has(sender)
 			or message.size() != 4 or not message[1] is int or message[1] != round_state.id):
 		return
+	var expected_digest := descriptor_digest if complete_mode else _map_digest
 	if round_state.remaining_ms(now_ms) == 0:
 		_return_round("Map verification timed out.", now_ms)
-	elif message[2] != _map_digest or message[3] != "":
+	elif message[2] != expected_digest or message[3] != "":
 		var reason := "Peer failed map verification."
-		if message[3] in ["Invalid or incompatible map configuration.", "Invalid player spawn assignments.", "Map digest mismatch."]:
+		if message[3] in ["Invalid or incompatible map configuration.", "Invalid player spawn assignments.", "Map digest mismatch.", "Invalid laboratory descriptor."]:
 			reason = message[3]
 		_return_round(reason, now_ms)
 	else:
@@ -349,7 +432,7 @@ func _accept_phase(message: Array) -> void:
 	if (message.size() != 6 or not message[1] is int or not message[2] is int
 			or not message[3] is int or not message[4] is int or not message[5] is String):
 		return
-	if message[2] in [RoundState.Phase.COUNTDOWN, RoundState.Phase.ACTIVE] and (world == null or (hunter_mode and not hunter_ready)):
+	if message[2] in [RoundState.Phase.COUNTDOWN, RoundState.Phase.ACTIVE] and (world == null or (complete_mode and not complete_ready) or (hunter_mode and not hunter_ready)):
 		return
 	var now := Time.get_ticks_msec()
 	# Estimate the send time with the existing ENet RTT. The host alone transitions phases.
@@ -375,9 +458,25 @@ func _process(_delta: float) -> void:
 				_pending.erase(id)
 				peer.disconnect_peer(id, true)
 				changed.emit()
-	if not hosting and playing and _gap_since >= 0 and now - _gap_since >= 250 and now - _last_recovery >= 1000:
+		if signal_round != null and playing:
+			for id: int in _awaiting_door_ack.keys():
+				var track: Dictionary = _awaiting_door_ack[id]
+				var age := now - int(track.sent_ms)
+				if age >= SignalRound.DOOR_ACK_TIMEOUT_MS:
+					_awaiting_door_ack.erase(id)
+					if peer != null and roster.has(id):
+						peer.disconnect_peer(id, true)
+				elif age >= SignalRound.DOOR_ACK_RESEND_MS and not track.resent:
+					track.resent = true
+					_send_control(id, _complete_checkpoint(now, false))
+	if not hosting and (playing or round_state.phase == RoundState.Phase.ROUND_ENDED) and _gap_since >= 0 and now - _gap_since >= 250 and now - _last_recovery >= 1000:
 		_last_recovery = now
-		_send_control(1, ["hunter_recover", round_state.id])
+		if telemetry.active:
+			telemetry.complete_recovery_requests += 1
+		if complete_mode:
+			_send_control(1, ["complete_recover", round_state.id, hunter_watermark, map_revision])
+		else:
+			_send_control(1, ["hunter_recover", round_state.id])
 	var remote_ids: Array[int] = []
 	if telemetry.active:
 		if hosting:
@@ -414,6 +513,12 @@ func _server_tick() -> void:
 	_input_sequence += 1
 	_accept_intent(1, _input_packet())
 	var held := {}
+	var exit_eligible_at_start := {}
+	var newly_escaped: Array[int] = []
+	if signal_round != null and signal_round.exit_unlocked:
+		for id in positions:
+			if hunter.active(id) and signal_round.exit_in_range(id, positions, hunter.nav):
+				exit_eligible_at_start[id] = true
 	if moves_enabled:
 		for id in positions:
 			var intent: Dictionary = _intents.get(id, {})
@@ -431,11 +536,69 @@ func _server_tick() -> void:
 				acks[id] = intent.sequence
 				if hunter != null and intent.sprint:
 					hunter.sprint_step(id, positions[id], before.distance_to(positions[id]), tick)
+				if signal_round != null:
+					signal_round.update_lamp(id, bool(intent.get("lamp", false)), hunter.active(id), now, tick)
 	if hunter != null:
-		_step_hunter(held, now)
+		if signal_round != null:
+			var pre_active := {}
+			var rescue_held := {}
+			var task_held := {}
+			for id in hunter.rows:
+				if hunter.active(id):
+					pre_active[id] = true
+			for id in held:
+				if hunter.holds.has(id) or hunter.rescue_candidate(id, positions) != 0:
+					rescue_held[id] = true
+				else:
+					task_held[id] = true
+			_step_hunter(rescue_held, now)
+			# Exclude newly rescued, newly captured, and rescue-reserved players from tasks/exit.
+			var valid_task_held := {}
+			for id in task_held:
+				if pre_active.has(id) and hunter.active(id):
+					valid_task_held[id] = true
+			newly_escaped = signal_round.resolve_interactions(hunter, positions, valid_task_held, exit_eligible_at_start, tick, now)
+			for esc_id: int in newly_escaped:
+				if hunter.active(esc_id):
+					hunter.rows[esc_id] = [Hunter.Status.ESCAPED, -1, 0, 0, "Extracted."]
+					hunter._cancel_for(esc_id)
+					hunter._update_sanctuary()
+					if hunter.target == esc_id:
+						hunter.target = 0
+						hunter._set_mode(Hunter.Mode.SEARCH)
+					hunter._record("escape", [esc_id])
+					signal_round.cancel_player_claims(esc_id, now, tick)
+					_intents.erase(esc_id)
+			# Clear claims/intent/lamps for any player who just became non-active (capture/expire).
+			for id in pre_active:
+				if not hunter.active(id) and not newly_escaped.has(id):
+					signal_round.cancel_player_claims(id, now, tick)
+					_intents.erase(id)
+			signal_round.update_blackout(now, tick)
+			for id in signal_round.lamps:
+				if hunter.active(id):
+					signal_round.update_lamp(id, bool(signal_round.lamps[id].on), true, now, tick)
+			var attempts_before := signal_round.door_attempts
+			var door_commit := signal_round.try_door_mutation(hunter, positions, tick, now)
+			if telemetry.active and signal_round.door_attempts > attempts_before:
+				telemetry.door_attempts = signal_round.door_attempts
+				telemetry.door_rejections = signal_round.door_rejections
+				telemetry.door_validation_us = signal_round.door_validation_us.duplicate()
+			if not door_commit.is_empty():
+				map_revision = signal_round.map_revision
+				map_digest_current = signal_round.map_digest
+				for peer_id in roster:
+					if peer_id != 1:
+						_awaiting_door_ack[peer_id] = {"rev": map_revision, "digest": map_digest_current, "sent_ms": now, "resent": false}
+			_flush_hunter_events(now)
+			_flush_complete_deltas(now)
+		else:
+			_step_hunter(held, now)
 		var outcome := hunter.outcome()
 		if outcome != RoundState.Outcome.NONE:
-			finish_round(outcome, "No crew remain available for rescue.", now)
+			var reason := "All crew escaped." if outcome == RoundState.Outcome.VICTORY else (
+				"Partial escape." if outcome == RoundState.Outcome.PARTIAL_ESCAPE else "No crew remain available for rescue.")
+			finish_round(outcome, reason, now)
 			return
 	_snapshot_clock += snapshot_hz
 	if _snapshot_clock >= simulation_hz:
@@ -458,7 +621,7 @@ func _server_tick() -> void:
 		telemetry.tick_ms.append((Time.get_ticks_usec() - started) / 1000.0)
 
 func _input_packet() -> PackedByteArray:
-	var data := Protocol.input_packet(_input_sequence, direction.limit_length(), sprint, hunter_mode and interact)
+	var data := Protocol.input_packet(_input_sequence, direction.limit_length(), sprint, hunter_mode and interact, complete_mode and flashlight)
 	return Protocol.stamp_round(data, round_state.id) if world != null else data
 
 func valid_position(point: Vector2) -> bool:
@@ -469,7 +632,7 @@ func _accept_intent(id: int, data: PackedByteArray) -> bool:
 		return false
 	var previous: Dictionary = _intents.get(id, {})
 	var payload := Protocol.read_round(data, round_state.id) if world != null else data
-	var intent := Protocol.read_input(payload, _intent_sequences.get(id, previous.get("sequence", 0)), hunter_mode)
+	var intent := Protocol.read_input(payload, _intent_sequences.get(id, previous.get("sequence", 0)), hunter_mode, complete_mode)
 	if intent.is_empty():
 		return false
 	if hunter_mode:
@@ -547,7 +710,11 @@ func _decode_snapshot(data: PackedByteArray) -> Dictionary:
 	return state
 
 func _wire_version() -> int:
-	return Protocol.ARENA_VERSION if arena_mode else (Protocol.HUNTER_VERSION if hunter_mode else Protocol.VERSION)
+	if arena_mode:
+		return Protocol.ARENA_VERSION
+	if complete_mode:
+		return Protocol.COMPLETE_VERSION
+	return Protocol.HUNTER_VERSION if hunter_mode else Protocol.VERSION
 
 func _connected() -> void:
 	local_id = multiplayer.get_unique_id()
@@ -566,14 +733,19 @@ func _peer_disconnected(id: int) -> void:
 		positions.erase(id)
 		acks.erase(id)
 		_intents.erase(id)
+		_awaiting_door_ack.erase(id)
 		telemetry.disconnections.append(id)
 		if hunter != null and playing:
 			var now := Time.get_ticks_msec()
 			if round_state.remaining_ms(now) == 0:
 				_advance_round(now)
 			else:
+				if signal_round != null:
+					signal_round.cancel_player_claims(id, now, tick)
 				hunter.depart(id, now)
 				_flush_hunter_events(now)
+				if signal_round != null:
+					_flush_complete_deltas(now)
 		if round_state.phase in [RoundState.Phase.WORLD_INITIALIZATION, RoundState.Phase.COUNTDOWN]:
 			_return_round("A player disconnected before the round started.", Time.get_ticks_msec())
 		else:
@@ -615,6 +787,14 @@ func _handle_control_message(sender: int, message: Array) -> void:
 	if hosting:
 		if _pending.has(sender):
 			_admit(sender, message)
+		elif signal_round != null and (playing or round_state.phase == RoundState.Phase.ROUND_ENDED) and roster.has(sender) and message[0] == "complete_recover" and message.size() == 4 and message[1] == round_state.id:
+			var now := Time.get_ticks_msec()
+			if now - int(_recovery_requests.get(sender, -1000)) >= 1000:
+				_recovery_requests[sender] = now
+				_send_control(sender, _roster_message())
+				_send_control(sender, _complete_checkpoint(now, false, complete_summary if round_state.phase == RoundState.Phase.ROUND_ENDED else {}))
+		elif signal_round != null and playing and roster.has(sender) and message[0] == "door_ack" and message.size() == 2 and message[1] is PackedByteArray:
+			_accept_door_ack(sender, message[1], Time.get_ticks_msec())
 		elif hunter != null and playing and roster.has(sender) and message == ["hunter_recover", round_state.id]:
 			var now := Time.get_ticks_msec()
 			if now - int(_recovery_requests.get(sender, -1000)) >= 1000:
@@ -623,6 +803,8 @@ func _handle_control_message(sender: int, message: Array) -> void:
 				_send_control(sender, _roster_message())
 		elif not arena_mode and roster.has(sender) and message[0] == "map_ready":
 			_accept_map_ack(sender, message, Time.get_ticks_msec())
+	elif complete_mode and message[0] in ["complete_state", "complete_delta"]:
+		_receive_complete_control(message)
 	elif hunter_mode and message[0] in ["hunter_state", "hunter_event"]:
 		_receive_hunter_control(message)
 	elif not arena_mode and message[0] == "world":
@@ -648,6 +830,10 @@ func _handle_control_message(sender: int, message: Array) -> void:
 		elif status.begins_with("Connecting"):
 			status = "Joined lobby."
 		changed.emit()
+		if not _pending_complete_checkpoint.is_empty():
+			var staged := _pending_complete_checkpoint
+			_pending_complete_checkpoint = []
+			_receive_complete_control(staged)
 		if playing:
 			snapshot_received.emit(tick)
 			_retry_pose()
@@ -722,6 +908,118 @@ func _flush_hunter_events(now: int) -> void:
 func _hunter_checkpoint(now: int) -> Array:
 	return ["hunter_state", round_state.id, hunter_watermark, tick, hunter.position,
 		hunter.presentation_rows(now, hunter.rows.keys()), hunter.presentation_holds(now), positions]
+
+func _complete_checkpoint(now: int, include_names: bool, summary: Dictionary = {}) -> Array:
+	return ["complete_state", round_state.id, hunter_watermark, tick, hunter.position,
+		hunter.presentation_rows(now, hunter.rows.keys()), hunter.presentation_holds(now), positions,
+		signal_round.checkpoint_payload(hunter, now, include_names, summary), _revision]
+
+func _flush_complete_deltas(now: int) -> void:
+	for delta_item in signal_round.pending_deltas:
+		hunter_watermark += 1
+		var pkt := Protocol.delta_packet(round_state.id, hunter_watermark, int(delta_item.tick), int(delta_item.kind), delta_item.body)
+		var msg := ["complete_delta", pkt]
+		_broadcast_control(msg)
+		if telemetry.active:
+			var label := "delta_%d" % int(delta_item.kind)
+			telemetry.record_complete_event(label, var_to_bytes(msg).size())
+		complete_changed.emit("delta_%d" % int(delta_item.kind))
+	signal_round.pending_deltas.clear()
+
+func _accept_door_ack(sender: int, data: PackedByteArray, now_ms: int) -> void:
+	var ack := Protocol.read_door_ack(data)
+	if ack.is_empty() or ack.round_id != round_state.id:
+		return
+	if not _awaiting_door_ack.has(sender):
+		return
+	var track: Dictionary = _awaiting_door_ack[sender]
+	if ack.map_revision != int(track.rev) or ack.digest != str(track.digest):
+		return
+	if telemetry.active:
+		telemetry.door_ack_delays_ms.append(maxi(0, now_ms - int(track.sent_ms)))
+	_awaiting_door_ack.erase(sender)
+
+func _receive_complete_control(message: Array) -> void:
+	if world == null or _descriptor.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	if message[0] == "complete_state":
+		if message.size() != 10 or message[1] != round_state.id or not message[8] is Dictionary:
+			return
+		var sequence: int = message[2]
+		var event_tick: int = message[3]
+		var ckpt_rev: int = int(message[9])
+		if ckpt_rev > _revision:
+			_pending_complete_checkpoint = message
+			return
+		if complete_ready and (sequence < hunter_watermark or (event_tick < tick)):
+			return
+		if signal_round == null:
+			signal_round = SignalRound.new(world, roster, simulation_hz, round_state.id, _descriptor, _map_digest, now)
+		if not signal_round.apply_checkpoint(message[8], now):
+			door_recovery_frozen = true
+			if _gap_since < 0:
+				_gap_since = now
+			return
+		map_revision = signal_round.map_revision
+		map_digest_current = signal_round.map_digest
+		hunter_ready = true
+		complete_ready = true
+		door_recovery_frozen = false
+		hunter_rows.clear()
+		hunter_position = message[4]
+		for id in message[5]:
+			var row: Array = message[5][id].duplicate()
+			row[2] += now
+			row[3] += now
+			hunter_rows[id] = row
+		hunter_holds.clear()
+		for id in message[6]:
+			hunter_holds[id] = [message[6][id][0], message[6][id][1] + now]
+		var snapped: Array = []
+		for id in message[7]:
+			if roster.has(id):
+				positions[id] = message[7][id]
+				snapped.append(id)
+		if message[8].has("sm"):
+			complete_summary = message[8]["sm"]
+		hunter_watermark = sequence
+		tick = maxi(tick, event_tick)
+		_gap_since = -1
+		hunter_changed.emit("checkpoint", snapped)
+		complete_changed.emit("checkpoint")
+		_retry_pose()
+	elif message[0] == "complete_delta":
+		if message.size() != 2 or not message[1] is PackedByteArray:
+			return
+		var decoded := Protocol.read_delta(message[1])
+		if decoded.is_empty() or decoded.round_id != round_state.id:
+			return
+		var sequence: int = decoded.sequence
+		var event_tick: int = decoded.tick
+		if sequence <= hunter_watermark:
+			return
+		if not complete_ready or sequence != hunter_watermark + 1 or signal_round == null:
+			door_recovery_frozen = true
+			if _gap_since < 0:
+				_gap_since = now
+			return
+		var err := signal_round.apply_delta_body(decoded.kind, decoded.body, now)
+		if not err.is_empty():
+			door_recovery_frozen = true
+			if _gap_since < 0:
+				_gap_since = now
+			return
+		hunter_watermark = sequence
+		tick = maxi(tick, event_tick)
+		_gap_since = -1
+		if decoded.kind == SignalRound.DeltaKind.DOOR:
+			map_revision = signal_round.map_revision
+			map_digest_current = signal_round.map_digest
+			if not hosting:
+				_send_control(1, ["door_ack", Protocol.door_ack_packet(round_state.id, map_revision, map_digest_current)])
+		complete_changed.emit("delta_%d" % int(decoded.kind))
+		_retry_pose()
 
 func _receive_hunter_control(message: Array) -> void:
 	if world == null or message.size() != 8 or message[1] != round_state.id:

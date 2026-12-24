@@ -124,9 +124,12 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                   seed=args.seed, workload=args.workload)
     if args.world != "arena":
         config.update(countdown_ms=600, active_ms=round((args.warmup + args.duration + 4) * 1000))
-    if args.world == "hunter":
+    if args.world in ("hunter", "complete"):
         config["active_ms"] += 24000
         config["hunter_rescue_ms"] = 900
+    if args.world == "complete":
+        config.update(terminal_seconds=2, relay_seconds=6, exit_hold_ms=400,
+                      door_open_ms=1500, door_close_ms=6000, blackout_duration_ms=1200)
     config_path = logs / "config.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
     cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
@@ -170,10 +173,10 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
             result["checks"][stage] = "passed"
             stage = "movement_and_convergence"
             wait_for(peers, lambda: all((logs / f"peer-{slot}.json").exists() for slot in peers),
-                     args.warmup + args.duration + (34 if args.world == "hunter" else 12), "measurement and convergence checkpoints")
+                     args.warmup + args.duration + (34 if args.world in ("hunter", "complete") else 12), "measurement and convergence checkpoints")
             samples = [json.loads((logs / f"peer-{slot}.json").read_text()) for slot in peers]
             result["convergence"] = compare_states(samples)
-            if args.world == "hunter":
+            if args.world in ("hunter", "complete"):
                 common = set.intersection(*(set(sample["hunter_checkpoints"]) for sample in samples))
                 if not common:
                     raise ValueError("no comparable hunter checkpoints")
@@ -191,6 +194,14 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                 result["hunter_checkpoints"] = len(common)
                 result["hunter_events"] = marks
                 result["hunter_measurement"] = samples[0]["hunter"]
+            if args.world == "complete":
+                revs = {sample["map_revision"] for sample in samples}
+                if len(revs) != 1:
+                    raise ValueError(f"map revision disagreement: {revs}")
+                result["complete_measurement"] = samples[0].get("complete")
+                result["map_revision"] = samples[0]["map_revision"]
+                result["fragments"] = samples[0]["fragments"]
+                result["exit_unlocked"] = samples[0]["exit_unlocked"]
             result["checks"][stage] = "passed"
             stage = "instrumentation"
             result["peers"] = [summarize_peer(sample) for sample in samples]
@@ -263,7 +274,7 @@ def main():
     parser.add_argument("--duration", type=int, default=40)
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seed", type=int, default=2026)
-    parser.add_argument("--world", choices=("arena", "procedural", "hunter"), default="arena")
+    parser.add_argument("--world", choices=("arena", "procedural", "hunter", "complete"), default="arena")
     parser.add_argument("--workload", choices=("mixed", "idle"), default="mixed")
     parser.add_argument("--simulation-hz", type=int, default=60)
     parser.add_argument("--input-hz", type=int, default=30)
@@ -276,8 +287,8 @@ def main():
         parser.error("invalid port, duration, repeat count, or frequencies")
     if args.world != "arena" and not 0 <= args.seed <= 0xffffffff:
         parser.error("procedural map seed must fit an unsigned 32-bit integer")
-    if args.world == "hunter" and (1 in args.players or args.workload != "mixed"):
-        parser.error("hunter workload requires 4, 7, or 10 players and mixed inputs")
+    if args.world in ("hunter", "complete") and (1 in args.players or args.workload != "mixed"):
+        parser.error("hunter/complete workload requires 4, 7, or 10 players and mixed inputs")
     engine = shutil.which(args.godot)
     if engine is None:
         parser.error("Godot executable is missing")

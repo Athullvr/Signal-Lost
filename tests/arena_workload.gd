@@ -46,9 +46,12 @@ func _ready() -> void:
 	_deadline = Time.get_ticks_msec() + int((_config.warmup + _config.duration + 35) * 1000)
 	Engine.max_fps = 60
 	session.arena_mode = arguments[0] == "arena-bench"
-	session.hunter_mode = arguments[0] == "hunter-bench"
+	session.complete_mode = arguments[0] == "complete-bench"
+	session.hunter_mode = arguments[0] in ["hunter-bench", "complete-bench"]
 	if session.hunter_mode:
 		session.hunter_changed.connect(_on_hunter_event)
+	if session.complete_mode:
+		session.complete_changed.connect(_on_complete_event)
 	if not session.arena_mode:
 		session.countdown_ms = int(_config.countdown_ms)
 		session.active_ms = int(_config.active_ms)
@@ -77,21 +80,39 @@ func _on_changed() -> void:
 			_world_phase = phase
 			match phase:
 				Session.RoundState.Phase.COUNTDOWN:
-					if session.hunter_mode and session.round_state.id == 1:
+					if session.complete_mode and session.round_state.id == 1:
+						_hunter_nav = Navigation.new(session.world)
+						if _host:
+							session.hunter.grace_ticks = 0
+							session.hunter.rescue_ms = int(_config.hunter_rescue_ms)
+							session.signal_round.configure_timings(
+								int(_config.get("terminal_seconds", 2)),
+								int(_config.get("relay_seconds", 6)),
+								int(_config.get("exit_hold_ms", 400)),
+								int(_config.get("door_open_ms", 1500)),
+								int(_config.get("door_close_ms", 6000)),
+								[2000, 7000],
+								int(_config.get("blackout_duration_ms", 1200)),
+								int(_config.get("battery_max_ms", 120000)))
+					elif session.hunter_mode and session.round_state.id == 1:
 						_hunter_nav = Navigation.new(session.world)
 						if _host:
 							session.hunter.grace_ticks = 0
 							session.hunter.rescue_ms = int(_config.hunter_rescue_ms)
 					print("WORLD map round=", session.round_state.id, " digest=", session.world.digest())
 				Session.RoundState.Phase.ACTIVE:
-					if session.hunter_mode and session.round_state.id == 1 and _host:
+					if session.complete_mode and session.round_state.id == 1 and _host:
+						_stage_complete_encounter()
+					elif session.hunter_mode and session.round_state.id == 1 and _host:
 						_stage_hunter_encounter()
 					if session.round_state.id == 2:
 						if session.hunter_mode and (session.hunter_watermark != 0 or not session.hunter_holds.is_empty()):
 							_fail("hunter state leaked into round two")
+						if session.complete_mode and (session.map_revision != 0 or session.signal_round.fragments != 0):
+							_fail("complete state leaked into round two")
 						print("WORLD active round=2")
 				Session.RoundState.Phase.ROUND_ENDED:
-					if session.round_state.outcome != Session.RoundState.Outcome.TIME_EXPIRED or not _finished:
+					if not session.complete_mode and (session.round_state.outcome != Session.RoundState.Outcome.TIME_EXPIRED or not _finished):
 						_fail("procedural round ended before measurement or without expiry")
 					print("WORLD expired round=", session.round_state.id)
 				Session.RoundState.Phase.LOBBY:
@@ -120,6 +141,9 @@ func _on_changed() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if not _started or _finished:
+		return
+	if session.complete_mode:
+		_drive_complete_scenario()
 		return
 	if session.hunter_mode:
 		_drive_hunter_scenario()
@@ -221,14 +245,19 @@ func _write_sample(tick: int) -> void:
 	_sample["checkpoints"] = _checkpoints
 	_sample["display"] = DisplayServer.get_name()
 	if session.hunter_mode:
-		if not (_hunter_marks.has("capture") and _hunter_marks.has("hold_cancel") and _hunter_marks.has("rescue")):
+		if not session.complete_mode and not (_hunter_marks.has("capture") and _hunter_marks.has("hold_cancel") and _hunter_marks.has("rescue")):
 			_fail("missing capture, hold interruption or rescue")
 			return
-		if _host and not session.hunter.transitions.has(Session.Hunter.Mode.PURSUE):
+		if not session.complete_mode and _host and not session.hunter.transitions.has(Session.Hunter.Mode.PURSUE):
 			_fail("hunter did not pursue")
 			return
 		_sample["hunter_checkpoints"] = _hunter_checkpoints
 		_sample["hunter_events"] = _hunter_marks
+	if session.complete_mode:
+		_sample["map_revision"] = session.map_revision
+		_sample["fragments"] = session.signal_round.fragments if session.signal_round != null else 0
+		_sample["exit_unlocked"] = session.signal_round.exit_unlocked if session.signal_round != null else false
+		_sample["complete_watermark"] = session.hunter_watermark
 	var temporary := _output.path_join("peer-%d.json.tmp" % _slot)
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -331,3 +360,62 @@ func _drive_hunter_scenario() -> void:
 			return
 	var next := _hunter_nav.move(at, 220.0, 1.0 / session.simulation_hz, destination, 7.0)
 	session.direction = (next - at).normalized()
+
+func _on_complete_event(kind: String) -> void:
+	if session.round_state.id == 1 and kind != "checkpoint":
+		print("COMPLETE event=", kind, " sequence=", session.hunter_watermark, " rev=", session.map_revision, " frags=", session.signal_round.fragments if session.signal_round != null else 0)
+
+func _stage_complete_encounter() -> void:
+	# Stage players near their assigned stations/pads on the generated map.
+	# No completion, rescue or escape state is injected.
+	var sr := session.signal_round
+	if sr == null:
+		return
+	var ids := session.roster.keys()
+	ids.sort()
+	var st_count := sr.stations.size()
+	for i in range(ids.size()):
+		var peer_id: int = ids[i]
+		if i < st_count:
+			var pads: PackedInt32Array = sr.stations[i].pads
+			session.positions[peer_id] = session.world.center(pads[0])
+		elif i == st_count and sr.stations[st_count - 1].is_relay:
+			var pads: PackedInt32Array = sr.stations[st_count - 1].pads
+			session.positions[peer_id] = session.world.center(pads[1])
+
+func _drive_complete_scenario() -> void:
+	session.direction = Vector2.ZERO
+	session.interact = false
+	session.sprint = false
+	if session.signal_round == null or not session.positions.has(session.local_id):
+		return
+	var sr := session.signal_round
+	# Toggle flashlight during blackout window.
+	session.flashlight = sr.blackout_active or (session.tick >= 120 and session.tick < 240)
+	var row: Array = session.hunter_rows.get(session.local_id, [0])
+	if row[0] != Session.Hunter.Status.ACTIVE:
+		return
+	# If exit unlocked, move to exit and hold E to extract.
+	if sr.exit_unlocked:
+		var gate := session.world.center(session.world.exit_cell)
+		var at: Vector2 = session.positions[session.local_id]
+		if at.distance_to(gate) <= 35.0:
+			session.interact = true
+			return
+		var goal := _hunter_nav.cell(gate)
+		if _hunter_nav.goal != goal:
+			_hunter_nav.refresh(at)
+			_hunter_nav.route(goal)
+		var next := _hunter_nav.move(at, 125.0, 1.0 / session.simulation_hz, gate, 7.0)
+		session.direction = (next - at).normalized()
+		return
+	# Otherwise hold E when on a station pad.
+	var at: Vector2 = session.positions[session.local_id]
+	for st: Dictionary in sr.stations:
+		if (sr.completed_mask & (1 << int(st.id))) != 0:
+			continue
+		for pad: int in st.pads:
+			if at.distance_to(session.world.center(pad)) <= 35.0:
+				session.interact = true
+				return
+

@@ -3,6 +3,7 @@ extends RefCounted
 const Arena = preload("res://gameplay/arena.gd")
 const VERSION := 2
 const HUNTER_VERSION := 3
+const COMPLETE_VERSION := 4
 const HUNTER_BYTES := 12
 const ARENA_VERSION := 1
 const CAPACITY := 10
@@ -10,24 +11,25 @@ const INPUT_BYTES := 16
 const SNAPSHOT_HEADER := 16
 const ACTOR_BYTES := 16
 
-static func input_packet(sequence: int, direction: Vector2, sprint: bool, interact := false) -> PackedByteArray:
+static func input_packet(sequence: int, direction: Vector2, sprint: bool, interact := false, lamp := false) -> PackedByteArray:
 	var data := PackedByteArray()
 	data.resize(INPUT_BYTES)
 	data.encode_u32(0, sequence)
 	data.encode_float(4, direction.x)
 	data.encode_float(8, direction.y)
-	data.encode_u32(12, int(sprint) | (int(interact) << 1))
+	data.encode_u32(12, int(sprint) | (int(interact) << 1) | (int(lamp) << 2))
 	return data
 
-static func read_input(data: PackedByteArray, previous: int, hunter_mode := false) -> Dictionary:
+static func read_input(data: PackedByteArray, previous: int, hunter_mode := false, complete_mode := false) -> Dictionary:
 	if data.size() != INPUT_BYTES:
 		return {}
 	var sequence := data.decode_u32(0)
 	var direction := Vector2(data.decode_float(4), data.decode_float(8))
 	var sprint := data.decode_u32(12)
-	if sequence <= previous or not direction.is_finite() or direction.length_squared() > 1.00001 or sprint > (3 if hunter_mode else 1):
+	var allowed := 7 if complete_mode else (3 if hunter_mode else 1)
+	if sequence <= previous or not direction.is_finite() or direction.length_squared() > 1.00001 or sprint > allowed:
 		return {}
-	return {"sequence": sequence, "direction": direction, "sprint": bool(sprint & 1), "interact": bool(sprint & 2)}
+	return {"sequence": sequence, "direction": direction, "sprint": bool(sprint & 1), "interact": bool(sprint & 2), "lamp": bool(sprint & 4)}
 
 static func snapshot_packet(revision: int, tick: int, sequence: int, positions: Dictionary, acks: Dictionary) -> PackedByteArray:
 	var data := PackedByteArray()
@@ -88,3 +90,45 @@ static func append_hunter(data: PackedByteArray, point: Vector2, watermark: int)
 	data.encode_float(offset + 4, point.y)
 	data.encode_u32(offset + 8, watermark)
 	return data
+
+static func delta_packet(round_id: int, sequence: int, tick: int, kind: int, body: PackedByteArray) -> PackedByteArray:
+	var data := PackedByteArray()
+	data.resize(13)
+	data.encode_u32(0, round_id)
+	data.encode_u32(4, sequence)
+	data.encode_u32(8, tick)
+	data[12] = kind
+	data.append_array(body)
+	return data
+
+static func read_delta(data: PackedByteArray) -> Dictionary:
+	if data.size() < 13:
+		return {}
+	return {
+		"round_id": data.decode_u32(0),
+		"sequence": data.decode_u32(4),
+		"tick": data.decode_u32(8),
+		"kind": data[12],
+		"body": data.slice(13),
+	}
+
+static func door_ack_packet(round_id: int, map_revision: int, digest_hex: String) -> PackedByteArray:
+	var data := PackedByteArray()
+	data.resize(6 + 32)
+	data.encode_u32(0, round_id)
+	data.encode_u16(4, map_revision)
+	var raw := digest_hex.hex_decode()
+	if raw.size() != 32:
+		return PackedByteArray()
+	for i in range(32):
+		data[6 + i] = raw[i]
+	return data
+
+static func read_door_ack(data: PackedByteArray) -> Dictionary:
+	if data.size() != 38:
+		return {}
+	return {
+		"round_id": data.decode_u32(0),
+		"map_revision": data.decode_u16(4),
+		"digest": data.slice(6, 38).hex_encode(),
+	}

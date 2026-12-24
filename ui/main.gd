@@ -18,16 +18,18 @@ var _disconnect_button: Button
 var _return_button: Button
 var _clock: Label
 var _controls: Label
+var _objective_hud: Label
 var _rescue: Label
 var _status: Label
 var _roster: Label
+var _summary_label: Label
 var _view: ArenaView
 var _development := false
 
 func _ready() -> void:
 	Engine.max_fps = 60
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and args[0] in ["arena-bench", "procedural-bench", "hunter-bench"]:
+	if not args.is_empty() and args[0] in ["arena-bench", "procedural-bench", "hunter-bench", "complete-bench"]:
 		var workload := Workload.new()
 		workload.session = session
 		workload.arguments = args
@@ -42,6 +44,7 @@ func _ready() -> void:
 		add_child(workload)
 		return
 	session.hunter_mode = true
+	session.complete_mode = true
 	_development = args.has("--development")
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -75,8 +78,10 @@ func _ready() -> void:
 	_roster = _label("")
 	_clock = _label("")
 	_clock.add_theme_font_size_override("font_size", 24)
-	_controls = _label("WASD / arrows · Shift to sprint · E to rescue")
+	_controls = _label("WASD / arrows · Shift sprint · E rescue / task / exit · F flashlight")
+	_objective_hud = _label("")
 	_rescue = _label("")
+	_summary_label = _label("")
 	_view = ArenaView.new()
 	_view.session = session
 	add_child(_view)
@@ -97,7 +102,32 @@ func _process(_delta: float) -> void:
 		session.direction = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		session.sprint = Input.is_action_pressed("sprint")
 		session.interact = Input.is_action_pressed("rescue")
+		if Input.is_action_just_pressed("flashlight"):
+			session.flashlight = not session.flashlight
 	_rescue.text = _rescue_prompt() if session.playing else ""
+	_objective_hud.text = _objective_text() if session.playing and session.signal_round != null else ""
+
+func _objective_text() -> String:
+	var sr := session.signal_round
+	var now := Time.get_ticks_msec()
+	var parts := PackedStringArray()
+	parts.append("Fragments %d/%d · Exit: %s" % [sr.fragments, sr.required_fragments, "UNLOCKED" if sr.exit_unlocked else "LOCKED"])
+	var rem_ms := sr.lamp_charge_at(session.local_id, now)
+	var lamp_on := bool(sr.lamps.get(session.local_id, {}).get("on", false))
+	var bat_text := "Battery empty" if rem_ms <= 0 else ("Battery %d%% (%ds)%s" % [roundi(100.0 * rem_ms / sr.battery_max_ms), ceili(rem_ms / 1000.0), " LOW" if rem_ms <= sr.LOW_BATTERY_MS else ""])
+	parts.append("Lamp: %s · %s" % ["ON" if lamp_on else "OFF", bat_text])
+	if sr.blackout_active:
+		parts.append("BLACKOUT · %ds" % ceili(maxi(0, sr.blackout_end_ms - now) / 1000.0))
+	if sr.door_cell >= 0:
+		parts.append("Shortcut: %s (rev %d)" % ["OPEN" if sr.door_value == 1 else "CLOSED", sr.map_revision])
+	var captured := 0
+	var escaped := 0
+	for row: Array in session.hunter_rows.values():
+		captured += int(row[0] == Session.Hunter.Status.CAPTURED)
+		escaped += int(row[0] == Session.Hunter.Status.ESCAPED)
+	if captured > 0 or escaped > 0:
+		parts.append("Captured: %d · Escaped: %d" % [captured, escaped])
+	return "\n".join(parts)
 
 func _rescue_prompt() -> String:
 	var id := session.local_id
@@ -109,12 +139,29 @@ func _rescue_prompt() -> String:
 		Session.Hunter.Status.CAPTURED:
 			return "Captured · %ds for a teammate to rescue you" % ceili(maxi(0, row[2] - now) / 1000.0)
 		Session.Hunter.Status.ELIMINATED:
-			return "Your rescue window expired."
+			return "Eliminated · spectating"
+		Session.Hunter.Status.ESCAPED:
+			return "Escaped · spectating"
 	if session.hunter_holds.has(id):
 		return "Rescuing · %.1fs" % (maxi(0, session.hunter_holds[id][1] - now) / 1000.0)
 	for other in session.hunter_rows:
 		if session.hunter_rows[other][0] == Session.Hunter.Status.CAPTURED and session.positions.has(other) 				and session.positions.has(id) and session.positions[id].distance_to(session.positions[other]) <= 40.0:
 			return "Hold E to rescue"
+	if session.signal_round != null:
+		var sr := session.signal_round
+		if sr.gate_holds.has(id):
+			return "Extracting · %.1fs" % (maxi(0, int(sr.gate_holds[id].end_ms) - now) / 1000.0)
+		if sr.exit_unlocked and session.hunter != null and sr.exit_in_range(id, session.positions, session.hunter.nav):
+			return "Hold E to extract"
+		if session.hunter != null:
+			var cand := sr.pad_candidate(id, session.positions, session.hunter.nav)
+			if not cand.is_empty():
+				var st_id: int = cand.station
+				var pct := roundi(100.0 * sr.station_work[st_id] / maxi(1, sr.station_target[st_id]))
+				var rate: int = sr.station_rate[st_id]
+				if rate > 0:
+					return "Working %s · %d%% (%s)" % ["relay" if sr.stations[st_id].is_relay else "terminal", pct, "CO-OP 3x" if rate >= 3 else "SOLO 1x"]
+				return "Hold E to repair %s (%d%%)" % ["relay" if sr.stations[st_id].is_relay else "terminal", pct]
 	return ""
 
 func _refresh() -> void:
@@ -124,6 +171,23 @@ func _refresh() -> void:
 	_return_button.visible = session.hosting and phase == Session.RoundState.Phase.ROUND_ENDED
 	_clock.visible = phase in [Session.RoundState.Phase.COUNTDOWN, Session.RoundState.Phase.ACTIVE]
 	_controls.visible = phase == Session.RoundState.Phase.ACTIVE
+	_objective_hud.visible = phase == Session.RoundState.Phase.ACTIVE and session.signal_round != null
+	_summary_label.visible = phase == Session.RoundState.Phase.ROUND_ENDED and not session.complete_summary.is_empty()
+	if _summary_label.visible:
+		var sm := session.complete_summary
+		var outcome_names := {
+			Session.RoundState.Outcome.VICTORY: "VICTORY",
+			Session.RoundState.Outcome.PARTIAL_ESCAPE: "PARTIAL ESCAPE",
+			Session.RoundState.Outcome.DEFEAT: "DEFEAT",
+			Session.RoundState.Outcome.TIME_EXPIRED: "TIME EXPIRED (LOSS)",
+		}
+		var lines := PackedStringArray()
+		lines.append("%s · %s" % [outcome_names.get(int(sm.get("outcome", 0)), "ENDED"), str(sm.get("reason", ""))])
+		lines.append("Fragments %d/%d · Escaped %d/%d · %ds" % [
+			int(sm.get("fragments", 0)), int(sm.get("required", 0)),
+			int(sm.get("escaped", 0)), int(sm.get("total", 0)),
+			roundi(float(sm.get("elapsed_ms", 0)) / 1000.0)])
+		_summary_label.text = "\n".join(lines)
 	_host_button.disabled = in_session
 	_join_button.disabled = in_session
 	_start_button.visible = session.hosting and in_lobby

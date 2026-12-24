@@ -9,6 +9,13 @@ var hunter_replans := 0
 var hunter_events := {}
 var hunter_transitions := {}
 var hunter_snapshot_bytes := 0
+var complete_events := {}
+var complete_event_bytes := {}
+var complete_recovery_requests := 0
+var door_attempts := 0
+var door_rejections := 0
+var door_validation_us: Array[int] = []
+var door_ack_delays_ms: Array[int] = []
 
 var active := false
 var started_usec := 0
@@ -61,18 +68,33 @@ func account(direction: String, size: int) -> void:
 	if active:
 		application[direction] += size
 
+func record_complete_event(kind: String, size: int) -> void:
+	if active:
+		complete_events[kind] = int(complete_events.get(kind, 0)) + 1
+		complete_event_bytes[kind] = int(complete_event_bytes.get(kind, 0)) + size
+
 func finish(peer: ENetMultiplayerPeer) -> Dictionary:
 	if active:
 		if peer != null:
 			_read_transport(peer, true)
 		elapsed = (Time.get_ticks_usec() - started_usec) / 1e6
 		active = false
+	var has_complete := not complete_events.is_empty() or door_attempts > 0 or complete_recovery_requests > 0
 	return {
 		"hunter": {
 			"simulation_us": hunter_us, "sight_us": hunter_sight_us, "decision_us": hunter_decision_us,
 			"path_us": hunter_path_us, "field_rebuilds": hunter_builds, "replans": hunter_replans,
 			"events": hunter_events, "transitions": hunter_transitions, "snapshot_payload_bytes": hunter_snapshot_bytes,
 		} if not hunter_us.is_empty() or hunter_snapshot_bytes > 0 else null,
+		"complete": {
+			"events": complete_events,
+			"event_bytes": complete_event_bytes,
+			"recovery_requests": complete_recovery_requests,
+			"door_attempts": door_attempts,
+			"door_rejections": door_rejections,
+			"door_validation_us": door_validation_us,
+			"door_ack_delays_ms": door_ack_delays_ms,
+		} if has_complete else null,
 		"duration_seconds": elapsed,
 		"application_bytes": application if transport_available else null,
 		"transport_bytes": transport if transport_available else null,
