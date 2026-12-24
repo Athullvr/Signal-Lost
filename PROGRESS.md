@@ -1,20 +1,21 @@
 # SIGNAL LOST progress
 
-**Current phase:** Phase 02 blocked at runtime validation. Phase 01 is complete.
+**Current phase:** Phase 02B completed its available checks. Phase 02 acceptance remains blocked on ENet runtime validation. Phase 01 is complete.
 
 ## Completed
 
-- Preserved the existing Git checkout and Phase 01 decisions. Current Git history was already initialized when Phase 02 began.
-- Added a minimal Godot project, independent ENet smoke peers, a bounded Python runner, a result schema, and synthetic metrics and map contract fixtures.
-- Passed six Python tests covering statistics, connectivity, stable encoding, readiness, execution timeouts, and process cleanup. The smoke runner recorded one prerequisite failure and four blocked engine-dependent checks.
-- Selected official Godot 4.6.3 stable as the target release and Compatibility as the initial desktop backend. The local engine build and backend are unverified.
+- Preserved the existing Git checkout and Phase 01 decisions. Phase 02 added the Godot project, ENet smoke peers, Python runner, benchmark schema, and synthetic map and metrics fixtures.
+- Adopted Godot 4.7.2 stable after the developer installed `4.7.2.stable.arch_linux.ed1daf0bf`. The runner enforces the stable release and accepts distribution-specific build suffixes.
+- Developer verified the graphical GDScript smoke on X11 with Intel UHD OpenGL Compatibility. The coding session verified the exact installed build and passed the headless GDScript smoke.
+- Seven Python tests passed with zero failures, including the engine-pin regression test. A local ClassDB probe verified the ENet smoke methods and documented telemetry entry points. Raw version, headless, API, and Python logs are preserved under `benchmarks/results/phase02b-runtime-8mHjXm/`.
 
-## Confirmed direction and remaining decisions
+## Remaining decisions and blockers
 
 - Godot/GDScript, authoritative ENet listen server, hybrid replication, 4–10 players, explicit seven-player Wi-Fi validation, and versioned seeded maps remain the project direction.
 - The v1 synthetic layout contract and proposed PRNG are documented. Final generator traversal and placement vectors, recovery cadence, prediction, and snapshot tuning remain open.
-- Engine/API capabilities are documented from the release-series reference. Capture permissions, runtime telemetry, GPU compatibility, and real LAN testing remain unverified.
+- The coding session denied localhost UDP binding. The two-process ENet exchange, reliable and unreliable ordered delivery, disconnect, port conflict, and connection timeout checks remain pending. The 4-, 7-, and 10-process runs also remain pending.
+- The developer confirmed active Wi-Fi. A loopback smoke run and a two-device LAN smoke run validate different paths. Cross-device reachability, active-connection telemetry, and packet capture permissions remain unverified.
 
-## Blockers and next action
+## Next action
 
-The current session lacks Godot, shell DNS access for the official download, UDP bind access, and usable GPU driver access. Install the standalone Godot 4.6.3 binary in a normal user desktop session and run the graphical, headless and ENet checks in [the harness guide](tests/README.md). Confirm the real LAN smoke when a second device is available and record the actual engine build, backend, and results. Phase 03 — LAN Networking Foundation and Baseline Measurements can begin after the Phase 02 gate passes and the user authorizes it.
+Run the two-process ENet check from a normal terminal using [the harness guide](tests/README.md), then run the 4-, 7-, and 10-process localhost checks if it passes. Run the separate two-device smoke when a second device is available and retain both ends' logs. Start Phase 03 — LAN Networking Foundation and Baseline Measurements only after the Phase 02 gate passes and the user authorizes it.

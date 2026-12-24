@@ -7,13 +7,21 @@ from pathlib import Path
 
 from benchmarks.metrics import summarize, throughput
 from map_contract import digest, safe_layout
-from tools.smoke import expect, launch, wait_ready
+from tools.smoke import expect, launch, matches_engine, wait_ready
 
 ROWS = ("#####", "#...#", "#####")
 FIXTURE = (42, 0, ROWS, [(1, 1)], [(2, 1)], [], (3, 1))
 
 
 class Foundations(unittest.TestCase):
+    def test_engine_pin(self):
+        for version in ("4.7.2.stable", "4.7.2.stable.arch_linux.ed1daf0bf\n"):
+            with self.subTest(version=version):
+                self.assertTrue(matches_engine(version))
+        for version in ("4.6.3.stable", "4.7.3.stable", "4.7.2.rc1", "4.7.2.stableish", "4.7.2.stable."):
+            with self.subTest(version=version):
+                self.assertFalse(matches_engine(version))
+
     def test_percentiles(self):
         self.assertEqual(summarize(range(1, 101)),
                          dict(p50=50, p95=95, p99=99, mean=50.5, max=100, count=100))

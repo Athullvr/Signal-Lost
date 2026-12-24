@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -12,7 +13,11 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINE = "4.6.3.stable"
+ENGINE = "4.7.2.stable"
+
+
+def matches_engine(version):
+    return re.fullmatch(re.escape(ENGINE) + r"(?:\.[A-Za-z0-9_-]+)*", version.strip()) is not None
 
 
 def launch(stack, command, logs, name):
@@ -89,7 +94,7 @@ def main():
         (logs / "version.stdout").write_text(probe.stdout)
         (logs / "version.stderr").write_text(probe.stderr)
         result["godot_version"] = probe.stdout.strip() or None
-        if probe.returncode != 0 or not probe.stdout.strip().startswith(ENGINE + "."):
+        if probe.returncode != 0 or not matches_engine(probe.stdout):
             raise RuntimeError(f"Expected Godot {ENGINE}; found {result['godot_version']!r}")
         result["checks"][stage] = "passed"
         base = [engine, "--headless", "--path", str(ROOT)]

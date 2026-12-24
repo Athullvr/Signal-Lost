@@ -6,7 +6,7 @@ Deliver a polished 2D top-down cooperative survival horror game for 4–10 playe
 
 ## Stack and invariants
 
-- Use Godot 4.x, GDScript, and native desktop builds. Develop on Omarchy (Arch Linux). Record the exact Godot version once validated.
+- Use Godot 4.7.2 stable, GDScript, and native desktop builds. Develop on Omarchy (Arch Linux). Record the exact Godot build in test artifacts.
 - Use an authoritative, player-hosted listen server and Godot's ENet transport over UDP. The host participates and uses the same gameplay rules and validation as clients.
 - Clients send intent. The host owns movement, collisions, hunter AI, objectives, captures, rescues, maze changes, extraction, and the round clock.
 - Synchronize with replaceable snapshots and reliable gameplay events. Version the protocol and map generator. Generate the base map from the same seed, configuration, and generator version on every peer.
