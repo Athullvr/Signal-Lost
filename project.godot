@@ -3,7 +3,13 @@ config_version=5
 [application]
 config/name="SIGNAL LOST"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-run/main_scene="res://tests/smoke.tscn"
+run/main_scene="res://ui/main.tscn"
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
+
+[display]
+window/size/viewport_width=880
+window/size/viewport_height=650
+window/stretch/mode="canvas_items"
+

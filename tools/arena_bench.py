@@ -1,0 +1,245 @@
+"""Run production ENet arena peers and preserve raw samples and validation results."""
+import argparse
+from contextlib import ExitStack
+from datetime import datetime, timezone
+import json
+import platform
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+from smoke import ROOT, expect, launch, matches_engine
+
+sys.path.insert(0, str(ROOT))
+from benchmarks.metrics import summarize, throughput
+
+
+def wait_for(peers, predicate, timeout, label):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        for slot, process in peers.items():
+            if process.poll() is not None:
+                raise RuntimeError(f"peer {slot} exited with {process.returncode} before {label}")
+        time.sleep(0.02)
+    raise TimeoutError(f"timed out waiting for {label}")
+
+
+def text(logs, slot):
+    path = logs / f"peer-{slot}.stdout"
+    return path.read_text(errors="replace") if path.exists() else ""
+
+
+def compare_states(samples):
+    """Compare decoded authoritative checkpoints at the same tick."""
+    host = samples[0]
+    expected = {str(sample["peer_id"]) for sample in samples}
+    if len(expected) != len(samples) or "1" not in expected or host["peer_id"] != 1:
+        raise ValueError("unexpected or duplicate peer identities")
+    for sample in samples:
+        if set(sample["roster"]) != expected or sample["roster"] != host["roster"]:
+            raise ValueError("roster disagreement")
+    common = set.intersection(*(set(sample["checkpoints"]) for sample in samples))
+    if not common:
+        raise ValueError("no comparable authoritative ticks")
+    maximum = 0.0
+    for tick in common:
+        authoritative = host["checkpoints"][tick]
+        if set(authoritative) != expected:
+            raise ValueError(f"incomplete host checkpoint at tick {tick}")
+        for sample in samples[1:]:
+            actual = sample["checkpoints"][tick]
+            if set(actual) != expected:
+                raise ValueError(f"incomplete client checkpoint at tick {tick}")
+            for player, position in authoritative.items():
+                x, y = actual[player]
+                maximum = max(maximum, ((x - position[0]) ** 2 + (y - position[1]) ** 2) ** 0.5)
+    if maximum > 0.001:
+        raise ValueError(f"authoritative state disagreement: {maximum:.6f} px")
+    return {"matching_tick_count": len(common), "latest_tick": max(map(int, common)),
+            "maximum_position_error_px": maximum}
+
+
+def summarize_peer(raw):
+    elapsed = raw["duration_seconds"]
+    if elapsed <= 0 or raw["errors"] or raw["disconnections"]:
+        raise ValueError(f"invalid measured window on peer {raw['peer_id']}")
+    rates = {}
+    for field in ("application_bytes", "transport_bytes", "packet_counts"):
+        values = raw[field]
+        rates[f"{field}_per_second"] = (
+            {direction: throughput(value, elapsed) for direction, value in values.items()}
+            if values is not None else None
+        )
+    remote = {}
+    for sample in raw["enet_samples"] or []:
+        remote.setdefault(str(sample["peer"]), []).append(sample)
+    stats = {}
+    for peer, samples in remote.items():
+        rtts = [sample["rtt_ms"] for sample in samples]
+        variations = summarize(abs(a - b) for a, b in zip(rtts, rtts[1:]))
+        stats[peer] = {
+            "rtt_ms": summarize(rtts),
+            "jitter_ms": variations["p95"] if variations else None,
+            "enet_rtt_variance_ms": summarize(sample["rtt_variance_ms"] for sample in samples),
+            "reliable_loss_ratio": summarize(sample["reliable_loss_ratio"] for sample in samples
+                                             if sample["reliable_loss_ratio"] is not None),
+        }
+    return {
+        "peer_id": raw["peer_id"], "role": raw["role"], "display": raw["display"],
+        "duration_seconds": elapsed, **rates, "transport_peers": stats,
+        "snapshot_hz_observed": throughput(raw["snapshot_count"], elapsed),
+        "input_hz_observed": throughput(raw["input_count"], elapsed),
+        "server_tick_ms": summarize(raw["server_tick_ms"] or []),
+        "frame_ms": summarize(raw["client_frame_ms"] or []),
+        "wire_bytes": None, "reconciliation_count": None, "reconciliation_magnitude_px": None,
+    }
+
+
+def run_once(args, engine, version, revision, dirty, players, repeat):
+    timestamp = datetime.now(timezone.utc)
+    run_id = uuid.uuid4().hex
+    logs = ROOT / "benchmarks/results" / timestamp.date().isoformat() / revision / f"arena-{players}-{run_id}"
+    logs.mkdir(parents=True)
+    config = dict(players=players, port=args.port, warmup=args.warmup, duration=args.duration,
+                  simulation_hz=args.simulation_hz, input_hz=args.input_hz, snapshot_hz=args.snapshot_hz,
+                  seed=args.seed)
+    config_path = logs / "config.json"
+    config_path.write_text(json.dumps(config, indent=2) + "\n")
+    cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                if line.startswith("model name")), platform.machine())
+    result = {
+        "schema_version": 1, "run_id": run_id, "timestamp": timestamp.isoformat(), "repeat": repeat,
+        "git_revision": None if revision == "uncommitted" else revision, "dirty_worktree": dirty,
+        "godot_version": version, "hardware": {"cpu": cpu, "visible_ram_kib": int(
+            Path("/proc/meminfo").read_text().splitlines()[0].split()[1])},
+        "operating_system": platform.platform(), "topology": "localhost", "player_count": players,
+        "workload": "arena-script-v1", "config": config, "render_host": args.render_host,
+        "duration_seconds": args.duration, "frequencies_hz": dict(
+            simulation=args.simulation_hz, input=args.input_hz, snapshot=args.snapshot_hz),
+        "metrics": dict.fromkeys(("transport_rtt_ms", "jitter_ms", "application_bytes", "wire_bytes",
+                                  "packet_counts", "server_tick_ms", "client_frame_ms")),
+        "peers": [], "convergence": None, "errors": [], "disconnections": None,
+        "checks": dict.fromkeys(("roster", "movement_and_convergence", "instrumentation",
+                                 "client_disconnect", "host_disconnect"), "blocked"),
+    }
+    stage = "roster"
+    try:
+        with ExitStack() as stack:
+            def start(slot):
+                display = [] if slot == 0 and args.render_host else ["--headless"]
+                command = [engine, *display, "--path", str(ROOT), "--log-file",
+                           str(logs / f"peer-{slot}.engine.log"), "--",
+                           "arena-bench", str(config_path), str(slot), str(logs)]
+                return launch(stack, command, logs, f"peer-{slot}")
+
+            peers = {0: start(0)}
+            wait_for(peers, lambda: "ARENA ready " in text(logs, 0), 8, "host bind")
+            for slot in range(1, players):
+                peers[slot] = start(slot)
+            wait_for(peers, lambda: all(f"ARENA roster count={players}\n" in text(logs, slot)
+                                        for slot in peers), 12, "full roster on each peer")
+            (logs / "start").touch()
+            wait_for(peers, lambda: all(f"ARENA started roster={players}\n" in text(logs, slot)
+                                        for slot in peers), 8, "authoritative spawning")
+            result["checks"][stage] = "passed"
+            stage = "movement_and_convergence"
+            wait_for(peers, lambda: all((logs / f"peer-{slot}.json").exists() for slot in peers),
+                     args.warmup + args.duration + 12, "measurement and convergence checkpoints")
+            samples = [json.loads((logs / f"peer-{slot}.json").read_text()) for slot in peers]
+            result["convergence"] = compare_states(samples)
+            result["checks"][stage] = "passed"
+            stage = "instrumentation"
+            result["peers"] = [summarize_peer(sample) for sample in samples]
+            host = samples[0]
+            if not host["server_tick_ms"]:
+                raise ValueError("missing host tick measurements")
+            for client in samples[1:]:
+                if (not client["enet_samples"] or not client["snapshot_count"] or not client["input_count"]
+                        or not all(client["application_bytes"].values())
+                        or not all(client["transport_bytes"].values())
+                        or not all(client["packet_counts"].values())):
+                    raise ValueError(f"missing traffic measurements for peer {client['peer_id']}")
+            result["duration_seconds"] = host["duration_seconds"]
+            for key in result["metrics"]:
+                if key in host:
+                    result["metrics"][key] = host[key]
+            result["checks"][stage] = "passed"
+            if players > 1:
+                stage = "client_disconnect"
+                (logs / "close-1").touch()
+                expect(peers[1], logs, "peer-1", 0, "ARENA exit slot=1", 8)
+                surviving = {slot: process for slot, process in peers.items() if slot != 1}
+                lost_id = samples[1]["peer_id"]
+                wait_for(surviving, lambda: f"ARENA client_left id={lost_id} roster={players - 1}" in text(logs, 0)
+                         and all(f"ARENA final_roster count={players - 1}" in text(logs, slot)
+                                 for slot in surviving), 8, "client removal on all remaining peers")
+                result["disconnections"] = [lost_id]
+                result["checks"][stage] = "passed"
+            stage = "host_disconnect"
+            (logs / "close-0").touch()
+            expect(peers[0], logs, "peer-0", 0, "ARENA exit slot=0", 8)
+            for slot in range(2, players):
+                expect(peers[slot], logs, f"peer-{slot}", 0, "reason=Host disconnected.", 8)
+            if players > 2:
+                result["checks"][stage] = "passed"
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+        result["checks"][stage] = "failed"
+        result["errors"].append(str(error))
+    finally:
+        (logs / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        print(logs / "result.json", flush=True)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--godot", default="godot")
+    parser.add_argument("--port", type=int, default=31853)
+    parser.add_argument("--players", type=int, nargs="+", choices=(1, 4, 7, 10), default=[4, 7, 10])
+    parser.add_argument("--warmup", type=int, default=5)
+    parser.add_argument("--duration", type=int, default=40)
+    parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--simulation-hz", type=int, default=60)
+    parser.add_argument("--input-hz", type=int, default=30)
+    parser.add_argument("--snapshot-hz", type=int, default=20)
+    parser.add_argument("--render-host", action="store_true")
+    args = parser.parse_args()
+    if not (1 <= args.port <= 65535 and 0 <= args.warmup <= 60 and 3 <= args.duration <= 120
+            and 1 <= args.repeat <= 10 and 20 <= args.simulation_hz <= 120
+            and 1 <= args.input_hz <= args.simulation_hz and 5 <= args.snapshot_hz <= args.simulation_hz):
+        parser.error("invalid port, duration, repeat count, or frequencies")
+    engine = shutil.which(args.godot)
+    if engine is None:
+        parser.error("Godot executable is missing")
+    probe = subprocess.run([engine, "--version"], capture_output=True, text=True, timeout=5, check=True)
+    if not matches_engine(probe.stdout):
+        parser.error(f"unexpected Godot build {probe.stdout.strip()!r}")
+    revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                              text=True, timeout=5).stdout.strip() or "uncommitted"
+    git_state = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True,
+                               text=True, timeout=5)
+    dirty = bool(git_state.stdout) if git_state.returncode == 0 else None
+    print("Players | Trial | Peak client ENet B/s | Host ENet B/s | Host tick P95 ms")
+    for players in args.players:
+        for trial in range(1, args.repeat + 1):
+            result = run_once(args, engine, probe.stdout.strip(), revision, dirty, players, trial)
+            if result["errors"]:
+                print(result["errors"][0], file=sys.stderr)
+                return 1
+
+            def combined(peer):
+                return sum((peer["transport_bytes_per_second"] or {}).values())
+
+            host, *clients = result["peers"]
+            peak = f"{max(map(combined, clients)):.1f}" if clients else "n/a"
+            print(f"{players} | {trial} | {peak} | {combined(host):.1f} | {host['server_tick_ms']['p95']:.3f}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

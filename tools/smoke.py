@@ -97,7 +97,7 @@ def main():
         if probe.returncode != 0 or not matches_engine(probe.stdout):
             raise RuntimeError(f"Expected Godot {ENGINE}; found {result['godot_version']!r}")
         result["checks"][stage] = "passed"
-        base = [engine, "--headless", "--path", str(ROOT)]
+        base = [engine, "--headless", "--path", str(ROOT), "res://tests/smoke.tscn"]
         bind = "127.0.0.1"
 
         def role(mode, seconds):

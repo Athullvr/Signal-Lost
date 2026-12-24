@@ -1,0 +1,88 @@
+extends RefCounted
+
+var active := false
+var started_usec := 0
+var elapsed := 0.0
+var application := {"upload": 0, "download": 0}
+var transport := {"upload": 0, "download": 0}
+var packets := {"upload": 0, "download": 0}
+var transport_available := false
+var tick_ms: Array[float] = []
+var frame_ms: Array[float] = []
+var enet_samples: Array[Dictionary] = []
+var input_count := 0
+var snapshot_count := 0
+var next_poll := 0
+var errors: Array[String] = []
+var disconnections: Array[int] = []
+
+func begin(peer: ENetMultiplayerPeer) -> void:
+	if peer != null:
+		_read_transport(peer, false)
+	started_usec = Time.get_ticks_usec()
+	next_poll = started_usec + 1_000_000
+	active = true
+
+func sample_peers(peer: ENetMultiplayerPeer, remote_ids: Array[int]) -> void:
+	if not active or Time.get_ticks_usec() < next_poll:
+		return
+	var now := Time.get_ticks_usec()
+	next_poll = now + 1_000_000
+	if peer == null:
+		return
+	_read_transport(peer, true)
+	for id in remote_ids:
+		var connection := peer.get_peer(id)
+		if connection != null:
+			_sample_peer(id, connection, now)
+
+func _sample_peer(id: int, connection: ENetPacketPeer, now: int) -> void:
+	if connection.get_state() != ENetPacketPeer.STATE_CONNECTED:
+		return
+	enet_samples.append({
+		"peer": id,
+		"seconds": (now - started_usec) / 1e6,
+		"rtt_ms": connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+		"rtt_variance_ms": connection.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME_VARIANCE),
+		"reliable_loss_ratio": connection.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS) / ENetPacketPeer.PACKET_LOSS_SCALE 			if connection.get_statistic(ENetPacketPeer.PEER_PACKET_LOSS_EPOCH) > 0 else null,
+	})
+
+func account(direction: String, size: int) -> void:
+	if active:
+		application[direction] += size
+
+func finish(peer: ENetMultiplayerPeer) -> Dictionary:
+	if active:
+		if peer != null:
+			_read_transport(peer, true)
+		elapsed = (Time.get_ticks_usec() - started_usec) / 1e6
+		active = false
+	return {
+		"duration_seconds": elapsed,
+		"application_bytes": application if transport_available else null,
+		"transport_bytes": transport if transport_available else null,
+		"packet_counts": packets if transport_available else null,
+		"wire_bytes": null,
+		"server_tick_ms": tick_ms if not tick_ms.is_empty() else null,
+		"client_frame_ms": frame_ms if not frame_ms.is_empty() else null,
+		"enet_samples": enet_samples if transport_available else null,
+		"snapshot_count": snapshot_count if transport_available else null,
+		"input_count": input_count if transport_available else null,
+		"reconciliation_count": null,
+		"reconciliation_magnitude_px": null,
+		"errors": errors.duplicate(),
+		"disconnections": disconnections.duplicate(),
+	}
+
+func _read_transport(peer: ENetMultiplayerPeer, record: bool) -> void:
+	var host := peer.host
+	var sent := host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_DATA)
+	var received := host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_DATA)
+	var sent_packets := host.pop_statistic(ENetConnection.HOST_TOTAL_SENT_PACKETS)
+	var received_packets := host.pop_statistic(ENetConnection.HOST_TOTAL_RECEIVED_PACKETS)
+	transport_available = true
+	if record:
+		transport.upload += sent
+		transport.download += received
+		packets.upload += sent_packets
+		packets.download += received_packets
