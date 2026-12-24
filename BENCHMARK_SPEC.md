@@ -1,0 +1,50 @@
+# SIGNAL LOST benchmark specification
+
+## Hypotheses and targets
+
+A batched full-snapshot baseline should be practical at ten peers. Prediction and interpolation are expected to improve responsiveness and motion quality. Quantization, traffic reduction, and tick-rate changes must earn their complexity in controlled comparisons.
+
+| Target | Acceptance evidence |
+| --- | --- |
+| 4–10 players | Exercise 4, 7, and 10 total players including host. Complete one seven-player Wi-Fi round and record roster, human/scripted roles, and outcomes. |
+| P95 LAN transport RTT below 20 ms | Measure remote peers on documented healthy Wi-Fi. Report per-client values and the worst peer. |
+| Combined upload and download below 10 KB/s per remote client | Target under 10,000 B/s of mean bidirectional game traffic per client during a representative Wi-Fi round. Treat game-flow IP bytes as the default measured network scope and state the layer explicitly. |
+| Stable 60 FPS on development hardware | Report rendered client and participating host frame distributions, including the share over 16.67 ms and visible stalls. Use P95 frame interval at or below 16.67 ms as an initial operational target, subject to documented display/pacing constraints. |
+| No persistent divergence over an eight-minute run | Compare durable state at matching revisions. Report mismatch duration and require convergence after the last recovery window with matching terminal state. Target recovery within two seconds after a healthy link resumes. |
+
+These are experimental acceptance targets. Record misses and unavailable measurements with their evidence and scope.
+
+## Instrumentation
+
+Use monotonic clocks, counters, and buffered output separated from the simulation tick. Prefer bounded logs. Timestamp events at their source and record host tick, peer role, round ID, and scenario phase.
+
+| Metric | Definition and source |
+| --- | --- |
+| Transport RTT and jitter | Export ENet peer RTT samples if the engine exposes them. Report P50/P95/P99. Define jitter as the P95 absolute difference between successive RTT samples at fixed cadence. If ENet samples are unavailable, report an explicitly labeled application ping RTT proxy and leave transport RTT unavailable. |
+| Input-to-authoritative-state latency | On the client clock, time from creating a sampled input to receiving the first authoritative acknowledgment that processed it. Track applied and superseded inputs separately. Include send, tick, and snapshot waits. |
+| Application bandwidth and packet rate | Count encoded application payload bytes by direction and logical message. Also count messages per second. Capture directional game-flow packets for actual packet rates and IP-layer bytes, including transport headers, retransmissions, and protocol traffic. Document the capture point and separate any measured link-layer bytes from IP-layer traffic. |
+| Loss estimate | Prefer transport counters when exposed. Separately report gaps in application sequence numbers after accounting for known sender skips. Treat gaps as missing updates, which can include late, superseded, or dropped updates. Record impairment settings independently. |
+| Server tick and client frames | Report P50/P95/P99 CPU time per authoritative tick and rendered frame intervals. Report max values and deadline misses against configured budgets. Include host rendering contention. |
+| Reconciliation | Count positional corrections per minute and report correction magnitude. Track hard snaps separately. Exclude explicit teleports and round resets from movement corrections. |
+| State divergence and recovery | Compare digests for layout, task and gate state, player lifecycle, and terminal outcome at the same authoritative revision. Record mismatches, time to convergence, and recovery requests. Track pose prediction error separately. |
+| Resources | Sample host and client CPU and resident memory when available. Record tool, units, and cadence. |
+
+## Baseline and workloads
+
+- Freeze the first Phase 03 build with authoritative movement, 60/30/20 Hz tick/input/snapshot settings, full batched snapshots, and server-driven movement presentation. Run a seeded movement and signal-event fixture. Record its limits before gameplay is integrated.
+- In Phase 06 freeze a full-game build using the baseline replication mode. Run the same complete gameplay workload on that build and each enabled optimization, with flags where practical. Separate network-only and gameplay-inclusive comparisons.
+- Use scripted inputs through the normal peer path. Include lobby and loading traces separately from steady-state rates. Run steady movement, a scripted eight-minute gameplay scenario covering sprint, task activity, pursuit, capture and rescue, maze changes and blackout, then record extraction or timeout. Add a targeted recovery case and a short burst of simultaneous interactions. Log actual event counts and deviations.
+- Reuse the map seed, input script, build where practical, entity count, host rendering mode, capture method, device placement, and network profile. Start each run from a clean state. Use a fixed warmup before the timed window. Aim for three comparable trials per configuration, show per-run evidence, and state when time limits repetitions.
+
+| Total players | Environment and purpose |
+| --- | --- |
+| 1 | Local host only for simulation and frame baseline. Peer RTT and throughput are inapplicable. |
+| 4 | Localhost regression plus real Wi-Fi minimum-roster run. |
+| 7 | Localhost load and recovery plus seven simultaneous players on Wi-Fi for a full round. |
+| 10 | Localhost capacity plus real Wi-Fi capacity where devices allow. Record device count and any scripted peers. Use extra localhost or wired LAN evidence separately if Wi-Fi capacity remains unverified. |
+
+On supported infrastructure, test the seven-peer case with a bounded delay/jitter/loss profile and a temporary stall, then verify convergence. Record the exact profile, direction, duration, and tool. Leave the case explicitly unverified if impairment cannot be controlled. Localhost measures application and process contention and does not represent Wi-Fi contention, radio retries, or wireless RTT. Multiple client processes on one Wi-Fi device also share that device's radio.
+
+## Raw results and reporting
+
+Use `benchmarks/results/<utc-date>/<build-id>/<scenario>-<peers>-<run-id>/`. Store a manifest with build or Git ID, engine and OS, host/client hardware and roles, network topology, capture interface, Wi-Fi conditions, scenario and seed, frequencies and tuning, profiling overhead, timestamps, and durations. Keep per-peer time series, event logs, and capture-derived summaries alongside analysis. Keep raw captures locally where collection is permitted and document how to reproduce summaries. Preserve failures and deviations. Report sample sizes, percentile method, environment, deltas against matched baseline runs, and unresolved gaps.

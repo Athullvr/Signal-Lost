@@ -1,0 +1,29 @@
+# SIGNAL LOST agent instructions
+
+## Purpose
+
+Deliver a polished 2D top-down cooperative survival horror game for 4–10 players on local Wi-Fi in a 24-hour assessment. Explicitly validate seven simultaneous players. The game should demonstrate measurable network efficiency, responsive controls, and reliable synchronization.
+
+## Stack and invariants
+
+- Use Godot 4.x, GDScript, and native desktop builds. Develop on Omarchy (Arch Linux). Record the exact Godot version once validated.
+- Use an authoritative, player-hosted listen server and Godot's ENet transport over UDP. The host participates and uses the same gameplay rules and validation as clients.
+- Clients send intent. The host owns movement, collisions, hunter AI, objectives, captures, rescues, maze changes, extraction, and the round clock.
+- Synchronize with replaceable snapshots and reliable gameplay events. Version the protocol and map generator. Generate the base map from the same seed, configuration, and generator version on every peer.
+- Preserve a route to remaining required objectives, rescue locations for current captives, and extraction for eligible players whenever the maze changes.
+- Render lighting, particles, animations, and audio locally. Simulate gameplay noise from in-game actions. Keep gameplay independent of internet services, cloud hosting, or external databases.
+
+## Working conventions
+
+- Use typed GDScript at module boundaries. Keep scene composition, gameplay rules, network messages, and instrumentation easy to trace. Reuse Godot features and existing project code where practical.
+- Implement the smallest playable feature through its normal entry point. Keep tunable rules and test settings in configuration. Record proposed stack changes and supporting evidence before adoption.
+- Start each session by reading this file, [PROGRESS.md](PROGRESS.md), and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Use [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [BENCHMARK_SPEC.md](BENCHMARK_SPEC.md) as the reference for their respective areas.
+- Inspect the existing work and Git status when available. Preserve user changes, completed phases, and prior measurement records. Resume from the recorded handoff and avoid restarting finished work.
+- Update the relevant specification when a decision changes. Update PROGRESS.md at each phase handoff with evidence, blockers, open decisions, and the exact next action.
+
+## Testing and phase gates
+
+- Execute the authorized phase only. Verify its acceptance criteria and record any failed foundational criterion as a blocker before dependent work proceeds.
+- Test deterministic generation, collision and authority checks, event replay and recovery, maze connectivity, and round resolution. Exercise a participating host and remote clients through a complete LAN round and validate the supported player counts in the benchmark matrix.
+- Instrument before tuning. Freeze a reproducible baseline, compare equivalent workloads, and retain raw outputs, build identifiers, and configuration. Report localhost and Wi-Fi evidence separately.
+- Label application payload, measured network traffic, transport RTT, and gameplay latency separately. State unavailable metrics and failed runs explicitly. Never fabricate values, promote targets to results, or describe an optimization as beneficial without evidence.
