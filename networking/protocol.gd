@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Arena = preload("res://gameplay/arena.gd")
-const VERSION := 1
+const VERSION := 2
+const ARENA_VERSION := 1
 const CAPACITY := 10
 const INPUT_BYTES := 16
 const SNAPSHOT_HEADER := 16
@@ -43,7 +44,7 @@ static func snapshot_packet(revision: int, tick: int, sequence: int, positions: 
 		offset += ACTOR_BYTES
 	return data
 
-static func read_snapshot(data: PackedByteArray, revision: int, previous: int, previous_tick: int, roster: Dictionary) -> Dictionary:
+static func read_snapshot(data: PackedByteArray, revision: int, previous: int, previous_tick: int, roster: Dictionary, valid_position: Callable = Arena.valid_position) -> Dictionary:
 	if data.size() < SNAPSHOT_HEADER or data.decode_u32(0) != revision:
 		return {}
 	var tick := data.decode_u32(4)
@@ -59,8 +60,21 @@ static func read_snapshot(data: PackedByteArray, revision: int, previous: int, p
 		var offset := SNAPSHOT_HEADER + i * ACTOR_BYTES
 		var id := data.decode_u32(offset)
 		var position := Vector2(data.decode_float(offset + 4), data.decode_float(offset + 8))
-		if not roster.has(id) or positions.has(id) or not Arena.valid_position(position):
+		if not roster.has(id) or positions.has(id) or not valid_position.call(position):
 			return {}
 		positions[id] = position
 		acks[id] = data.decode_u32(offset + 12)
 	return {"tick": tick, "sequence": sequence, "positions": positions, "acks": acks}
+
+# The arena workload keeps its original v1 packet sizes.
+static func stamp_round(data: PackedByteArray, round_id: int) -> PackedByteArray:
+	var prefix := PackedByteArray()
+	prefix.resize(4)
+	prefix.encode_u32(0, round_id)
+	prefix.append_array(data)
+	return prefix
+
+static func read_round(data: PackedByteArray, round_id: int) -> PackedByteArray:
+	if data.size() < 4 or data.decode_u32(0) != round_id:
+		return PackedByteArray()
+	return data.slice(4)

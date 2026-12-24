@@ -60,3 +60,7 @@ Default measurements use a 5 s warm-up, 40 s measurement, three trials, 60/30/20
 Optimize later against this workload using the same configuration and timing. Quantization could shrink actor entries at the cost of precision. Deltas could reduce repeat state but need loss-safe baselines. Lower snapshot rates could cut packet traffic at the cost of state age. Interest filters may reduce fanout while adding bookkeeping and visibility rules. These are hypotheses. The arena fixture provides no evidence about a complete gameplay round or physical Wi-Fi.
 
 See [test commands](tests/README.md#phase-03-arena) for regression, runtime, and benchmark reproduction.
+
+### Verified Phase 03 baseline
+
+The [localhost baseline report](benchmarks/PHASE_03_BASELINE.md) freezes revision `f695f43dccd33304ac7d45f4106280970e417862` with clean-tree manifests. All three 40-second trials at each of 1, 4, 7 and 10 players passed the applicable checks. The separate three-second sanity run is excluded. Every trial matched at 20 shared authoritative checkpoint ticks, with 0 px position difference. The 4-, 7- and 10-player mean per-client ENet rates were 2,797.1, 3,756.8 and 4,717.6 B/s. Preserve the clean baseline checkout, raw run directories and exact workload configuration for future matched comparisons. Graphical multiplayer, physical Wi-Fi, wire traffic, gameplay input latency and full-round performance remain unverified.

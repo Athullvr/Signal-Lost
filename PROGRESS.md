@@ -1,20 +1,25 @@
 # SIGNAL LOST progress
 
-**Current phase:** Phase 03 foundation implemented. Multiplayer runtime acceptance and baseline measurements remain blocked in this coding session. Phase 02 localhost validation is complete.
+**Current phase:** Phase 03 localhost acceptance passed. Graphical multiplayer and physical Wi-Fi validation remain pending. Phase 04 has not started.
 
 ## Completed and verified
 
-- Phase 02 artifacts on Godot `4.7.2.stable.arch_linux.ed1daf0bf` passed at 2, 4, 7 and 10 total localhost processes. Inspected manifests and host/client logs for bidirectional reliable and unreliable ordered exchange, unique IDs, disconnects, port conflict and timeout. Earlier failed manifests remain in the archive.
-- Implemented the production direct-IP lobby, authoritative movement and collision, versioned reliable roster/lifecycle, full snapshots with input acknowledgments, and remote interpolation. The arena keeps the normal 4–10 roster and has an explicit development override.
-- Added production scripted workload, measurement windows, raw samples, aggregation, same-tick convergence checks and disconnect tests. Added offline regressions for admission rules, authority, collision, stale state, counters and aggregation.
-- Nine Python tests and 28 Godot regression assertions passed. The production menu initialized headlessly and the original Phase 02 headless scene still passed. Local logs are under `benchmarks/results/phase03-local-odLK35/`.
+- Phase 02 localhost smoke artifacts passed at 2, 4, 7 and 10 total processes on Godot `4.7.2.stable.arch_linux.ed1daf0bf`.
+- Phase 03 has a direct-IP lobby, authoritative movement and collision, reliable roster and lifecycle, full snapshots with input acknowledgments, and remote interpolation. The offline suite recorded nine passing Python tests and 28 passing Godot assertions.
+- Independently audited 12 external production trial manifests and the raw per-peer logs and samples. Three trials each passed at 1, 4, 7 and 10 total localhost processes. Verified 66 successful process exits and 20 matching authoritative checkpoints per trial with 0 px position difference. The nine multiplayer trials passed planned client departure and host shutdown checks.
+- The [baseline report](benchmarks/PHASE_03_BASELINE.md) records the aggregated results, reproduction commands and raw evidence index. All measured runs used clean revision `f695f43dccd33304ac7d45f4106280970e417862`. The separate three-second sanity run is excluded. Keep the baseline implementation and report for controlled optimization comparisons.
 
 ## Pending validation and decisions
 
-- Production benchmark attempt `arena-4-d6f430d12f5148ce8281654dbecbab65` failed at host creation. The coding session denies loopback UDP socket creation. No production multiplayer or bandwidth data was collected. The pending graphical host, join/start, synchronization, runtime telemetry and disconnect gates need a normal terminal.
-- Physical Wi-Fi is still unvalidated. The Phase 02 artifacts are localhost evidence only. User-verified display environment is Intel UHD OpenGL Compatibility on Omarchy with i5-13450HX, 15 GiB visible RAM and RTX 4050 Laptop GPU.
-- Keep the simple full batch as the comparison baseline. Prediction/reconciliation, durable recovery for game objectives, delta state, interest management and other tuning remain deferred.
+- Graphical production multiplayer still needs a host/join/start and movement check. The headless localhost matrix leaves physical Wi-Fi connectivity, wire bandwidth, rendered frame time, and full-round gameplay performance unverified.
+- The coding session denied UDP access during its earlier attempt. The successful external runs supply localhost runtime evidence.
+- Prediction and reconciliation, durable recovery for game objectives, delta state, interest management and other tuning remain deferred.
 
 ## Next action
 
-Run [the short production regression and 1/4/7/10-player benchmark matrix](tests/README.md#phase-03-arena) outside the coding sandbox, complete a graphical host/client check, and retain the logs. Schedule a separate physical Wi-Fi check. Once Phase 03 passes and the user authorizes it, proceed to **Phase 04 — Core Gameplay Implementation**.
+Record separate graphical multiplayer and physical Wi-Fi checks using the [test guide](tests/README.md#phase-03-arena). Once authorized, the next implementation phase is **Phase 04 — Core Gameplay Implementation**.
+
+## Phase 04A starting tree
+
+- HEAD and origin/master pointed to `f695f43dccd33304ac7d45f4106280970e417862`.
+- Existing user changes were modifications to `BENCHMARK_SPEC.md` and `PROGRESS.md`, and the untracked `benchmarks/PHASE_03_BASELINE.md`. The baseline report and prior evidence were retained.

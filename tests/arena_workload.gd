@@ -37,6 +37,7 @@ func _ready() -> void:
 	_output = arguments[3]
 	_deadline = Time.get_ticks_msec() + int((_config.warmup + _config.duration + 35) * 1000)
 	Engine.max_fps = 60
+	session.arena_mode = true
 	session.simulation_hz = int(_config.simulation_hz)
 	session.input_hz = int(_config.input_hz)
 	session.snapshot_hz = int(_config.snapshot_hz)
