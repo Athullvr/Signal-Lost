@@ -285,7 +285,10 @@ func valid_position(position: Vector2) -> bool:
 	return true
 
 func move(position: Vector2, direction: Vector2, sprint: bool, delta: float) -> Vector2:
-	var offset := direction.limit_length() * (Arena.SPRINT if sprint else Arena.WALK) * delta
+	return move_at_speed(position, direction, Arena.SPRINT if sprint else Arena.WALK, delta)
+
+func move_at_speed(position: Vector2, direction: Vector2, speed: float, delta: float) -> Vector2:
+	var offset := direction.limit_length() * speed * delta
 	var candidate := Vector2(position.x + offset.x, position.y)
 	if valid_position(candidate):
 		position = candidate

@@ -18,6 +18,7 @@ var _disconnect_button: Button
 var _return_button: Button
 var _clock: Label
 var _controls: Label
+var _rescue: Label
 var _status: Label
 var _roster: Label
 var _view: ArenaView
@@ -26,7 +27,7 @@ var _development := false
 func _ready() -> void:
 	Engine.max_fps = 60
 	var args := OS.get_cmdline_user_args()
-	if not args.is_empty() and args[0] in ["arena-bench", "procedural-bench"]:
+	if not args.is_empty() and args[0] in ["arena-bench", "procedural-bench", "hunter-bench"]:
 		var workload := Workload.new()
 		workload.session = session
 		workload.arguments = args
@@ -40,6 +41,7 @@ func _ready() -> void:
 			session.snapshot_received.connect(_view.accept_snapshot)
 		add_child(workload)
 		return
+	session.hunter_mode = true
 	_development = args.has("--development")
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -73,7 +75,8 @@ func _ready() -> void:
 	_roster = _label("")
 	_clock = _label("")
 	_clock.add_theme_font_size_override("font_size", 24)
-	_controls = _label("WASD / arrows · Shift to sprint")
+	_controls = _label("WASD / arrows · Shift to sprint · E to rescue")
+	_rescue = _label("")
 	_view = ArenaView.new()
 	_view.session = session
 	add_child(_view)
@@ -93,6 +96,26 @@ func _process(_delta: float) -> void:
 	if session.playing:
 		session.direction = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		session.sprint = Input.is_action_pressed("sprint")
+		session.interact = Input.is_action_pressed("rescue")
+	_rescue.text = _rescue_prompt() if session.playing else ""
+
+func _rescue_prompt() -> String:
+	var id := session.local_id
+	var row: Array = session.hunter_rows.get(id, [])
+	if row.is_empty():
+		return ""
+	var now := Time.get_ticks_msec()
+	match row[0]:
+		Session.Hunter.Status.CAPTURED:
+			return "Captured · %ds for a teammate to rescue you" % ceili(maxi(0, row[2] - now) / 1000.0)
+		Session.Hunter.Status.ELIMINATED:
+			return "Your rescue window expired."
+	if session.hunter_holds.has(id):
+		return "Rescuing · %.1fs" % (maxi(0, session.hunter_holds[id][1] - now) / 1000.0)
+	for other in session.hunter_rows:
+		if session.hunter_rows[other][0] == Session.Hunter.Status.CAPTURED and session.positions.has(other) 				and session.positions.has(id) and session.positions[id].distance_to(session.positions[other]) <= 40.0:
+			return "Hold E to rescue"
+	return ""
 
 func _refresh() -> void:
 	var in_session := session.peer != null

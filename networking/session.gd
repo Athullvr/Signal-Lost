@@ -4,6 +4,7 @@ signal changed
 signal snapshot_received(tick: int)
 signal session_ended(reason: String)
 signal remote_left(id: int)
+signal hunter_changed(kind: String, snapped: Array)
 
 const Maze = preload("res://gameplay/maze.gd")
 const RoundState = preload("res://gameplay/round_state.gd")
@@ -13,6 +14,20 @@ const Telemetry = preload("res://networking/telemetry.gd")
 
 # Only the historical benchmark opts in to the v1 arena path.
 var arena_mode := false
+var hunter_mode := false
+const Hunter = preload("res://gameplay/hunter_round.gd")
+var hunter: Hunter
+var hunter_ready := false
+var hunter_position := Vector2.ZERO
+var hunter_rows := {}
+var hunter_holds := {}
+var hunter_watermark := 0
+var interact := false
+var _future_pose := PackedByteArray()
+var _gap_since := -1
+var _last_recovery := -1000
+var _recovery_requests := {}
+var _intent_sequences := {}
 var world: Maze
 var round_state := RoundState.new()
 var initialization_ms := RoundState.INITIALIZATION_MS
@@ -159,6 +174,18 @@ func start_game(map_seed: int = -1) -> bool:
 	return true
 
 func _clear_round() -> void:
+	hunter = null
+	hunter_ready = false
+	hunter_position = Vector2.ZERO
+	hunter_rows.clear()
+	hunter_holds.clear()
+	hunter_watermark = 0
+	interact = false
+	_future_pose.clear()
+	_gap_since = -1
+	_last_recovery = -1000
+	_recovery_requests.clear()
+	_intent_sequences.clear()
 	world = null
 	_map_digest = ""
 	_awaiting_map.clear()
@@ -209,6 +236,11 @@ func _lock_roster(locked: bool) -> void:
 
 func _try_countdown(now_ms: int) -> void:
 	if round_state.phase == RoundState.Phase.WORLD_INITIALIZATION and _awaiting_map.is_empty():
+		if hunter_mode:
+			hunter = Hunter.new(world, roster, simulation_hz)
+			hunter_ready = true
+			_sync_hunter_host(now_ms)
+			_broadcast_control(_hunter_checkpoint(now_ms))
 		_host_phase(RoundState.Phase.COUNTDOWN, now_ms, countdown_ms, "Round starts shortly.")
 
 func _advance_round(now_ms: int) -> void:
@@ -227,6 +259,12 @@ func _advance_round(now_ms: int) -> void:
 func finish_round(result: RoundState.Outcome, reason: String, now_ms: int = Time.get_ticks_msec()) -> bool:
 	if not hosting or round_state.phase != RoundState.Phase.ACTIVE:
 		return false
+	if hunter != null:
+		if result == RoundState.Outcome.TIME_EXPIRED:
+			hunter.expire_round(now_ms)
+		hunter_watermark += 1
+		_sync_hunter_host(now_ms)
+		_broadcast_control(_hunter_checkpoint(now_ms))
 	if not _host_phase(RoundState.Phase.ROUND_ENDED, now_ms, 0, reason, result):
 		return false
 	_publish_roster()
@@ -311,7 +349,7 @@ func _accept_phase(message: Array) -> void:
 	if (message.size() != 6 or not message[1] is int or not message[2] is int
 			or not message[3] is int or not message[4] is int or not message[5] is String):
 		return
-	if message[2] in [RoundState.Phase.COUNTDOWN, RoundState.Phase.ACTIVE] and world == null:
+	if message[2] in [RoundState.Phase.COUNTDOWN, RoundState.Phase.ACTIVE] and (world == null or (hunter_mode and not hunter_ready)):
 		return
 	var now := Time.get_ticks_msec()
 	# Estimate the send time with the existing ENet RTT. The host alone transitions phases.
@@ -337,6 +375,9 @@ func _process(_delta: float) -> void:
 				_pending.erase(id)
 				peer.disconnect_peer(id, true)
 				changed.emit()
+	if not hosting and playing and _gap_since >= 0 and now - _gap_since >= 250 and now - _last_recovery >= 1000:
+		_last_recovery = now
+		_send_control(1, ["hunter_recover", round_state.id])
 	var remote_ids: Array[int] = []
 	if telemetry.active:
 		if hosting:
@@ -364,29 +405,52 @@ func _physics_process(_delta: float) -> void:
 					telemetry.input_count += 1
 
 func _server_tick() -> void:
+	var now := Time.get_ticks_msec()
+	if hunter != null and round_state.remaining_ms(now) == 0:
+		_advance_round(now)
+		return
 	var started := Time.get_ticks_usec() if telemetry.active else 0
 	tick += 1
 	_input_sequence += 1
 	_accept_intent(1, _input_packet())
+	var held := {}
 	if moves_enabled:
 		for id in positions:
 			var intent: Dictionary = _intents.get(id, {})
 			if not intent.is_empty() and tick - int(intent.tick) <= ceili(simulation_hz * 0.25):
+				if hunter != null:
+					if not hunter.active(id):
+						continue
+					if intent.interact:
+						held[id] = true
+				var before: Vector2 = positions[id]
 				if world == null:
 					positions[id] = Arena.move(positions[id], intent.direction, intent.sprint, 1.0 / simulation_hz)
 				else:
 					positions[id] = world.move(positions[id], intent.direction, intent.sprint, 1.0 / simulation_hz)
 				acks[id] = intent.sequence
+				if hunter != null and intent.sprint:
+					hunter.sprint_step(id, positions[id], before.distance_to(positions[id]), tick)
+	if hunter != null:
+		_step_hunter(held, now)
+		var outcome := hunter.outcome()
+		if outcome != RoundState.Outcome.NONE:
+			finish_round(outcome, "No crew remain available for rescue.", now)
+			return
 	_snapshot_clock += snapshot_hz
 	if _snapshot_clock >= simulation_hz:
 		_snapshot_clock -= simulation_hz
 		_snapshot_sequence += 1
 		if roster.size() > 1:
 			var data := Protocol.snapshot_packet(_revision, tick, _snapshot_sequence, positions, acks)
+			if hunter != null:
+				data = Protocol.append_hunter(data, hunter_position, hunter_watermark)
 			if world != null:
 				data = Protocol.stamp_round(data, round_state.id)
 			if rpc(&"_snapshot", data) == OK:
 				telemetry.account("upload", data.size() * (roster.size() - 1))
+				if hunter != null and telemetry.active:
+					telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES * (roster.size() - 1)
 				if telemetry.active:
 					telemetry.snapshot_count += 1
 		snapshot_received.emit(tick)
@@ -394,7 +458,7 @@ func _server_tick() -> void:
 		telemetry.tick_ms.append((Time.get_ticks_usec() - started) / 1000.0)
 
 func _input_packet() -> PackedByteArray:
-	var data := Protocol.input_packet(_input_sequence, direction.limit_length(), sprint)
+	var data := Protocol.input_packet(_input_sequence, direction.limit_length(), sprint, hunter_mode and interact)
 	return Protocol.stamp_round(data, round_state.id) if world != null else data
 
 func valid_position(point: Vector2) -> bool:
@@ -405,9 +469,11 @@ func _accept_intent(id: int, data: PackedByteArray) -> bool:
 		return false
 	var previous: Dictionary = _intents.get(id, {})
 	var payload := Protocol.read_round(data, round_state.id) if world != null else data
-	var intent := Protocol.read_input(payload, previous.get("sequence", 0))
+	var intent := Protocol.read_input(payload, _intent_sequences.get(id, previous.get("sequence", 0)), hunter_mode)
 	if intent.is_empty():
 		return false
+	if hunter_mode:
+		_intent_sequences[id] = intent.sequence
 	intent.tick = tick
 	_intents[id] = intent
 	return true
@@ -424,6 +490,24 @@ func _snapshot(data: PackedByteArray) -> void:
 	if not playing:
 		return
 	telemetry.account("download", data.size())
+	_apply_snapshot(data)
+
+func _apply_snapshot(data: PackedByteArray) -> void:
+	if hunter_mode:
+		var packet := Protocol.read_round(data, round_state.id)
+		if packet.size() < Protocol.SNAPSHOT_HEADER + Protocol.HUNTER_BYTES or packet.size() > Protocol.SNAPSHOT_HEADER + Protocol.HUNTER_BYTES + Protocol.CAPACITY * Protocol.ACTOR_BYTES:
+			return
+		var revision := packet.decode_u32(0)
+		var at_tick := packet.decode_u32(4)
+		var watermark := packet.decode_u32(packet.size() - 4)
+		if revision < _revision or at_tick <= tick or watermark < hunter_watermark:
+			return
+		if revision > _revision or watermark > hunter_watermark:
+			if _future_pose.is_empty() or at_tick > _future_pose.decode_u32(8):
+				_future_pose = data
+			if _gap_since < 0:
+				_gap_since = Time.get_ticks_msec()
+			return
 	var state := _decode_snapshot(data)
 	if state.is_empty():
 		return
@@ -431,16 +515,39 @@ func _snapshot(data: PackedByteArray) -> void:
 	_snapshot_sequence = state.sequence
 	positions = state.positions
 	acks = state.acks
+	if hunter_mode:
+		hunter_position = state.hunter
+		if telemetry.active:
+			telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES
 	if telemetry.active:
 		telemetry.snapshot_count += 1
 	snapshot_received.emit(tick)
 
+func _retry_pose() -> void:
+	if _future_pose.is_empty():
+		return
+	var pending := _future_pose
+	_future_pose = PackedByteArray()
+	_gap_since = -1
+	_apply_snapshot(pending)
+
 func _decode_snapshot(data: PackedByteArray) -> Dictionary:
 	var payload := Protocol.read_round(data, round_state.id) if world != null else data
-	return Protocol.read_snapshot(payload, _revision, _snapshot_sequence, tick, roster, valid_position)
+	if not hunter_mode:
+		return Protocol.read_snapshot(payload, _revision, _snapshot_sequence, tick, roster, valid_position)
+	var offset := payload.size() - Protocol.HUNTER_BYTES
+	if offset < Protocol.SNAPSHOT_HEADER or payload.decode_u32(offset + 8) != hunter_watermark:
+		return {}
+	var point := Vector2(payload.decode_float(offset), payload.decode_float(offset + 4))
+	if not valid_position(point):
+		return {}
+	var state := Protocol.read_snapshot(payload.slice(0, offset), _revision, _snapshot_sequence, tick, roster, valid_position)
+	if not state.is_empty():
+		state.hunter = point
+	return state
 
 func _wire_version() -> int:
-	return Protocol.ARENA_VERSION if arena_mode else Protocol.VERSION
+	return Protocol.ARENA_VERSION if arena_mode else (Protocol.HUNTER_VERSION if hunter_mode else Protocol.VERSION)
 
 func _connected() -> void:
 	local_id = multiplayer.get_unique_id()
@@ -460,6 +567,13 @@ func _peer_disconnected(id: int) -> void:
 		acks.erase(id)
 		_intents.erase(id)
 		telemetry.disconnections.append(id)
+		if hunter != null and playing:
+			var now := Time.get_ticks_msec()
+			if round_state.remaining_ms(now) == 0:
+				_advance_round(now)
+			else:
+				hunter.depart(id, now)
+				_flush_hunter_events(now)
 		if round_state.phase in [RoundState.Phase.WORLD_INITIALIZATION, RoundState.Phase.COUNTDOWN]:
 			_return_round("A player disconnected before the round started.", Time.get_ticks_msec())
 		else:
@@ -470,9 +584,11 @@ func _peer_disconnected(id: int) -> void:
 
 func _publish_roster() -> void:
 	_revision += 1
-	var state := ["state", _revision, playing, roster, positions, tick, simulation_hz, snapshot_hz, input_hz]
-	_broadcast_control(state)
+	_broadcast_control(_roster_message())
 	changed.emit()
+
+func _roster_message() -> Array:
+	return ["state", _revision, playing, roster, positions, tick, simulation_hz, snapshot_hz, input_hz]
 
 func _broadcast_control(state: Array) -> void:
 	for id in roster:
@@ -499,8 +615,16 @@ func _handle_control_message(sender: int, message: Array) -> void:
 	if hosting:
 		if _pending.has(sender):
 			_admit(sender, message)
+		elif hunter != null and playing and roster.has(sender) and message == ["hunter_recover", round_state.id]:
+			var now := Time.get_ticks_msec()
+			if now - int(_recovery_requests.get(sender, -1000)) >= 1000:
+				_recovery_requests[sender] = now
+				_send_control(sender, _hunter_checkpoint(now))
+				_send_control(sender, _roster_message())
 		elif not arena_mode and roster.has(sender) and message[0] == "map_ready":
 			_accept_map_ack(sender, message, Time.get_ticks_msec())
+	elif hunter_mode and message[0] in ["hunter_state", "hunter_event"]:
+		_receive_hunter_control(message)
 	elif not arena_mode and message[0] == "world":
 		_accept_world(message)
 	elif not arena_mode and message[0] == "phase":
@@ -526,6 +650,7 @@ func _handle_control_message(sender: int, message: Array) -> void:
 		changed.emit()
 		if playing:
 			snapshot_received.emit(tick)
+			_retry_pose()
 
 func _admit(id: int, message: Array) -> void:
 	var reason := _admission_error(message)
@@ -557,3 +682,82 @@ func _error(message: String) -> void:
 	status = message
 	telemetry.errors.append(message)
 	changed.emit()
+
+func _step_hunter(held: Dictionary, now: int) -> void:
+	var started := Time.get_ticks_usec() if telemetry.active else 0
+	var builds := hunter.nav.builds
+	var replans := hunter.replans
+	hunter.profile = telemetry.active
+	hunter.step(positions, held, tick, now)
+	_flush_hunter_events(now)
+	if telemetry.active:
+		telemetry.hunter_us.append(Time.get_ticks_usec() - started)
+		telemetry.hunter_sight_us.append(hunter.sight_us)
+		telemetry.hunter_decision_us.append(hunter.decision_us)
+		telemetry.hunter_path_us.append(hunter.path_us)
+		telemetry.hunter_builds += hunter.nav.builds - builds
+		telemetry.hunter_replans += hunter.replans - replans
+
+func _sync_hunter_host(_now: int) -> void:
+	hunter_position = hunter.position
+	hunter_rows = hunter.rows
+	hunter_holds = hunter.holds
+	# Host rows and holds already carry local monotonic deadlines.
+	if telemetry.active:
+		telemetry.hunter_transitions = hunter.transitions.duplicate()
+
+func _flush_hunter_events(now: int) -> void:
+	_sync_hunter_host(now)
+	for event in hunter.events:
+		hunter_watermark += 1
+		for id in event.snaps:
+			_intents.erase(id)
+		_broadcast_control(["hunter_event", round_state.id, hunter_watermark, tick,
+			event.kind, event.rows, event.holds, event.snaps])
+		if telemetry.active:
+			telemetry.hunter_events[event.kind] = int(telemetry.hunter_events.get(event.kind, 0)) + 1
+		hunter_changed.emit(event.kind, event.snaps.keys())
+	hunter.events.clear()
+
+func _hunter_checkpoint(now: int) -> Array:
+	return ["hunter_state", round_state.id, hunter_watermark, tick, hunter.position,
+		hunter.presentation_rows(now, hunter.rows.keys()), hunter.presentation_holds(now), positions]
+
+func _receive_hunter_control(message: Array) -> void:
+	if world == null or message.size() != 8 or message[1] != round_state.id:
+		return
+	var full: bool = message[0] == "hunter_state"
+	var sequence: int = message[2]
+	var event_tick: int = message[3]
+	if full:
+		if sequence < hunter_watermark or (hunter_ready and event_tick < tick):
+			return
+	elif sequence <= hunter_watermark:
+		return
+	elif not hunter_ready or sequence != hunter_watermark + 1:
+		if _gap_since < 0:
+			_gap_since = Time.get_ticks_msec()
+		return
+	var now := Time.get_ticks_msec()
+	if full:
+		hunter_ready = true
+		hunter_rows.clear()
+		hunter_position = message[4]
+	for id in message[5]:
+		var row: Array = message[5][id].duplicate()
+		row[2] += now
+		row[3] += now
+		hunter_rows[id] = row
+	hunter_holds.clear()
+	for id in message[6]:
+		hunter_holds[id] = [message[6][id][0], message[6][id][1] + now]
+	var snapped: Array = []
+	for id in message[7]:
+		if roster.has(id):
+			positions[id] = message[7][id]
+			snapped.append(id)
+	hunter_watermark = sequence
+	tick = maxi(tick, event_tick)
+	_gap_since = -1
+	hunter_changed.emit("checkpoint" if full else str(message[4]), snapped)
+	_retry_pose()

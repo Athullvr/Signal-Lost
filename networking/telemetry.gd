@@ -1,5 +1,15 @@
 extends RefCounted
 
+var hunter_us: Array[int] = []
+var hunter_sight_us: Array[int] = []
+var hunter_decision_us: Array[int] = []
+var hunter_path_us: Array[int] = []
+var hunter_builds := 0
+var hunter_replans := 0
+var hunter_events := {}
+var hunter_transitions := {}
+var hunter_snapshot_bytes := 0
+
 var active := false
 var started_usec := 0
 var elapsed := 0.0
@@ -58,6 +68,11 @@ func finish(peer: ENetMultiplayerPeer) -> Dictionary:
 		elapsed = (Time.get_ticks_usec() - started_usec) / 1e6
 		active = false
 	return {
+		"hunter": {
+			"simulation_us": hunter_us, "sight_us": hunter_sight_us, "decision_us": hunter_decision_us,
+			"path_us": hunter_path_us, "field_rebuilds": hunter_builds, "replans": hunter_replans,
+			"events": hunter_events, "transitions": hunter_transitions, "snapshot_payload_bytes": hunter_snapshot_bytes,
+		} if not hunter_us.is_empty() or hunter_snapshot_bytes > 0 else null,
 		"duration_seconds": elapsed,
 		"application_bytes": application if transport_available else null,
 		"transport_bytes": transport if transport_available else null,

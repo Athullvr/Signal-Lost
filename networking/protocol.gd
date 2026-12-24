@@ -2,30 +2,32 @@ extends RefCounted
 
 const Arena = preload("res://gameplay/arena.gd")
 const VERSION := 2
+const HUNTER_VERSION := 3
+const HUNTER_BYTES := 12
 const ARENA_VERSION := 1
 const CAPACITY := 10
 const INPUT_BYTES := 16
 const SNAPSHOT_HEADER := 16
 const ACTOR_BYTES := 16
 
-static func input_packet(sequence: int, direction: Vector2, sprint: bool) -> PackedByteArray:
+static func input_packet(sequence: int, direction: Vector2, sprint: bool, interact := false) -> PackedByteArray:
 	var data := PackedByteArray()
 	data.resize(INPUT_BYTES)
 	data.encode_u32(0, sequence)
 	data.encode_float(4, direction.x)
 	data.encode_float(8, direction.y)
-	data.encode_u32(12, int(sprint))
+	data.encode_u32(12, int(sprint) | (int(interact) << 1))
 	return data
 
-static func read_input(data: PackedByteArray, previous: int) -> Dictionary:
+static func read_input(data: PackedByteArray, previous: int, hunter_mode := false) -> Dictionary:
 	if data.size() != INPUT_BYTES:
 		return {}
 	var sequence := data.decode_u32(0)
 	var direction := Vector2(data.decode_float(4), data.decode_float(8))
 	var sprint := data.decode_u32(12)
-	if sequence <= previous or not direction.is_finite() or direction.length_squared() > 1.00001 or sprint > 1:
+	if sequence <= previous or not direction.is_finite() or direction.length_squared() > 1.00001 or sprint > (3 if hunter_mode else 1):
 		return {}
-	return {"sequence": sequence, "direction": direction, "sprint": sprint == 1}
+	return {"sequence": sequence, "direction": direction, "sprint": bool(sprint & 1), "interact": bool(sprint & 2)}
 
 static func snapshot_packet(revision: int, tick: int, sequence: int, positions: Dictionary, acks: Dictionary) -> PackedByteArray:
 	var data := PackedByteArray()
@@ -78,3 +80,11 @@ static func read_round(data: PackedByteArray, round_id: int) -> PackedByteArray:
 	if data.size() < 4 or data.decode_u32(0) != round_id:
 		return PackedByteArray()
 	return data.slice(4)
+
+static func append_hunter(data: PackedByteArray, point: Vector2, watermark: int) -> PackedByteArray:
+	var offset := data.size()
+	data.resize(offset + HUNTER_BYTES)
+	data.encode_float(offset, point.x)
+	data.encode_float(offset + 4, point.y)
+	data.encode_u32(offset + 8, watermark)
+	return data

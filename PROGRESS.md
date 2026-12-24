@@ -1,6 +1,6 @@
 # SIGNAL LOST progress
 
-**Current phase:** Phase 04A implementation and socket-independent acceptance passed. Independent-process localhost, graphical multiplayer and physical Wi-Fi acceptance remain pending.
+**Current phase:** Phase 04A implementation, offline verification and functional localhost runtime acceptance passed. Independent manual graphical multiplayer and physical Wi-Fi validation remain outstanding.
 
 ## Earlier phases
 
@@ -33,11 +33,17 @@ Godot `4.7.2.stable.arch_linux.ed1daf0bf` passed the main-scene headless boot, h
 
 Generation times cover the first generate-and-validate call per seed. Grid cycles count independent cycles in the four-neighbor tile graph, including room interiors. All tested layouts passed on the first attempt. The longest-route entry is the maximum shortest-path length from a spawn to any required candidate tested in that band. These are geometry and generation measurements. Objective completion and human pacing still require a playtest.
 
-The short procedural seven-player and legacy four-player localhost launches each failed before host bind when the sandbox denied socket creation. No clients started and no transport metrics were produced. The prior Phase 03 localhost results remain the existing baseline. Godot MCP statically verified the main scene and Session child. Runtime visual inspections and screenshots remain unavailable through the existing approval path.
+The earlier sandbox attempts for procedural seven-player and arena four-player runs were blocked at socket creation. The successful external runs below supply the runtime evidence. Godot MCP statically verified the main scene and Session child.
 
 - [Blocked procedural run](benchmarks/results/2026-12-24/2d1c621d6fd6341bac0eab04245d4e88d885fd78/procedural-7-5f188b9f588c4c3aa549e7a35806e5cf/result.json)
 - [Blocked arena rerun](benchmarks/results/2026-12-24/2d1c621d6fd6341bac0eab04245d4e88d885fd78/arena-4-855e4238ee1645feae1c546f046d5197/result.json)
 
+## Localhost runtime acceptance closed
+
+The audit passed all applicable functional checks in six external runs on clean revision `c785d91fc622791d07088718ca82b11440ddbea1`. These include the headless procedural 1/4/7/10 matrix, the seven-player X11 host run with six headless clients, and the original four-player arena regression. All 33 processes exited successfully. All procedural peers agreed on both round digests and completed initialization, spawning, countdown, workload, expiry and restart. The raw matched-tick comparisons found 0 px divergence, and each multiplayer run passed planned client departure and host shutdown. [Audit and raw manifests](benchmarks/PHASE_04A_LOCALHOST.md)
+
+The rendered host observed a 16.894 ms frame interval P95 against the provisional 16.67 ms target. The headless seven-player run recorded one client's 40/60 accepted snapshots, and the rendered host accepted 133 inputs against 539 client application sends. The trials still passed the functional gate. Sustained performance and the causes of the observed rate shortfalls remain unassessed.
+
 ## Next action
 
-Run the procedural 1/4/7/10 localhost matrix from a terminal with UDP access. Then run the rendered seven-player check and a full-duration seven-player Wi-Fi round with independent controls, collision, timeout, clean reset and host shutdown. Archive each manifest, raw log and the rendered observations separately. Phase 04B remains gated on Phase 04A runtime validation and user authorization. [Exact commands](tests/README.md#phase-04a-procedural-world)
+Record independent manual graphical multiplayer with simultaneous controls, visible remote motion and collision. Complete and archive a full eight-minute seven-player physical Wi-Fi round with device topology, expiry, lobby reset and host shutdown. Phase 04B remains outside the current authorization. [Validation procedure](tests/README.md#phase-04a-procedural-world)
