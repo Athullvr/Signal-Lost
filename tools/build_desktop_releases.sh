@@ -4,7 +4,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-VERSION="0.8.2"
+FORCE=0
+if [ "${1:-}" = "--force" ]; then
+  FORCE=1
+fi
+
+VERSION="$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot | head -n 1)"
+if [ -z "$VERSION" ]; then
+  echo "ERROR: Could not read config/version from project.godot." >&2
+  exit 1
+fi
 GODOT_VER="$(godot --version | tr -d '\r')"
 
 if grep -q "McpBridge" project.godot; then
@@ -12,14 +21,27 @@ if grep -q "McpBridge" project.godot; then
   exit 1
 fi
 
-rm -rf build/linux build/windows build/dist
-mkdir -p build/linux/stage build/windows/stage build/dist
+LINUX_ZIP="build/dist/Signal-Lost-v${VERSION}-Linux-x86_64.zip"
+WIN_ZIP="build/dist/Signal-Lost-v${VERSION}-Windows-x86_64.zip"
+LINUX_STAGE="build/linux/v${VERSION}/stage"
+WIN_STAGE="build/windows/v${VERSION}/stage"
+SUMS="build/dist/SHA256SUMS-v${VERSION}.txt"
 
-echo "[1/4] Exporting Linux x86_64..."
-godot --headless --path . --export-release "Linux" "build/linux/stage/signal-lost.x86_64"
+for target in "$LINUX_ZIP" "$WIN_ZIP"; do
+  if [ -e "$target" ] && [ "$FORCE" -ne 1 ]; then
+    echo "ERROR: Refusing to overwrite existing release archive: $target (bump config/version or pass --force)." >&2
+    exit 1
+  fi
+done
 
-echo "[2/4] Exporting Windows x86_64..."
-godot --headless --path . --export-release "Windows Desktop" "build/windows/stage/signal-lost.exe"
+rm -rf "$LINUX_STAGE" "$WIN_STAGE"
+mkdir -p "$LINUX_STAGE" "$WIN_STAGE" build/dist
+
+echo "[1/4] Exporting Linux x86_64 (v$VERSION)..."
+godot --headless --path . --export-release "Linux" "$LINUX_STAGE/signal-lost.x86_64"
+
+echo "[2/4] Exporting Windows x86_64 (v$VERSION)..."
+godot --headless --path . --export-release "Windows Desktop" "$WIN_STAGE/signal-lost.exe"
 
 write_package_docs() {
   local dir="$1"
@@ -29,8 +51,8 @@ write_package_docs() {
   cat > "$dir/VERSION.txt" <<EOF
 SIGNAL LOST v$VERSION
 Godot Engine: $GODOT_VER
-Default Protocol: Lossless v5 (ENet range-coder + unchanged-input suppression)
-Release Candidate: Compact v7 (--compact-snapshots)
+Default Wire Protocol: Lossless v5 (ENet range-coder + unchanged-input suppression)
+Experimental Candidate: Compact v7 (--compact-snapshots)
 Reference Baseline: v4 (--reference)
 EOF
   cat > "$dir/QUICKSTART.txt" <<EOF
@@ -63,22 +85,22 @@ See ASSETS_PROVENANCE.md for asset attribution and licensing (project original w
 EOF
 }
 
-write_package_docs "build/linux/stage" "signal-lost.x86_64"
-write_package_docs "build/windows/stage" "signal-lost.exe"
+write_package_docs "$LINUX_STAGE" "signal-lost.x86_64"
+write_package_docs "$WIN_STAGE" "signal-lost.exe"
 
 echo "[3/4] Creating release ZIP archives..."
-(cd build/linux/stage && zip -r9 "../../dist/Signal-Lost-v${VERSION}-Linux-x86_64.zip" .)
-(cd build/windows/stage && zip -r9 "../../dist/Signal-Lost-v${VERSION}-Windows-x86_64.zip" .)
+(cd "$LINUX_STAGE" && zip -r9 "../../../dist/Signal-Lost-v${VERSION}-Linux-x86_64.zip" .)
+(cd "$WIN_STAGE" && zip -r9 "../../../dist/Signal-Lost-v${VERSION}-Windows-x86_64.zip" .)
 
 echo "[4/4] Generating SHA-256 checksums & sizes..."
 (
   cd build/dist
-  sha256sum "Signal-Lost-v${VERSION}-Linux-x86_64.zip" "Signal-Lost-v${VERSION}-Windows-x86_64.zip" > SHA256SUMS.txt
+  sha256sum "Signal-Lost-v${VERSION}-Linux-x86_64.zip" "Signal-Lost-v${VERSION}-Windows-x86_64.zip" > "SHA256SUMS-v${VERSION}.txt"
 )
-sha256sum build/linux/stage/signal-lost.x86_64 build/windows/stage/signal-lost.exe build/windows/stage/signal-lost.pck >> build/dist/SHA256SUMS.txt
+sha256sum "$LINUX_STAGE/signal-lost.x86_64" "$WIN_STAGE/signal-lost.exe" "$WIN_STAGE/signal-lost.pck" >> "$SUMS"
 
 echo "=== Compressed packages ==="
-ls -lh build/dist/
+ls -lh "$LINUX_ZIP" "$WIN_ZIP"
 echo "=== Uncompressed stage sizes ==="
-du -sh build/linux/stage build/windows/stage
-cat build/dist/SHA256SUMS.txt
+du -sh "$LINUX_STAGE" "$WIN_STAGE"
+cat "$SUMS"

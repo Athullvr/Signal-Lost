@@ -2,19 +2,19 @@ config_version=5
 
 [application]
 config/name="SIGNAL LOST"
-config/version="0.8.2"
+config/version="0.9.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://ui/main.tscn"
 config/icon="res://assets/ui/app_icon.png"
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 
 [display]
 window/size/viewport_width=880
 window/size/viewport_height=675
 window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
 window/handheld/orientation="landscape"
 
 [input]

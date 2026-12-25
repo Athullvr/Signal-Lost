@@ -43,6 +43,8 @@ static func apply_cli_flags(target: Session, args: PackedStringArray) -> Diction
 
 func _ready() -> void:
 	Engine.max_fps = 60
+	if OS.has_feature("mobile"):
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	_default_vsync = DisplayServer.window_get_vsync_mode()
 	session.changed.connect(_apply_host_pacing)
 	get_window().focus_entered.connect(_apply_host_pacing)

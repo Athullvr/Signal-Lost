@@ -18,11 +18,11 @@
 
 ## Installation & Running
 
-### Standalone Desktop Releases & Android APK (v0.8.2)
-1. **Linux (`x86_64`):** Unzip `Signal-Lost-v0.8.2-Linux-x86_64.zip` and run `./signal-lost.x86_64`.
-2. **Windows (`x86_64`):** Extract `Signal-Lost-v0.8.2-Windows-x86_64.zip` (keeping `signal-lost.exe` and `signal-lost.pck` in the same folder) and launch `signal-lost.exe`.
-3. **Android (`arm64-v8a`):** Install `build/android/signal-lost-v0.8.2-debug.apk` via `adb install -r` or sideloading (see [docs/ANDROID_MULTIPLAYER_GUIDE.md](docs/ANDROID_MULTIPLAYER_GUIDE.md)). *Note: physical Android runtime and physical multi-device Wi-Fi field tests remain pending.*
-*(Linux source launch without archives: `godot --path .`)*
+### Standalone Cross-Platform Releases (v0.9.0)
+1. **Linux (`x86_64`):** Unzip `Signal-Lost-v0.9.0-Linux-x86_64.zip` and run `./signal-lost.x86_64`.
+2. **Windows (`x86_64`):** Extract `Signal-Lost-v0.9.0-Windows-x86_64.zip` (keeping `signal-lost.exe` and `signal-lost.pck` in the same folder) and launch `signal-lost.exe`.
+3. **Android (`arm64-v8a`):** Install `build/dist/Signal-Lost-v0.9.0-Android-arm64-debug.apk` via `adb install -r` or sideloading (see [docs/ANDROID_MULTIPLAYER_GUIDE.md](docs/ANDROID_MULTIPLAYER_GUIDE.md)). *Note: physical Android runtime, Windows runtime, and physical multi-device Wi-Fi field tests remain pending.*
+*(Linux source launch without archives: `godot --path .`; see [CHANGELOG.md](CHANGELOG.md) for `v0.9.0` vs `v0.8.2` release notes.)*
 
 ### Wire Flags (All Peers Must Match)
 ```sh
@@ -92,6 +92,7 @@
 - **[Architecture](docs/ARCHITECTURE.md)** & **[Networking Reference](docs/NETWORKING.md)** — listen server, channels, compact codec, recovery
 - **[Benchmark Results](docs/BENCHMARK_RESULTS.md)** & **[Benchmark Specification](docs/BENCHMARK_SPEC.md)** — Phase 06F raw comparisons & methodology
 - **[LAN Wi-Fi Test Guide](docs/LAN_TEST_GUIDE.md)** & **[Android Multiplayer Guide](docs/ANDROID_MULTIPLAYER_GUIDE.md)** — physical multi-device checklists, APK setup, & `tshark` commands
+- **[Changelog](CHANGELOG.md)** — `v0.9.0` cross-platform preview release history and known limitations
 - **[Tailscale Remote Multiplayer Guide](docs/REMOTE_MULTIPLAYER_TAILSCALE.md)** — friend onboarding & direct-vs-DERP diagnostics
 - **[Developer Guide](docs/DEVELOPMENT.md)** & **[Android Preparation](docs/ANDROID_PREPARATION.md)**
 - Historical phase artifacts: [docs/reports/](docs/reports/)

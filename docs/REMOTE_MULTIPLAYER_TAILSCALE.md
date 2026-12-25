@@ -6,38 +6,28 @@
 
 ---
 
-## 1. Installing & Starting Tailscale (Omarchy / Arch Linux Host)
+## 1. Participant Setup (Linux, Windows & Android)
 
-Confirmed available in official Arch `extra` repository (`tailscale 1.104.2-1`):
+### Step A: Extract the Correct Release (`v0.9.0`)
+- **Linux (`x86_64`):** Extract `Signal-Lost-v0.9.0-Linux-x86_64.zip` and verify `./signal-lost.x86_64` runs.
+- **Windows (`x86_64`):** Extract `Signal-Lost-v0.9.0-Windows-x86_64.zip` into a folder (keep `signal-lost.exe` and `signal-lost.pck` together) and run `signal-lost.exe`. *(Windows Defender SmartScreen may prompt once on unsigned previews.)*
+- **Android (`arm64-v8a`, optional):** Sideload `Signal-Lost-v0.9.0-Android-arm64-debug.apk` (see [ANDROID_MULTIPLAYER_GUIDE.md](ANDROID_MULTIPLAYER_GUIDE.md)).
 
-```sh
-# 1. Install official Tailscale package (requires user/sudo approval)
-sudo pacman -S tailscale
-
-# 2. Enable and start the background daemon
-sudo systemctl enable --now tailscaled
-
-# 3. Authenticate this device via browser link (never share your credentials with friends)
-sudo tailscale up
-
-# 4. Verify peer list and discover your Tailscale IPv4 (100.64.0.0/10 range)
-tailscale status
-tailscale ip -4
-```
-
-If an Arch firewall (`ufw`, `firewalld`, or `nftables`) is active, explicitly permit inbound UDP port `31853` on the `tailscale0` interface only (do not open it to the public WAN if you only intend Tailscale/LAN play).
+### Step B: Install Tailscale & Join the Authorized Private Network
+- **Windows friends:** Install the official client from `https://tailscale.com/download/windows` and sign in with your own Tailscale account.
+- **Linux friends (Arch / Omarchy):**
+  ```sh
+  sudo pacman -S tailscale
+  sudo systemctl enable --now tailscaled
+  sudo tailscale up
+  ```
+  *(Debian/Ubuntu/Fedora: use `curl -fsSL https://tailscale.com/install.sh | sh`.)*
+- **Authorized private network access (zero shared credentials):** The host invites friends' own Tailscale accounts via **shared machines** (node sharing) or **tailnet user invite** in the Tailscale admin console. Never share passwords, auth keys, or private IPs publicly.
+- If a host firewall (`ufw`, `firewalld`, `nftables`, or Windows Defender Firewall) is active, allow inbound **UDP port `31853`** on the Tailscale interface/app (`tailscale0`).
 
 ---
 
-## 2. Inviting Friends Safely (Linux & Windows)
-
-- **Windows friends:** Install the official client from `https://tailscale.com/download/windows`.
-- **Linux friends:** Install via distro package (`sudo pacman -S tailscale` on Arch, or `curl -fsSL https://tailscale.com/install.sh | sh` on Debian/Ubuntu) and run `sudo tailscale up`.
-- **Private access without sharing logins:** In your Tailscale admin console, invite friends' own accounts as **shared machines** (node sharing) or **tailnet users** so nobody ever shares a password or token.
-
----
-
-## 3. Verifying Peer Path (Direct vs DERP Relayed)
+## 2. Verifying Peer Connectivity (Direct vs DERP Relayed)
 
 Before launching the game, each guest verifies UDP connectivity and connection path to the host's Tailscale IPv4 (`<HOST_TS_IP>`, e.g., `100.x.y.z`):
 
@@ -65,14 +55,15 @@ Because `Host Game` binds `0.0.0.0` (UDP `31853`), no networking code changes ar
 
 ---
 
-## 5. Collecting Telemetry Remotely
+## 5. Collecting Telemetry & Reporting Gameplay Issues
 
-Launch both host and guests with `-- --lan-telemetry`:
-- On **Round End** (or disconnect/return to lobby), each client and host writes a JSON report inside its writable user data folder (`user://lan-telemetry`, typically `~/.local/share/godot/app_userdata/SIGNAL LOST/lan-telemetry/` on Linux or `%APPDATA%\Godot\app_userdata\SIGNAL LOST\lan-telemetry\` on Windows).
-- Send those `.json` files back to the organizer and summarize with:
+Launch host and desktop guests with `-- --lan-telemetry` (or toggle **Settings → Record local LAN telemetry** inside the UI):
+- On **Round End** (or disconnect/return to lobby), each peer writes a JSON report inside `user://lan-telemetry` (`~/.local/share/godot/app_userdata/SIGNAL LOST/lan-telemetry/` on Linux, `%APPDATA%\Godot\app_userdata\SIGNAL LOST\lan-telemetry\` on Windows).
+- Send those `.json` files to the organizer (without editing them) and summarize with:
   ```sh
   python3 tools/phase07_lan_summary.py /path/to/collected/lan-*.json
   ```
+- **When reporting an issue:** Include your OS/device, release version (`v0.9.0`), protocol mode (`v5` vs `v7`), Tailscale path (`direct` vs `DERP` from `tailscale ping`), exact error message or symptom, and attach your `lan-*.json` telemetry file.
 
 ---
 
