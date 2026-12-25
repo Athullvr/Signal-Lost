@@ -5,6 +5,7 @@ const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 const LabLandmarks = preload("res://ui/lab_landmarks.gd")
 const Sectors = preload("res://ui/lab_sectors.gd")
+const BunkerSectors = preload("res://ui/bunker_sectors.gd")
 
 const TILE := 48
 const GUTTER := 4
@@ -240,7 +241,11 @@ func _rebuild_full_layers() -> void:
 	_decals.clear()
 	_props.clear()
 	_pipes.clear()
-	sectors = Sectors.build(_map, _signal_round) if _profile.effects == &"facility" else null
+	sectors = null
+	if _profile.effects == &"facility":
+		sectors = Sectors.build(_map, _signal_round)
+	elif _profile.effects == &"bunker":
+		sectors = BunkerSectors.build_bunker(_map, _signal_round)
 	if sectors != null:
 		_rebuild_tints()
 	for y in range(_map.height):
@@ -294,7 +299,7 @@ func _rebuild_ao_edges() -> void:
 				_ao_edges.append({"pos": pos, "col": 7})
 
 func _maybe_add_detail(cell: int, p: Vector2i) -> void:
-	if _is_reserved(cell) or sectors.room_cells.has(cell):
+	if _is_reserved(cell) or (sectors != null and sectors.room_cells.has(cell)):
 		return
 	var pos := Vector2(p) * TILE
 	var h := _cell_hash(cell, COSMETIC_SALT + 97)
@@ -392,7 +397,7 @@ func _corner_tint(corner: Vector2i) -> Color:
 		floors += 1
 		var cell := _map.index(p)
 		if sectors.room_cells.has(cell):
-			var tint: Color = Sectors.TINTS[sectors.room_cells[cell]]
+			var tint: Color = sectors.tints[sectors.room_cells[cell]]
 			sum += Vector3(tint.r, tint.g, tint.b) * tint.a
 			alpha += tint.a
 	if alpha <= 0.0:
@@ -414,7 +419,7 @@ func _draw_sectors(canvas: CanvasItem) -> void:
 			continue
 		var at := Vector2(_map.coordinates(room.label_cell)) * Maze.CELL_SIZE + Vector2(6, 42)
 		canvas.draw_string(font, at, room.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-			Color(Sectors.TINTS[room.sector].lightened(0.45), 0.8))
+			Color(sectors.tints[room.sector].lightened(0.45), 0.8))
 
 func _draw_markers(canvas: CanvasItem) -> void:
 	if _map == null:

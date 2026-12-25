@@ -174,6 +174,9 @@ func _select_bank(environment: int) -> void:
 	_bank = Presentation.profile(environment)
 	_ambience_hum.stop()
 	_ambience_drone.stop()
+	for clip: String in [_bank.door_clip, _bank.complete_clip]:
+		if not _streams.has(clip):
+			_streams[clip] = _load_wav("res://assets/audio/sfx/%s.wav" % clip)
 	_ambience_hum.stream = _load_wav(_bank.ambient_loop, true)
 	_ambience_drone.stream = _load_wav(_bank.blackout_loop, true)
 	var machinery := _load_wav(_bank.interaction_loop, true)
@@ -448,7 +451,7 @@ func handle_complete_event(kind: String, sr: SignalRound, map: Maze,
 			var newly_done := sr.completed_mask & (~_last_completed_mask)
 			_last_completed_mask = sr.completed_mask
 			if newly_done != 0 and dedup_event(rid, "comp_%d" % sr.completed_mask):
-				_play_personal("fragment_complete", -4.0)
+				_play_personal(_bank.complete_clip if _bank != null else "fragment_complete", -4.0)
 		if sr.exit_unlocked and not _last_exit_unlocked:
 			_last_exit_unlocked = true
 			if dedup_event(rid, "exit_unlock"):
@@ -468,7 +471,7 @@ func handle_complete_event(kind: String, sr: SignalRound, map: Maze,
 		if map_revision != _last_map_rev:
 			_last_map_rev = map_revision
 			if sr.door_cell >= 0 and map != null and dedup_event(rid, "door_%d" % map_revision):
-				_play_spatial("door_servo", map.center(sr.door_cell), -2.0, 1.0, MAX_SFX_DIST)
+				_play_spatial(_bank.door_clip if _bank != null else "door_servo", map.center(sr.door_cell), -2.0, 1.0, MAX_SFX_DIST)
 
 func handle_hunter_event(kind: String, ids: Array, sr: SignalRound, rows: Dictionary,
 		positions: Dictionary, local_id: int, map: Maze, map_revision: int) -> void:

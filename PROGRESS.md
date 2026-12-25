@@ -153,5 +153,12 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 ## Phase 05E.1 environment architecture handoff
 
 - Added a typed generator registry, Facility compatibility, two deterministic preview profiles and separate local presentation/audio data. Normal play remains Facility-only; preview selection is gated and reuses the v4 world payload and digest checks. [Architecture and file ownership](PHASE_05E_ARCHITECTURE.md)
-- Existing regressions and the preview layout, acknowledgment and recovery suite passed. Facility world-init messages at seed 2026 matched checkpoint `4b7d0de` byte-for-byte at 4/7/10 players. Four-player rendered localhost smoke passed all checks with the full presentation enabled.
-- The local `phase-05e-environments` branch isolates these changes. Stable `master` remains `4b7d0de`. When authorized, start 05E.2 with the Bunker atlas and distinct chamber presentation while keeping its production selector gated. Preview art/audio, the expanded matrix and physical LAN validation remain pending.
+- Existing regressions and 1,454 preview layout, acknowledgment and recovery checks passed. Facility world-init messages at seed 2026 matched checkpoint `4b7d0de` byte-for-byte at 4/7/10 players. Four-player rendered localhost smoke passed all checks with the full presentation enabled.
+- The `phase-05e-environments` branch isolates these changes. External repository automation pushed `265f33d` despite a branch-level guard. Further pushes to origin from this clone are blocked locally. Stable `master` remains `4b7d0de`; the remote branch was left in place. When authorized, start 05E.2 with the Bunker atlas and distinct chamber presentation while keeping its production selector gated. Preview art/audio, the expanded matrix and physical LAN validation remain pending.
+
+## Phase 05E.2 Forgotten Bunker handoff (2026-12-25)
+
+- Added original Bunker art and audio, five sector identities, military objective presentation and warm lighting on the 05E.1 profile. No `gameplay/` or `networking/` changes. Bunker remains gated (`released=false`). Details: [PHASE_05E2_REPORT.md](PHASE_05E2_REPORT.md).
+- Evidence: all Godot suites, the new bunker suite (687) and 11 Python tests pass; one 4-player localhost Bunker smoke passed all checks (outcome `TIME_EXPIRED`, extraction not reached).
+- Open: human in-motion visual review and listening pass; two-device LAN round; release decision. Work is uncommitted and not pushed.
+- Next action: manual two-peer Bunker round with `-- --development --preview-bunker`. Woods and Phase 06 not started.

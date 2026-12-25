@@ -20,6 +20,12 @@ class Profile extends RefCounted:
 	var floor_material := ""
 	var boundary_material := ""
 	var effects := &"none"
+	var door_clip := "door_servo"
+	var complete_clip := "fragment_complete"
+	# Fixture light: normal practicals (zero disables) and the two blackout lamps.
+	var practical := Vector3.ZERO
+	var blackout_near := Vector3(1.08, 0.12, 0.075)
+	var blackout_far := Vector3(0.80, 0.10, 0.065)
 	var ambient := Vector3(0.39, 0.44, 0.48)
 	var emergency := Vector3(0.21, 0.24, 0.27)
 	var beam := Vector3(1.60, 1.35, 0.99)
@@ -51,7 +57,7 @@ static func profile(id: int) -> Profile:
 			view.extraction_style = "Pressure bulkhead"
 			view.effects = &"facility"
 		Environments.Id.BUNKER:
-			view.regions = ["Storage", "Barracks", "Communications", "Maintenance"]
+			view.regions = ["Communications", "Barracks", "Supply", "Power", "Checkpoint"]
 			view.floor_material = "Scuffed concrete and diamond plate"
 			view.primary_surface = &"bunker_concrete"
 			view.alternate_surface = &"bunker_plate"
@@ -61,8 +67,23 @@ static func profile(id: int) -> Profile:
 			view.wall = Color("#3b342b")
 			view.floor_color = Color("#211c16")
 			view.seam = Color("#332b20")
-			view.ambient = Vector3(0.46, 0.41, 0.34)
-			view.emergency = Vector3(0.27, 0.20, 0.15)
+			view.ambient = Vector3(0.58, 0.55, 0.45)
+			view.emergency = Vector3(0.24, 0.19, 0.14)
+			view.beam = Vector3(1.62, 1.34, 0.92)
+			view.void_color = Color("#10110f")
+			view.atlas = "res://assets/bunker/bunker_atlas.png"
+			view.region_atlas = "res://assets/bunker/bunker_regions.png"
+			view.landmarks = "res://assets/bunker/bunker_landmarks.png"
+			view.ambient_loop = "res://assets/audio/ambience/bunker_vent.wav"
+			view.blackout_loop = "res://assets/audio/ambience/bunker_blackout.wav"
+			view.interaction_loop = "res://assets/audio/sfx/bunker_transformer.wav"
+			view.steps = {&"bunker_concrete": 3, &"bunker_plate": 2}
+			view.door_clip = "bunker_door"
+			view.complete_clip = "bunker_radio"
+			view.effects = &"bunker"
+			view.practical = Vector3(0.55, 0.36, 0.12)
+			view.blackout_near = Vector3(1.05, 0.55, 0.14)
+			view.blackout_far = Vector3(0.76, 0.38, 0.10)
 		Environments.Id.WOODS:
 			view.regions = ["Clearing", "Cabin", "Research Outpost", "Trail"]
 			view.floor_material = "Soil, gravel and timber"

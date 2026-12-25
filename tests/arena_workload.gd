@@ -60,6 +60,10 @@ func _ready() -> void:
 	session.input_hz = int(_config.input_hz)
 	session.snapshot_hz = int(_config.snapshot_hz)
 	Engine.physics_ticks_per_second = session.simulation_hz
+	# Opt-in preview environment; every peer must allow it.
+	var environment := OS.get_environment("SIGNAL_ENVIRONMENT").to_int()
+	if environment != 0:
+		session.allow_environment_previews = true
 	session.changed.connect(_on_changed)
 	session.snapshot_received.connect(_on_snapshot)
 	session.remote_left.connect(func(id: int): print("ARENA client_left id=", id, " roster=", session.roster.size()))
@@ -73,6 +77,8 @@ func _ready() -> void:
 		ok = session.join_game("Bench %d" % _slot, "127.0.0.1", int(_config.port))
 	if not ok:
 		_fail(session.status)
+	elif _host and environment != 0 and not session.select_environment(environment):
+		_fail("environment selection refused")
 
 func _on_changed() -> void:
 	if not session.arena_mode:

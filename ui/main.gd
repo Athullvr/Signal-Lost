@@ -56,6 +56,12 @@ func _ready() -> void:
 	session.snapshot_received.connect(_view.accept_snapshot)
 	_connect_audio()
 	_view.accept_snapshot(session.tick)
+	# Unreleased Bunker: developer opt-in only, required on every peer.
+	if args.has("--development") and args.has("--preview-bunker"):
+		session.allow_environment_previews = true
+		session.changed.connect(func():
+			if session.hosting and session.environment_id() != Session.Environments.Id.BUNKER:
+				session.select_environment(Session.Environments.Id.BUNKER))
 
 # Audio and HUD, shared by normal play and the full-presentation benchmark.
 func _attach_presentation(development: bool) -> void:

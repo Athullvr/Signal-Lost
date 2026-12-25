@@ -12,6 +12,7 @@ const SHADER_PATH := "res://ui/shaders/lab_beam.gdshader"
 var world_material: ShaderMaterial
 var marker_material: ShaderMaterial
 var _maze: Maze
+var _profile := Presentation.profile(Maze.Environments.DEFAULT)
 var _sight: Sight
 var _revision := -1
 var _grid: Image
@@ -51,13 +52,15 @@ func set_map(map: Maze, revision: int, door_cell: int) -> void:
 	_fixture_key = Vector2i(-1, -1)
 	if map != _maze:
 		_maze = map
+		if map != null:
+			_profile = Presentation.profile(map.config.theme)
 		_sight = Sight.new(map) if map != null else null
 		_grid = null
 		_texture = null
 		_blackout = 0.0
 		_fixture_cells.clear()
 		if map != null and world_material != null:
-			var profile := Presentation.profile(map.config.theme)
+			var profile := _profile
 			world_material.set_shader_parameter("ambient_color", profile.ambient)
 			world_material.set_shader_parameter("blackout_color", profile.emergency)
 			world_material.set_shader_parameter("beam_color", profile.beam)
@@ -158,12 +161,22 @@ func _update_fixtures(state: SignalRound, emergency: bool) -> void:
 				_tint_b = _tint_a
 				nearest = distance
 				_fixture_a = point
-				_tint_a = Vector3(1.08, 0.12, 0.075)
+				_tint_a = _profile.blackout_near
 			else:
 				second = distance
 				_fixture_b = point
-				_tint_b = Vector3(0.80, 0.10, 0.065)
+				_tint_b = _profile.blackout_far
 		return
+	if _profile.practical != Vector3.ZERO:
+		# One steady lamp on the nearest visible fixture; lights floor only.
+		var closest := 144.0 * 144.0
+		for index in _fixture_cells:
+			var point := _maze.center(index)
+			var distance := _viewer.distance_squared_to(point)
+			if distance < closest and _sight.visible(_viewer, point):
+				closest = distance
+				_fixture_a = point
+				_tint_a = _profile.practical
 	if exit_open:
 		_fixture_a = _maze.center(_maze.exit_cell)
 		_tint_a = Vector3(0.08, 0.46, 0.24)
