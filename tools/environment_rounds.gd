@@ -94,13 +94,23 @@ func _run() -> void:
 		mains[1]._interface.get_parent().visible = false
 	var host: Session = peers[0]
 	host.countdown_ms = 600
-	if not host.host_game(NAMES[0], "127.0.0.1", 31961, false):
+	var host_port := 31961
+	var guest_ports := [host_port, host_port, host_port]
+	for opt_idx in range(options.size() - 1):
+		if options[opt_idx] == "--port":
+			host_port = int(options[opt_idx + 1])
+			guest_ports = [host_port, host_port, host_port]
+		elif options[opt_idx] == "--guest-ports":
+			var parts := options[opt_idx + 1].split(",")
+			if parts.size() >= 3:
+				guest_ports = [int(parts[0]), int(parts[1]), int(parts[2])]
+	if not host.host_game(NAMES[0], "127.0.0.1", host_port, false):
 		_check(false, "host opens a four-player lobby")
 		quit(1)
 		return
 	_check(true, "host opens a four-player lobby (wire %d)" % host._wire_version())
 	for index in range(1, 4):
-		_check(peers[index].join_game(NAMES[index], "127.0.0.1", 31961), "join %d" % index)
+		_check(peers[index].join_game(NAMES[index], "127.0.0.1", guest_ports[index - 1]), "join %d" % index)
 		await _wait(func(): return peers[index].admitted, 6, "admission %d" % index)
 	if not await _wait(func(): return host.can_start(), 6, "full roster"):
 		quit(1)
@@ -238,9 +248,31 @@ func _round(environment: int) -> void:
 			inside = inside and map.valid_position(host.positions[id])
 	_check(inside, tag + " collision holds against walls")
 	_idle()
-	await _sleep(0.6)
-	_check(_all(func(s): return host.positions.keys().all(func(id): return s.positions.has(id) \
-		and s.positions[id].distance_to(host.positions[id]) <= (0.045 if compact else 0.01))), tag + " positions converge")
+	await _sleep(0.3)
+	var stop_tick := host.tick
+	var snap_ticks := {}
+	var watchers := []
+	for p_idx in range(peers.size()):
+		var s: Session = peers[p_idx]
+		snap_ticks[p_idx] = 0
+		var cb := func(t: int): snap_ticks[p_idx] = maxi(int(snap_ticks[p_idx]), t)
+		s.snapshot_received.connect(cb)
+		watchers.append([s, cb])
+	await _wait(func(): return range(1, peers.size()).all(func(i): return int(snap_ticks[i]) >= stop_tick), 4.0, tag + " post-idle snapshot")
+	for pair in watchers:
+		pair[0].snapshot_received.disconnect(pair[1])
+	var converged := _all(func(s): return host.positions.keys().all(func(id): return s.positions.has(id) \
+		and s.positions[id].distance_to(host.positions[id]) <= (0.045 if compact else 0.01)))
+	if not converged:
+		for p_idx in range(peers.size()):
+			var s: Session = peers[p_idx]
+			for id in host.positions:
+				var gp: Vector2 = s.positions.get(id, Vector2(-1, -1))
+				var d: float = gp.distance_to(host.positions[id])
+				if d > (0.045 if compact else 0.01):
+					print("CONV_FAIL p=%d id=%d stop=%d h_tick=%d p_tick=%d p_snap=%d d=%.5f hp=%s gp=%s" % [
+						p_idx, id, stop_tick, host.tick, s.tick, int(snap_ticks[p_idx]), d, str(host.positions[id]), str(s.positions.get(id))])
+	_check(converged, tag + " positions converge")
 
 	# Shortcut (timer driven) and blackout.
 	if sr.door_cell >= 0:

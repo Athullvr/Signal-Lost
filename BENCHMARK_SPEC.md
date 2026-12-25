@@ -121,3 +121,11 @@ Compare optimizations only with complete v2 results taken after the ENet initial
 ## Input response metric (Phase 06D)
 
 `change_ack_ms` treats an acknowledgment as covering every earlier input. Earlier exact-match figures understate the tail and must not be compared with it. `tools/analyze_input_trace.py` splits each sample into host residence and transit without comparing process clocks.
+
+## Phase 06E acceptance matrix
+
+`benchmarks/results/phase-06e/` records 9/9 `facility7` v2 trials (A `4,249.3`, B `2,840.2`, C `1,549.6` B/s mean ENet/client), 3/3 compact scale/rendered trials (`4p` `1,289.5`, `10p` Bunker `1,741.0`, rendered `7p` `1,548.6` B/s, frame P95 `17.092 ms`), and 12/12 userspace loopback UDP fault-proxy trials (`0/1/3/5%`, `burst`, `reorder`). All values are **localhost loopback**, not physical Wi-Fi. See [PHASE_06E_NETWORK_ACCEPTANCE.md](PHASE_06E_NETWORK_ACCEPTANCE.md).
+
+## Phase 06F correctness revalidation
+
+`benchmarks/results/phase-06f/` records post-fix revalidation: `facility7` (`4,249.2 / 2,898.9 / 1,549.5` B/s mean ENet/client, `0.0147–0.0151 px` error on v7), `scale` (`1,289.7` at 4p, `1,739.6` at 10p Bunker, `1,549.4` B/s at rendered 7p with `17.197 ms` frame P95), `12/12` post-fix UDP fault trials (`0/1/3/5%`, `burst`, `reorder`), and `4/4` UDP-fault forced door checkpoint recovery trials (`5%` loss & `350 ms` burst on `v5` & `v7`). See [PHASE_06F_CORRECTNESS_CLOSURE.md](PHASE_06F_CORRECTNESS_CLOSURE.md).

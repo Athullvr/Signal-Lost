@@ -1086,6 +1086,8 @@ func _receive_complete_control(message: Array) -> void:
 		hunter_watermark = sequence
 		tick = maxi(tick, event_tick)
 		_gap_since = -1
+		if not hosting and map_revision > 0:
+			_send_control(1, ["door_ack", Protocol.door_ack_packet(round_state.id, map_revision, map_digest_current)])
 		hunter_changed.emit("checkpoint", snapped)
 		complete_changed.emit("checkpoint")
 		_retry_pose()

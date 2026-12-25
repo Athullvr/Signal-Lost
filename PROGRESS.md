@@ -218,3 +218,17 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 
 - The 06C latency metric discarded slow samples. Corrected, reference, default and compact all show P50 33 ms and P95 83 ms. Default unchanged (2,876 B/s); compact stays off. [Report](PHASE_06D_OPTIMIZATION_REPORT.md)
 - Next action: exercise compact through loss/recovery and the environment driver, explain the 83 ms tail, then physical Wi-Fi.
+
+## Phase 06E network acceptance & freeze handoff (2026-12-25)
+
+- Completed `facility7` (9/9 trials: A `4,249.3`, B `2,840.2`, C `1,549.6` B/s mean ENet/client), compact scale/rendered matrix (3/3: `4p` `1,289.5`, `10p` Bunker `1,741.0`, rendered `7p` `1,548.6` B/s, frame P95 `17.092 ms`), UDP fault-proxy matrix (12/12: `0/1/3/5%`, `burst`, `reorder`), trace decomposition, and all offline regressions (14 Godot suites + 12/12 Python tests).
+- One-update-late analysis confirmed `apply` is unchanged (~16.6 ms); **106/106** host-matched slow samples were observed after `host_send_tick` (`transit` jumps `16.5 → 65.0 ms`).
+- **Decision:** Retain Phase 06D default (`lossless`, v5). Keep compact snapshots (v7) opt-in due to two blockers: (1) shared `complete_state` door-ack omission in `networking/session.gd` (affects both v5 and v7, causes 5 s `DOOR_ACK_TIMEOUT` disconnect), and (2) `env0 positions converge > 0.045 px` under `--compact-snapshots` in `tools/environment_rounds.gd`.
+- No commit or push performed. Physical LAN Wi-Fi validation remains pending for Phase 07. See [PHASE_06E_NETWORK_ACCEPTANCE.md](PHASE_06E_NETWORK_ACCEPTANCE.md).
+
+## Phase 06F network correctness & reliability closure (2026-12-25)
+
+- Fixed `complete_state` checkpoint recovery in `networking/session.gd` to emit `door_ack` when `not hosting and map_revision > 0`, closing the 5 s `DOOR_ACK_TIMEOUT` disconnect bug on both `v5` and `v7`.
+- Investigated and resolved the graphical single-process `env0 positions converge` failure: confirmed compact quantization error is `0.005–0.015 px` (`<= 0.045 px`); same-thread graphical loop `peer=1` hit synthetic 2 ms RTT -> ENet `throttle=0.0` in both `v5` and `v7`, and waiting on `s.tick >= stop_tick` had been fooled by `complete_delta`. Fixed `tools/environment_rounds.gd` to await a post-idle `snapshot_received` tick while keeping the exact `0.045 px` / `0.01 px` assertion.
+- Passed `tests/door_recovery_regression.gd` (30 checks), all 15 Godot suites, 12/12 Python tests, 4/4 UDP-fault forced door recovery runs (`5%` loss & `350 ms` burst on `v5` & `v7`), repeated 3-environment staged runs (`3×` graphical compact, `1×` graphical lossless, `2×` headless compact, all `failed=0`), `facility7` (`4,249.2 / 2,898.9 / 1,549.5 B/s`), `scale` (`1,289.7 / 1,739.6 / 1,549.4 B/s`), and `12/12` post-fix UDP fault trials.
+- **Decision:** Retain `lossless` v5 as current default; mark **compact v7 eligible for Phase 07 physical LAN Wi-Fi validation**. Ready for Phase 07. See [PHASE_06F_CORRECTNESS_CLOSURE.md](PHASE_06F_CORRECTNESS_CLOSURE.md).

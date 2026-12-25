@@ -119,3 +119,11 @@ Complete mode range-codes ENet datagrams and sends unchanged guest intent at 10 
 ## Phase 06D
 
 No wire change. Telemetry records per-input host residence and guest response while a measurement is active. Compact snapshots remain experimental. [Report](PHASE_06D_OPTIMIZATION_REPORT.md)
+
+## Phase 06E network freeze
+
+Frozen production default remains **protocol v5 (`lossless`)**: ENet range-coder compression + unchanged-intent suppression (`~2,840 B/s` mean ENet per client at 7 players). Compact snapshots (v7, `~1,550 B/s`) remain opt-in pending two fixes: emitting `door_ack` after `complete_state` checkpoint recovery in `networking/session.gd` (affects both v5 and v7) and resolving `env0 positions converge > 0.045 px` in the staged compact driver. See [PHASE_06E_NETWORK_ACCEPTANCE.md](PHASE_06E_NETWORK_ACCEPTANCE.md).
+
+## Phase 06F correctness closure
+
+Both blockers are resolved: `complete_state` checkpoint recovery (`map_revision > 0`) now emits `door_ack` on both v5 and v7, and `tools/environment_rounds.gd` synchronization awaits post-idle `snapshot_received` while preserving exact convergence tolerances (`0.045 px` compact / `0.01 px` lossless). Production default stays **v5 (`lossless`)**, while **v7 (`compact`)** is now **eligible for Phase 07 physical LAN Wi-Fi validation**. See [PHASE_06F_CORRECTNESS_CLOSURE.md](PHASE_06F_CORRECTNESS_CLOSURE.md).
