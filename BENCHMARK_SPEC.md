@@ -129,3 +129,7 @@ Compare optimizations only with complete v2 results taken after the ENet initial
 ## Phase 06F correctness revalidation
 
 `benchmarks/results/phase-06f/` records post-fix revalidation: `facility7` (`4,249.2 / 2,898.9 / 1,549.5` B/s mean ENet/client, `0.0147–0.0151 px` error on v7), `scale` (`1,289.7` at 4p, `1,739.6` at 10p Bunker, `1,549.4` B/s at rendered 7p with `17.197 ms` frame P95), `12/12` post-fix UDP fault trials (`0/1/3/5%`, `burst`, `reorder`), and `4/4` UDP-fault forced door checkpoint recovery trials (`5%` loss & `350 ms` burst on `v5` & `v7`). See [PHASE_06F_CORRECTNESS_CLOSURE.md](PHASE_06F_CORRECTNESS_CLOSURE.md).
+
+## Phase 07 physical LAN Wi-Fi procedure & tooling
+
+Normal interactive play now accepts `--reference` (v4), `--compact-snapshots` (v7), `--development`, `--preview-bunker`, `--preview-woods`, and opt-in `--lan-telemetry` in `ui/main.gd`. `tools/phase07_lan_summary.py` aggregates ENet/telemetry JSONs separately from `tshark` UDP `31853` IP-level captures (and never reports IP captures as Wi-Fi link airtime). Physical multi-device trials remain pending in [PHASE_07_LAN_TEST_GUIDE.md](PHASE_07_LAN_TEST_GUIDE.md).

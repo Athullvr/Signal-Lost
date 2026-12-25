@@ -21,6 +21,23 @@ var _voice_frames := 0
 var _max_voices := 0
 var _peak_db := -200.0
 var _default_vsync := DisplayServer.VSYNC_ENABLED
+var _lan_telemetry := false
+var _lan_telemetry_dir := "benchmarks/results/phase-07/manual"
+var _lan_active_round := -1
+var _lan_prev_usec := 0
+
+static func apply_cli_flags(target: Session, args: PackedStringArray) -> Dictionary:
+	var result := {"development": args.has("--development"), "lan_telemetry": args.has("--lan-telemetry"), "lan_telemetry_dir": "benchmarks/results/phase-07/manual"}
+	if args.has("--reference"):
+		target.enet_compression = false
+		target.input_suppression = false
+		target.compact_snapshots = false
+	elif args.has("--compact-snapshots"):
+		target.compact_snapshots = true
+	for idx in range(args.size() - 1):
+		if args[idx] == "--lan-telemetry-dir":
+			result.lan_telemetry_dir = args[idx + 1]
+	return result
 
 func _ready() -> void:
 	Engine.max_fps = 60
@@ -51,26 +68,32 @@ func _ready() -> void:
 		return
 	session.hunter_mode = true
 	session.complete_mode = true
+	var cli := apply_cli_flags(session, args)
+	_lan_telemetry = cli.lan_telemetry
+	_lan_telemetry_dir = cli.lan_telemetry_dir
 	_view = ArenaView.new()
 	_view.session = session
 	add_child(_view)
-	_attach_presentation(args.has("--development"))
+	_attach_presentation(cli.development)
 	session.changed.connect(func():
-		_view.accept_snapshot(session.tick))
+		_view.accept_snapshot(session.tick)
+		_track_lan_telemetry())
 	session.changed.connect(_audio_phase_changed)
 	session.snapshot_received.connect(_view.accept_snapshot)
+	session.session_ended.connect(func(_reason: String):
+		_flush_lan_telemetry("ended"))
 	_connect_audio()
 	_view.accept_snapshot(session.tick)
 	# Development unlocks unreleased environments in the selector, on every peer.
 	# Production availability is the registry's release flag alone.
-	if args.has("--development"):
+	if cli.development:
 		session.allow_environment_previews = true
 	var preview := -1
 	if args.has("--preview-bunker"):
 		preview = Session.Environments.Id.BUNKER
 	elif args.has("--preview-woods"):
 		preview = Session.Environments.Id.WOODS
-	if preview >= 0 and args.has("--development"):
+	if preview >= 0 and cli.development:
 		# The preview flags only preselect; the host can still choose another card.
 		var pending := {"apply": true}
 		session.changed.connect(func():
@@ -151,6 +174,53 @@ func _apply_host_pacing() -> void:
 		DisplayServer.window_set_vsync_mode(mode)
 		print("PACING vsync_mode=", mode, " hosting=", session.hosting)
 
+func _track_lan_telemetry() -> void:
+	if not _lan_telemetry:
+		return
+	var phase := session.round_state.phase
+	if phase == Session.RoundState.Phase.ACTIVE and _lan_active_round != session.round_state.id:
+		_lan_active_round = session.round_state.id
+		_lan_prev_usec = Time.get_ticks_usec()
+		session.telemetry = Session.Telemetry.new()
+		session.telemetry.begin(session.peer)
+	elif phase == Session.RoundState.Phase.ROUND_ENDED and _lan_active_round > 0:
+		_flush_lan_telemetry("round_ended")
+	elif phase == Session.RoundState.Phase.LOBBY and _lan_active_round > 0:
+		_flush_lan_telemetry("returned_to_lobby")
+
+func _flush_lan_telemetry(trigger: String) -> void:
+	if not _lan_telemetry or _lan_active_round <= 0 or not session.telemetry.active:
+		_lan_active_round = -1
+		return
+	var summary := session.telemetry.finish(session.peer)
+	var rid := _lan_active_round
+	_lan_active_round = -1
+	_lan_prev_usec = 0
+	DirAccess.make_dir_recursive_absolute(_lan_telemetry_dir)
+	var role := "host" if session.hosting else "guest-%d" % session.local_id
+	var path := "%s/lan-%s-r%d-w%d-%d.json" % [
+		_lan_telemetry_dir, role, rid, session._wire_version(), Time.get_unix_time_from_system()]
+	var record := {
+		"role": role,
+		"trigger": trigger,
+		"round_id": rid,
+		"wire_version": session._wire_version(),
+		"enet_compression": session.enet_compression,
+		"input_suppression": session.input_suppression,
+		"compact_snapshots": session.compact_snapshots,
+		"players": session.roster.size(),
+		"environment": session.environment_id(),
+		"outcome": session.round_state.outcome,
+		"map_revision": session.map_revision,
+		"map_digest": session.map_digest_current,
+		"telemetry": summary,
+	}
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(record, "  ") + "\n")
+		file.close()
+		print("LAN TELEMETRY wrote=", path)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _interface != null:
 		quit_game()
@@ -171,6 +241,11 @@ func _process(delta: float) -> void:
 		return
 	if _scripted:
 		_sample_presentation()
+	if _lan_telemetry and session.telemetry.active:
+		var now_usec := Time.get_ticks_usec()
+		if _lan_prev_usec > 0:
+			session.telemetry.frame_ms.append((now_usec - _lan_prev_usec) / 1000.0)
+		_lan_prev_usec = now_usec
 	if session.playing and not _scripted:
 		var enabled := _interface.modal.is_empty()
 		session.direction = Input.get_vector("move_left", "move_right", "move_up", "move_down") if enabled else Vector2.ZERO

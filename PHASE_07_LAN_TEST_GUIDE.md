@@ -1,0 +1,163 @@
+# SIGNAL LOST — Phase 07 Physical LAN Wi-Fi Test Guide
+
+**Engine build:** Godot `4.7.2.stable.arch_linux.ed1daf0bf` (all peers must use the exact same build and wire flags)
+**Default UDP port:** `31853`
+**Observed host Wi-Fi interface:** `wlp0s20f3` (`192.168.1.74/24` on the primary dev machine; verify on your host before running)
+**Production default:** Protocol **v5 (`lossless`)** — ENet range coding + unchanged-intent suppression
+**Release candidate:** Protocol **v7 (`compact`)** — `--compact-snapshots` (opt-in until physical LAN Wi-Fi acceptance passes)
+**Offline reference:** Protocol **v4 (`reference`)** — `--reference` (uncompressed 30 Hz baseline)
+
+> **Build note:** Godot `4.7.2.stable` export templates (`~/.local/share/godot/export_templates/`) are **not installed** on the development host, and no Windows or macOS exports exist or are tested. For Linux peers running Godot `4.7.2.stable`, package the clean project bundle (`tools/package_lan_bundle.sh`) which excludes `.git/`, `.godot/`, `.mcp/`, and `benchmarks/results/`. Verify `grep -n McpBridge project.godot` prints nothing before testing.
+
+---
+
+## 1. Preparing Peers
+
+On the primary machine, create the portable bundle:
+```sh
+bash tools/package_lan_bundle.sh /tmp/signal-lost-lan-bundle.tar.gz
+```
+Copy `/tmp/signal-lost-lan-bundle.tar.gz` over USB or LAN to each Linux friend's machine (with Godot `4.7.2.stable` installed) and extract:
+```sh
+mkdir -p ~/signal-lost && tar -xzf signal-lost-lan-bundle.tar.gz -C ~/signal-lost
+```
+Never run multiple instances on one laptop and claim them as independent wireless devices—record exact hardware/instance counts per topology below.
+
+### Discovering the Host LAN IP
+On Linux:
+```sh
+ip -brief addr
+```
+Note the IPv4 address on your active Wi-Fi interface (e.g., `wlp0s20f3` → `192.168.1.74`). In-game, hosting on `0.0.0.0` binds all local interfaces and displays the detected LAN `IP:31853` in the lobby.
+
+---
+
+## 2. Exact Launch Commands (Verified CLI Flags)
+
+All participating devices in a session **must pass matching wire flags**:
+
+### Production Default — Lossless v5
+- **Host / Guest (normal play, Facility only, 4–10 players):**
+  ```sh
+  godot --path ~/signal-lost -- --lan-telemetry
+  ```
+- **2–3 peer LAN debugging (`--development` allows starting with 1–3 peers and unlocks Bunker/Woods selection):**
+  ```sh
+  godot --path ~/signal-lost -- --development --lan-telemetry
+  ```
+
+### Release Candidate — Compact v7
+- **Host & Every Guest:**
+  ```sh
+  godot --path ~/signal-lost -- --compact-snapshots --lan-telemetry
+  ```
+  (Add `--development` to test with fewer than 4 players or select Bunker/Woods.)
+
+### Uncompressed Reference — v4 (Baseline Comparison)
+- **Host & Every Guest:**
+  ```sh
+  godot --path ~/signal-lost -- --reference --lan-telemetry
+  ```
+
+### Pre-Selecting Preview Environments (`--development` required)
+- **Host preselecting Bunker:**
+  ```sh
+  godot --path ~/signal-lost -- --development --compact-snapshots --preview-bunker --lan-telemetry
+  ```
+- **Host preselecting Woods:**
+  ```sh
+  godot --path ~/signal-lost -- --development --compact-snapshots --preview-woods --lan-telemetry
+  ```
+- **Optional low-lighting preset on weak GPUs:** append `--low-lighting` after `--`.
+
+> Optional flag `--lan-telemetry-dir <dir>` overrides where telemetry JSON files are saved (default: `benchmarks/results/phase-07/manual`).
+
+---
+
+## 3. Direct-IP Connection & Offline LAN Check (No Internet)
+
+1. Temporarily disconnect the LAN router/hotspot from upstream WAN/internet (do **not** alter router security/QoS settings without owner approval), keeping local Wi-Fi up.
+2. **Host:** Click **Host Session** → keep `0.0.0.0` and port `31853` → click **Create Lobby**.
+3. **Each Guest:** Click **Join Session** → enter Host IP (e.g. `192.168.1.74`) and port `31853` → click **Connect**.
+4. Verify all 8 offline gates work with zero internet access:
+   - Host creation
+   - Direct-IP guest admission
+   - Lobby roster & environment selection sync
+   - Seeded round initialization (`Establishing Signal` → `Countdown`)
+   - Player movement & hunter interaction
+   - Reliable event sync (terminals, cooperative relay, shortcut door, blackout, capture/rescue)
+   - Round completion (`VICTORY` / `PARTIAL_ESCAPE` / `DEFEAT` / `TIME_EXPIRED`)
+   - Clean **Return to Lobby** and restart
+
+---
+
+## 4. Packet Capture & Telemetry Measurement (`tshark`)
+
+`tshark` is verified installed on the host (`/usr/bin/tshark`). On the **host** during each controlled round, capture **only UDP port `31853`** on your active Wi-Fi interface (e.g. `wlp0s20f3`):
+
+```sh
+sudo tshark -i wlp0s20f3 -f "udp port 31853" -w benchmarks/results/phase-07/manual/capture-v5.pcapng
+```
+Press `Ctrl+C` when the round ends, then repeat for `capture-v7.pcapng` and `capture-v4.pcapng`. Ensure captures are stored locally and not published if private IPs appear.
+
+Analyze both the per-peer telemetry JSONs and the IP capture afterward:
+```sh
+python3 tools/phase07_lan_summary.py \
+  benchmarks/results/phase-07/manual/lan-*.json \
+  --pcap benchmarks/results/phase-07/manual/capture-v7.pcapng \
+  --host-ip 192.168.1.74 \
+  --port 31853
+```
+
+### Strict Layer Separation
+- **Application payload (`app B/s`):** Game payload serialized by `Protocol` before ENet framing.
+- **ENet transport (`enet B/s`, uplink/downlink, RTT, packet count):** Measured by Godot `ENetConnection` / `ENetPacketPeer`.
+- **Captured IP traffic (`IP CAPTURE`, Ethernet + IPv4 + UDP + payload):** Measured by `tshark` on port `31853`.
+- **Wi-Fi airtime / MAC overhead:** **Not measured** by ordinary IP-level captures (802.11 MAC headers, ACKs, RTS/CTS, and retransmissions require monitor-mode radiotap capture). Never claim Wi-Fi airtime from `tshark` IP captures.
+
+---
+
+## 5. Controlled Comparison & Topology Matrix
+
+Run matched trials keeping environment (`Facility`), player count (prioritize **7 players**), physical room placement, power mode (plugged in), and round workload identical across **v4**, **v5**, and **v7**. Record all fields honestly per topology:
+
+- **Topology A:** 2 physical devices (1 host + 1 guest; 2 instances).
+- **Topology B:** 2–3 physical devices with extra local guest windows to reach 4, 7, or 10 total game instances (**explicitly note instances per machine**).
+- **Topology C:** 7 independent physical devices on Wi-Fi (primary interview target).
+- **Topology D:** 10 players across physical devices (scalability check).
+
+For every run record: date, Git revision, physical device count, total instance count, host hardware/OS/GPU, guest hardware/OS list, Wi-Fi band (2.4 / 5 / 6 GHz), AP/router model (if known), wired vs wireless host/guests, internet online vs offline, disconnects, recoveries, and every failed trial.
+
+---
+
+## 6. Blind Human Gameplay & Environment Checklist
+
+Run **blind** A/B comparisons between **v5** and **v7** without telling friends which protocol is active. Collect observations for:
+
+| Check | v5 Notes | v7 Notes |
+| --- | --- | --- |
+| Movement responsiveness | | |
+| Remote-player smoothness | | |
+| Sprinting & stamina/noise cadence | | |
+| Wall collision & cornering (note any 1/32 px snapping near walls) | | |
+| Hunter pursuit & capture/rescue | | |
+| Objective repair & cooperative relay (`6 s` vs `18 s`) | | |
+| Dynamic shortcut synchronization (open/close visual + digest) | | |
+| Flashlight toggle & blackout transition | | |
+| Individual extraction & outcome screen parity | | |
+| Audio attenuation/muffling & visual readability | | |
+| Alt-tab / unfocused window pacing | | |
+| Session restart & Return to Lobby cleanup | | |
+
+### Environment Acceptance (`--development` Preview Testing)
+Play a complete round to extraction and restart on each map:
+- [ ] **Facility** (production released) — full extraction & restart verified over LAN Wi-Fi
+- [ ] **Bunker** (`--development --preview-bunker`) — full extraction & restart verified; owner sign-off needed before setting `released = true`
+- [ ] **Woods** (`--development --preview-woods`) — full extraction & restart verified; owner sign-off needed before setting `released = true`
+
+---
+
+## 7. Acceptance Decision Rule (After Real Tests)
+
+- Promote **compact v7** to default **only if** physical 7-player Wi-Fi tests show zero unrecovered failures, comparable latency/responsiveness, and no blind gameplay degradation compared to **v5**—and retain **v5 (`--lossless` / fallback)** cleanly.
+- If physical tests fail or remain incomplete, retain **v5** as default and record the exact physical evidence in `PHASE_07_LAN_ACCEPTANCE.md`.

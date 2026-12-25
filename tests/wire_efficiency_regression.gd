@@ -80,6 +80,17 @@ func _run() -> void:
 	var host := _session("host")
 	_check(host.enet_compression and host.input_suppression and not host.compact_snapshots, "production defaults")
 	_check(host._wire_version() == Protocol.COMPLETE_VERSION, "production version")
+	const MainScript = preload("res://ui/main.gd")
+	var cli_v4 := _session("cli_v4")
+	cli_v4.complete_mode = true
+	MainScript.apply_cli_flags(cli_v4, PackedStringArray(["--reference"]))
+	_check(cli_v4._wire_version() == Protocol.REFERENCE_COMPLETE_VERSION, "CLI --reference selects v4")
+	cli_v4.free()
+	var cli_v7 := _session("cli_v7")
+	cli_v7.complete_mode = true
+	MainScript.apply_cli_flags(cli_v7, PackedStringArray(["--compact-snapshots", "--development"]))
+	_check(cli_v7._wire_version() == Protocol.COMPLETE_VERSION + Protocol.COMPACT_VERSION_OFFSET, "CLI --compact-snapshots selects v7")
+	cli_v7.free()
 
 	# A change goes out at once and twice more; then 10 Hz keepalives at 30 Hz input.
 	_check(_due(host, [true, false, false, false, false, false, false, false, false]) == "111001001", "suppression schedule")
