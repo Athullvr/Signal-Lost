@@ -1,11 +1,21 @@
 # SIGNAL LOST — Gameplay & Evaluation Guide
 
 ## Controls
+
+### Desktop (Primary)
 - **Move:** `WASD` or Arrow keys
 - **Sprint:** Hold `Shift` *(increases movement speed; generates footsteps noise outside spawn sanctuary once stride exceeds `12 px` per `0.6 s` cooldown)*
 - **Repair / Relay / Rescue / Extract:** Hold `E`
 - **Flashlight:** Press `F` *(toggles cone light; `120 s` total battery while active; `0.5 s` toggle cooldown; low-battery warning below `15 s`)*
 - **Menu / Pause / How to Play:** Press `Esc`
+
+### Android Touchscreen (`arm64-v8a` Landscape)
+- **Move:** Drag the lower-left virtual thumbstick *(identical speed & diagonal limits via shared `PlayerInput`)*
+- **Sprint:** Hold **SPRINT** (lower right; supports simultaneous multitouch with Move and ACT)
+- **Repair / Relay / Rescue / Extract:** Hold **ACT** (lower right)
+- **Flashlight:** Tap **LAMP** (above ACT)
+- **Expedition Menu:** Tap **Menu** (top right)
+- Opening any menu, losing OS focus, or being captured resets active touch inputs and sends a stop intent cleanly.
 
 ## How a Round Works (8:00 Limit)
 

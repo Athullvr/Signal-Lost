@@ -153,7 +153,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var kb_px := DisplayServer.virtual_keyboard_get_height() if DisplayServer.has_method("virtual_keyboard_get_height") else 0
+	var kb_px := DisplayServer.virtual_keyboard_get_height() if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) else 0
 	var safe_rect := DisplayServer.get_display_safe_area() if DisplayServer.has_method("get_display_safe_area") else Rect2i()
 	if kb_px != _last_kb_px or safe_rect != _last_safe_rect:
 		_apply_responsive_layout(false)
@@ -165,7 +165,7 @@ func _apply_responsive_layout(force := false) -> void:
 		var win_size := DisplayServer.window_get_size()
 		var safe_rect := DisplayServer.get_display_safe_area() if DisplayServer.has_method("get_display_safe_area") else Rect2i()
 		var cutouts := DisplayServer.get_display_cutouts() if DisplayServer.has_method("get_display_cutouts") else []
-		var kb_px := DisplayServer.virtual_keyboard_get_height() if (mobile and DisplayServer.has_method("virtual_keyboard_get_height")) else 0
+		var kb_px := DisplayServer.virtual_keyboard_get_height() if (mobile and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD)) else 0
 		_last_kb_px = kb_px
 		_last_safe_rect = safe_rect
 		insets = compute_safe_insets(size, safe_rect, win_size, cutouts, kb_px)
@@ -411,7 +411,7 @@ func open_route(next: String) -> void:
 	refresh()
 
 func _submit(host: bool) -> void:
-	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_method("virtual_keyboard_hide"):
+	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
 	if session.peer != null:
 		return
@@ -737,7 +737,7 @@ func _toggle_pause() -> void:
 	refresh()
 
 func _back() -> void:
-	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_method("virtual_keyboard_hide"):
+	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
 	if modal in ["settings", "howtoplay"]:
 		modal = _modal_return if session.playing else ""

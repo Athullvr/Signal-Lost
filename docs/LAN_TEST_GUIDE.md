@@ -7,7 +7,7 @@
 **Release candidate:** Protocol **v7 (`compact`)** — `--compact-snapshots` (opt-in until physical LAN Wi-Fi acceptance passes)
 **Offline reference:** Protocol **v4 (`reference`)** — `--reference` (uncompressed 30 Hz baseline)
 
-> **Build note:** Godot `4.7.2.stable` export templates (`~/.local/share/godot/export_templates/`) are **not installed** on the development host, and no Windows or macOS exports exist or are tested. For Linux peers running Godot `4.7.2.stable`, package the clean project bundle (`tools/package_lan_bundle.sh`) which excludes `.git/`, `.godot/`, `.mcp/`, and `benchmarks/results/`. Verify `grep -n McpBridge project.godot` prints nothing before testing.
+> **Build note:** Desktop standalone archives (`build/dist/Signal-Lost-v0.8.2-Linux-x86_64.zip`, `Signal-Lost-v0.8.2-Windows-x86_64.zip`) and Android debug APK (`build/android/signal-lost-v0.8.2-debug.apk`, `arm64-v8a`) use matching Protocol v5 defaults on UDP port `31853`. Linux peers running from source can also use `tools/package_lan_bundle.sh`. Always verify `grep -n McpBridge project.godot` prints nothing before testing. For Android-specific setup and rootless telemetry retrieval, see [ANDROID_MULTIPLAYER_GUIDE.md](ANDROID_MULTIPLAYER_GUIDE.md).
 
 ---
 
@@ -122,8 +122,8 @@ python3 tools/phase07_lan_summary.py \
 Run matched trials keeping environment (`Facility`), player count (prioritize **7 players**), physical room placement, power mode (plugged in), and round workload identical across **v4**, **v5**, and **v7**. Record all fields honestly per topology:
 
 - **Topology A:** 2 physical devices (1 host + 1 guest; 2 instances).
-- **Topology B:** 2–3 physical devices with extra local guest windows to reach 4, 7, or 10 total game instances (**explicitly note instances per machine**).
-- **Topology C:** 7 independent physical devices on Wi-Fi (primary interview target).
+- **Topology B:** 1 Linux laptop host + 2–4 Android phones as independent wireless guests on the same Wi-Fi router or phone hotspot (no Tailscale, no internet; report exact laptop + phone counts separately and never conflate extra desktop windows with physical wireless devices).
+- **Topology C:** 7 independent physical devices on Wi-Fi (primary interview target; only claim 7-player physical scalability when 7 real participants/devices run together).
 - **Topology D:** 10 players across physical devices (scalability check).
 
 For every run record: date, Git revision, physical device count, total instance count, host hardware/OS/GPU, guest hardware/OS list, Wi-Fi band (2.4 / 5 / 6 GHz), AP/router model (if known), wired vs wireless host/guests, internet online vs offline, disconnects, recoveries, and every failed trial.

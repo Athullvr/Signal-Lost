@@ -18,9 +18,10 @@
 
 ## Installation & Running
 
-### Standalone Desktop Releases (v0.8.2)
+### Standalone Desktop Releases & Android APK (v0.8.2)
 1. **Linux (`x86_64`):** Unzip `Signal-Lost-v0.8.2-Linux-x86_64.zip` and run `./signal-lost.x86_64`.
 2. **Windows (`x86_64`):** Extract `Signal-Lost-v0.8.2-Windows-x86_64.zip` (keeping `signal-lost.exe` and `signal-lost.pck` in the same folder) and launch `signal-lost.exe`.
+3. **Android (`arm64-v8a`):** Install `build/android/signal-lost-v0.8.2-debug.apk` via `adb install -r` or sideloading (see [docs/ANDROID_MULTIPLAYER_GUIDE.md](docs/ANDROID_MULTIPLAYER_GUIDE.md)). *Note: physical Android runtime and physical multi-device Wi-Fi field tests remain pending.*
 *(Linux source launch without archives: `godot --path .`)*
 
 ### Wire Flags (All Peers Must Match)
@@ -46,11 +47,11 @@
 ## Gameplay & Controls
 
 ### Controls
-- **Move:** `WASD` or Arrow Keys
-- **Sprint:** Hold `Shift` *(faster travel; emits footsteps noise outside the spawn sanctuary heard by the Hunter)*
-- **Repair / Relay / Rescue / Extract:** Hold `E`
-- **Flashlight:** Press `F` *(120 s active battery; low-battery warning at 15 s; two 10 s facility blackouts dim lights)*
-- **Expedition Menu / How to Play / Settings:** Press `Esc`
+- **Move:** `WASD` or Arrow Keys *(Desktop)* · Drag lower-left virtual thumbstick *(Android)*
+- **Sprint:** Hold `Shift` / Hold **SPRINT** *(faster travel; emits footsteps noise outside the spawn sanctuary heard by the Hunter)*
+- **Repair / Relay / Rescue / Extract:** Hold `E` / Hold **ACT**
+- **Flashlight:** Press `F` / Tap **LAMP** *(120 s active battery; low-battery warning at 15 s; two 10 s facility blackouts dim lights)*
+- **Expedition Menu / How to Play / Settings:** Press `Esc` / Tap **Menu** (top right)
 
 ### Winning, Capture & Rescue (8:00 Limit)
 - **Signal Fragments:** Repair required fragments (**3** at 4–5 players, **4** at 6–7 players, **5** at 8–10 players) across **Signal Terminals (`6 s`)** and the **Cooperative Relay (`18 s` solo on one pad, `6 s` with two crew holding both pads)**.
@@ -90,7 +91,7 @@
 - **[Gameplay Guide](docs/GAMEPLAY_GUIDE.md)** — full rules, controls, and preview selection
 - **[Architecture](docs/ARCHITECTURE.md)** & **[Networking Reference](docs/NETWORKING.md)** — listen server, channels, compact codec, recovery
 - **[Benchmark Results](docs/BENCHMARK_RESULTS.md)** & **[Benchmark Specification](docs/BENCHMARK_SPEC.md)** — Phase 06F raw comparisons & methodology
-- **[LAN Wi-Fi Test Guide](docs/LAN_TEST_GUIDE.md)** — physical multi-device checklist & `tshark` commands
+- **[LAN Wi-Fi Test Guide](docs/LAN_TEST_GUIDE.md)** & **[Android Multiplayer Guide](docs/ANDROID_MULTIPLAYER_GUIDE.md)** — physical multi-device checklists, APK setup, & `tshark` commands
 - **[Tailscale Remote Multiplayer Guide](docs/REMOTE_MULTIPLAYER_TAILSCALE.md)** — friend onboarding & direct-vs-DERP diagnostics
 - **[Developer Guide](docs/DEVELOPMENT.md)** & **[Android Preparation](docs/ANDROID_PREPARATION.md)**
 - Historical phase artifacts: [docs/reports/](docs/reports/)
