@@ -74,3 +74,7 @@ The three Facility payloads were byte-identical to the checkpoint. Other seeds c
 godot --headless --path . --script res://tests/multi_environment_regression.gd
 python3 tools/arena_bench.py --godot godot --world complete --players 4 --repeat 1 --warmup 5 --duration 30 --seed 2026 --port 31929 --render-host --full-presentation
 ~~~
+
+## Phase 05E.4 update: lobby selection
+
+The host's choice is now mirrored in the lobby by one reliable control message, `["environment", id]`, sent on change and, for a non-default choice, on admission. It carries the integer ID only. World init is unchanged and remains authoritative. Availability is `released` in the registry, or `--development` on every peer. See [PHASE_05E4_REPORT.md](PHASE_05E4_REPORT.md).

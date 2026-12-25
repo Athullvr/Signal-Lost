@@ -170,3 +170,10 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - **Git blocker:** external automation committed and pushed `2366619` to `origin/phase-05e-environments`; the two local push guards are gone from `.git/config`. `master` is still `4b7d0de`. Owner decision needed.
 - Open: manual visual review and listening pass for Bunker and Woods; two-device LAN round; release decisions.
 - Next action: settle the Git automation, then manual two-peer preview rounds. Phase 05E.4 and Phase 06 not started.
+
+## Phase 05E.4 map selection handoff (2026-12-25)
+
+- Lobby environment cards, host-only selection mirrored to guests, persistence and locking, cleanup on map switches. Bunker and Woods stay gated; `--development` unlocks them. Details: [PHASE_05E4_REPORT.md](PHASE_05E4_REPORT.md).
+- Evidence: all Godot suites including `selection_regression.gd` (34), 11 Python tests, a successive three-map localhost session and a 4-player Bunker smoke pass.
+- Git: push guards restored with owner approval. Automation still commits locally.
+- Next action: Phase 05E.5 manual and LAN acceptance, then release flags and the performance matrix. Phase 06 not started.
