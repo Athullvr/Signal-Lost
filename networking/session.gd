@@ -59,8 +59,15 @@ var simulation_hz := 60
 var input_hz := 30
 var snapshot_hz := 20
 # Experiment switch: host and clients must match, or they cannot connect.
-var enet_compression := false
+var enet_compression := true # complete mode only; lossless
 var compact_snapshots := false # complete mode only; host and clients must match
+var input_suppression := true # send unchanged input at KEEPALIVE_HZ instead of input_hz
+# Well inside the host's 0.25 s intent expiry, with one lost packet to spare.
+const KEEPALIVE_HZ := 10
+const CHANGE_REPEATS := 2
+var _sent_intent := []
+var _repeats := 0
+var _quiet_slots := 0
 var peer: ENetMultiplayerPeer
 var hosting := false
 var admitted := false
@@ -114,7 +121,7 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 		return false
 	next.host.channel_limit(ENET_CHANNELS)
 	_reset()
-	if enet_compression:
+	if enet_compression and complete_mode:
 		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	hosting = true
 	admitted = true
@@ -135,7 +142,7 @@ func join_game(player_name: String, address: String, port: int) -> bool:
 	if error != OK:
 		_error("Cannot connect to %s:%d (%s)." % [address, port, error_string(error)])
 		return false
-	if enet_compression:
+	if enet_compression and complete_mode:
 		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	_reset()
 	_name = player_name.strip_edges()
@@ -263,6 +270,7 @@ func _clear_round() -> void:
 	playing = false
 	tick = 0
 	_input_sequence = 0
+	_sent_intent = []
 	_snapshot_sequence = 0
 	_input_clock = 0
 	_snapshot_clock = 0
@@ -549,12 +557,32 @@ func _physics_process(_delta: float) -> void:
 		_input_clock += input_hz
 		if _input_clock >= simulation_hz:
 			_input_clock -= simulation_hz
+			var intent := [direction, sprint, hunter_mode and interact, complete_mode and flashlight]
+			var changed_intent := intent != _sent_intent
+			if not _input_due(changed_intent):
+				return
+			_sent_intent = intent
 			_input_sequence += 1
 			var data := _input_packet()
 			if rpc_id(1, &"_receive_input", data) == OK:
 				telemetry.account("upload", data.size())
 				if telemetry.active:
 					telemetry.input_count += 1
+					telemetry.input_sent(_input_sequence, changed_intent)
+
+# A change is sent at once and repeated to cover loss; otherwise only keepalives.
+func _input_due(changed_intent: bool) -> bool:
+	if not input_suppression or not complete_mode:
+		return true
+	if changed_intent:
+		_repeats = CHANGE_REPEATS
+	elif _repeats > 0:
+		_repeats -= 1
+	elif _quiet_slots + 1 < maxi(1, input_hz / KEEPALIVE_HZ):
+		_quiet_slots += 1
+		return false
+	_quiet_slots = 0
+	return true
 
 func _server_tick() -> void:
 	var now := Time.get_ticks_msec()
@@ -744,6 +772,7 @@ func _apply_snapshot(data: PackedByteArray) -> void:
 			telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES
 	if telemetry.active:
 		telemetry.snapshot_count += 1
+		telemetry.input_acked(int(acks.get(local_id, 0)))
 	snapshot_received.emit(tick)
 
 func _retry_pose() -> void:
@@ -773,7 +802,8 @@ func _wire_version() -> int:
 	if arena_mode:
 		return Protocol.ARENA_VERSION
 	if complete_mode:
-		return Protocol.COMPLETE_VERSION
+		return (Protocol.COMPLETE_VERSION if enet_compression else Protocol.REFERENCE_COMPLETE_VERSION) \
+			+ (Protocol.COMPACT_VERSION_OFFSET if compact_snapshots else 0)
 	return Protocol.HUNTER_VERSION if hunter_mode else Protocol.VERSION
 
 func _connected() -> void:

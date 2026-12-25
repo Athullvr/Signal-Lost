@@ -359,8 +359,8 @@ func _build_settings() -> void:
 		_save_preference("interpolate", enabled))
 	body.add_child(interpolate)
 	var background := CheckButton.new()
-	background.text = "Stable hosting in background (VSync off)"
-	background.tooltip_text = "Applies while you host. Turning it off can freeze the round when the window is hidden."
+	background.text = "Stable background play (VSync off)"
+	background.tooltip_text = "Applies while hosting, or to a guest whose window is unfocused. Off can freeze a hidden window."
 	background_hosting = bool(_prefs.get_value("display", "background_hosting", true))
 	background.button_pressed = background_hosting
 	background.toggled.connect(func(enabled: bool):

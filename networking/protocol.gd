@@ -3,7 +3,9 @@ extends RefCounted
 const Arena = preload("res://gameplay/arena.gd")
 const VERSION := 2
 const HUNTER_VERSION := 3
-const COMPLETE_VERSION := 4
+const COMPLETE_VERSION := 5 # range-coded ENet datagrams
+const REFERENCE_COMPLETE_VERSION := 4 # uncompressed, kept for before/after benchmarks
+const COMPACT_VERSION_OFFSET := 2 # added by the experimental compact snapshot format
 const HUNTER_BYTES := 12
 const ARENA_VERSION := 1
 const CAPACITY := 10

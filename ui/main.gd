@@ -26,6 +26,8 @@ func _ready() -> void:
 	Engine.max_fps = 60
 	_default_vsync = DisplayServer.window_get_vsync_mode()
 	session.changed.connect(_apply_host_pacing)
+	get_window().focus_entered.connect(_apply_host_pacing)
+	get_window().focus_exited.connect(_apply_host_pacing)
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty() and args[0] in ["arena-bench", "procedural-bench", "hunter-bench", "complete-bench"]:
 		var workload := Workload.new()
@@ -133,9 +135,9 @@ func _exit_tree() -> void:
 			_frames, _hud_frames, _voice_frames, _max_voices, _peak_db, get_viewport().get_visible_rect().size,
 			Engine.max_fps, RenderingServer.get_video_adapter_name()])
 
-# A host window that the compositor stops presenting can block in the VSync swap,
-# which stalls simulation and network polling. While hosting, the 60 FPS cap paces
-# the process instead. Guests keep the project's VSync mode.
+# A window that the compositor stops presenting can block in the VSync swap, which
+# stalls simulation and network polling. The 60 FPS cap paces the process instead:
+# always while hosting, and for a guest only while its window lacks focus.
 func _apply_host_pacing() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -143,7 +145,8 @@ func _apply_host_pacing() -> void:
 	# Benchmark control: reproduce the previous VSync-on host.
 	if OS.get_environment("SIGNAL_HOST_VSYNC") == "on":
 		smooth = false
-	var mode := DisplayServer.VSYNC_DISABLED if session.hosting and smooth else _default_vsync
+	var away := session.peer != null and not get_window().has_focus()
+	var mode := DisplayServer.VSYNC_DISABLED if smooth and (session.hosting or away) else _default_vsync
 	if DisplayServer.window_get_vsync_mode() != mode:
 		DisplayServer.window_set_vsync_mode(mode)
 		print("PACING vsync_mode=", mode, " hosting=", session.hosting)

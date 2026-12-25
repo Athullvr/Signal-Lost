@@ -78,6 +78,11 @@ func _run() -> void:
 			stub.add_child(session)
 			peers.append(session)
 	if graphical:
+		# Two app instances share this window; only the host may pace it, or the guest
+		# turns VSync back on and an unpresented window stalls both.
+		mains[1].session.changed.disconnect(mains[1]._apply_host_pacing)
+		root.focus_entered.disconnect(mains[1]._apply_host_pacing)
+		root.focus_exited.disconnect(mains[1]._apply_host_pacing)
 		mains[1]._view.visible = false
 		mains[1]._interface.get_parent().visible = false
 	var host: Session = peers[0]

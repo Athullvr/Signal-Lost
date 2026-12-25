@@ -59,8 +59,9 @@ func _ready() -> void:
 	session.simulation_hz = int(_config.simulation_hz)
 	session.input_hz = int(_config.input_hz)
 	session.snapshot_hz = int(_config.snapshot_hz)
-	session.enet_compression = bool(_config.get("enet_compression", false))
-	session.compact_snapshots = bool(_config.get("compact_snapshots", false))
+	session.enet_compression = bool(_config.get("enet_compression", session.enet_compression))
+	session.compact_snapshots = bool(_config.get("compact_snapshots", session.compact_snapshots))
+	session.input_suppression = bool(_config.get("input_suppression", session.input_suppression))
 	Engine.physics_ticks_per_second = session.simulation_hz
 	# Opt-in preview environment; every peer must allow it.
 	var environment := OS.get_environment("SIGNAL_ENVIRONMENT").to_int()

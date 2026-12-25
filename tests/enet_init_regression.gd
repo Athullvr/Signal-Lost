@@ -46,6 +46,7 @@ func _run() -> void:
 		peers.append(session)
 	var host := peers[0]
 	var guest := peers[1]
+	guest.input_suppression = false # fixed send rate: this test measures delivery
 	host.countdown_ms = 600
 	_check(host.host_game("Host", "127.0.0.1", 31977, true), "host")
 	_check(guest.join_game("Guest", "127.0.0.1", 31977), "join")

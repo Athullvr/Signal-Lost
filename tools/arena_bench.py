@@ -141,10 +141,14 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     config = dict(players=players, port=args.port, warmup=args.warmup, duration=args.duration,
                   simulation_hz=args.simulation_hz, input_hz=args.input_hz, snapshot_hz=args.snapshot_hz,
                   seed=args.seed, workload=args.workload)
+    if args.reference:
+        config.update(enet_compression=False, compact_snapshots=False, input_suppression=False)
     if args.enet_compression:
         config["enet_compression"] = True
     if args.compact_snapshots:
         config["compact_snapshots"] = True
+    if args.input_suppression:
+        config["input_suppression"] = True
     if args.world != "arena":
         config.update(countdown_ms=600, active_ms=round((args.warmup + args.duration + 4) * 1000))
     if args.world in ("hunter", "complete"):
@@ -184,7 +188,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     try:
         with ExitStack() as stack:
             def start(slot):
-                display = [] if slot == 0 and args.render_host else ["--headless"]
+                shown = (slot == 0 and args.render_host) or (slot == 1 and args.render_guest)
+                display = [] if shown else ["--headless"]
                 command = [engine, *display, "--path", str(ROOT), "--log-file",
                            str(logs / f"peer-{slot}.engine.log"), "--",
                            f"{args.world}-bench", str(config_path), str(slot), str(logs)]
@@ -323,6 +328,10 @@ def main():
     parser.add_argument("--snapshot-hz", type=int, default=20)
     parser.add_argument("--enet-compression", action="store_true", help="range-code ENet datagrams on every peer")
     parser.add_argument("--compact-snapshots", action="store_true", help="complete-mode quantized snapshots")
+    parser.add_argument("--input-suppression", action="store_true", help="keepalive-rate unchanged input")
+    parser.add_argument("--reference", action="store_true",
+                        help="protocol 4 wire behaviour: no compression, compact snapshots or suppression")
+    parser.add_argument("--render-guest", action="store_true", help="render and present guest slot 1")
     parser.add_argument("--render-host", action="store_true")
     parser.add_argument("--full-presentation", action="store_true",
                         help="rendered host also runs spatial audio and the production HUD")
@@ -334,7 +343,7 @@ def main():
     if args.environment and args.world != "complete":
         parser.error("--environment requires --world complete")
     os.environ["SIGNAL_ENVIRONMENT"] = str(args.environment)
-    if args.full_presentation and not args.render_host:
+    if args.full_presentation and not (args.render_host or args.render_guest):
         parser.error("--full-presentation requires --render-host")
     # Only the rendered host reacts; headless peers never create presentation nodes.
     os.environ["SIGNAL_FULL_PRESENTATION"] = "1" if args.full_presentation else "0"

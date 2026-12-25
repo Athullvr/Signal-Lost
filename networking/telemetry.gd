@@ -68,6 +68,26 @@ func account(direction: String, size: int) -> void:
 	if active:
 		application[direction] += size
 
+# Submission-to-applied-snapshot latency on the client's own clock. Acks are matched
+# on their low 16 bits, which is all the compact format carries.
+var ack_ms: Array[float] = []
+var change_ack_ms: Array[float] = []
+var _pending_inputs := {}
+
+func input_sent(sequence: int, changed: bool) -> void:
+	_pending_inputs[sequence & 0xffff] = [Time.get_ticks_usec(), changed]
+
+func input_acked(sequence: int) -> void:
+	var key := sequence & 0xffff
+	if not _pending_inputs.has(key):
+		return
+	var row: Array = _pending_inputs[key]
+	var elapsed_ms := (Time.get_ticks_usec() - int(row[0])) / 1000.0
+	ack_ms.append(elapsed_ms)
+	if row[1]:
+		change_ack_ms.append(elapsed_ms)
+	_pending_inputs.erase(key)
+
 func record_complete_event(kind: String, size: int) -> void:
 	if active:
 		complete_events[kind] = int(complete_events.get(kind, 0)) + 1
@@ -105,6 +125,8 @@ func finish(peer: ENetMultiplayerPeer) -> Dictionary:
 		"enet_samples": enet_samples if transport_available else null,
 		"snapshot_count": snapshot_count if transport_available else null,
 		"input_count": input_count if transport_available else null,
+		"ack_ms": ack_ms,
+		"change_ack_ms": change_ack_ms,
 		"reconciliation_count": null,
 		"reconciliation_magnitude_px": null,
 		"errors": errors.duplicate(),
