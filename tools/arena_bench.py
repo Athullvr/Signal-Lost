@@ -313,7 +313,7 @@ def main():
     parser.add_argument("--full-presentation", action="store_true",
                         help="rendered host also runs spatial audio and the production HUD")
     parser.add_argument("--environment", type=int, choices=(0, 1, 2), default=0,
-                        help="1 = unreleased Bunker preview (complete world only)")
+                        help="1 = Bunker, 2 = Woods preview (complete world only)")
     args = parser.parse_args()
     if args.environment and args.world != "complete":
         parser.error("--environment requires --world complete")

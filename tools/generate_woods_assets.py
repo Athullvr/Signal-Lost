@@ -202,9 +202,9 @@ def tuft(t, cx, cy, size, c=VEG_L):
 
 def rock(t, x, y, r):
     disc(t, x + 3, y + 4, r, BLACK, 0.4, 0)
-    disc(t, x, y, r, shade(STONE, -38))
-    disc(t, x - r * 0.15, y - r * 0.2, r * 0.75, shade(STONE, -12))
-    disc(t, x - r * 0.3, y - r * 0.4, r * 0.35, STONE)
+    disc(t, x, y, r, shade(STONE, -62))
+    disc(t, x - r * 0.15, y - r * 0.2, r * 0.75, shade(STONE, -44))
+    disc(t, x - r * 0.3, y - r * 0.4, r * 0.35, shade(STONE, -26))
     disc(t, x + r * 0.3, y + r * 0.1, r * 0.3, MOSS, 0.7)
 
 

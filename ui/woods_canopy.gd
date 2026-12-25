@@ -9,7 +9,7 @@ const SignalRound = preload("res://gameplay/signal_round.gd")
 const WoodsSectors = preload("res://ui/woods_sectors.gd")
 const FRAME := 64
 const BORDER := 5
-const FRINGE_REACH := 6.0
+const FRINGE_REACH := 5.0
 
 var _sheet: Texture2D
 var _map: Maze
@@ -44,11 +44,11 @@ static func plan(map: Maze, door: int) -> Array[Dictionary]:
 				for dx in range(-1, 2):
 					near_path = near_path or map.floor_at(p + Vector2i(dx, dy))
 			var h := _hash(map.seed, x, y)
-			var jitter := Vector2(h % 9 - 4, (h >> 5) % 9 - 4)
+			var jitter := Vector2(h % 5 - 2, (h >> 5) % 5 - 2)
 			var point := (Vector2(p) + Vector2(0.5, 0.5)) * Maze.CELL_SIZE + jitter
 			if near_path:
 				var frame: int = 7 if (h >> 9) % 19 == 0 else (h >> 9) % 7
-				result.append({"point": point, "frame": frame, "size": 58.0 + float((h >> 21) % 11), "turn": (h >> 13) % 4})
+				result.append({"point": point, "frame": frame, "size": 56.0 + float((h >> 21) % 7), "turn": (h >> 13) % 4})
 			elif (x + y) % 2 == 0 or (h >> 17) % 3 == 0:
 				# Deep forest: big overlapping crowns well away from any path.
 				result.append({"point": point, "frame": (h >> 9) % 4, "size": 88.0, "turn": (h >> 13) % 4})
