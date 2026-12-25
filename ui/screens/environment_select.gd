@@ -26,7 +26,7 @@ func _init() -> void:
 func _build(id: int, key: String, summary: String) -> void:
 	var card := Button.new()
 	card.toggle_mode = true
-	card.custom_minimum_size = Vector2(340, 108)
+	card.custom_minimum_size = Vector2(340, 122)
 	card.focus_mode = Control.FOCUS_ALL
 	card.pressed.connect(func(): picked.emit(id))
 	add_child(card)

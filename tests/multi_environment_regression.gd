@@ -99,7 +99,9 @@ func _test_wire() -> void:
 		var guest := _fixture(false, true)
 		var normal := _fixture(false, false)
 		_check(not guest.select_environment(id), "client cannot select")
-		_check(host.select_environment(id) and host.start_game(2026), "host selects and starts")
+		var picked := host.select_environment(id)
+		host.messages.clear() # lobby selection notices precede world init
+		_check(picked and host.start_game(2026), "host selects and starts")
 		_check(not host.select_environment(Environments.Id.FACILITY), "selection frozen from world init")
 		var init: Array = host.messages[0][1]
 		_check(init.size() == 8 and init[4].theme == id and host._wire_version() == Protocol.COMPLETE_VERSION,
