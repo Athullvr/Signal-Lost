@@ -96,6 +96,21 @@ func _run() -> void:
 	actors.reset_all()
 	actors.sync_player(1, Vector2.ONE, Vector2.RIGHT, true, false, true, 0.016)
 	_check(sprite.visible and actors._player_anim.has(1), "retained sprite is reinitialized for a second round")
+	ui.route = "menu"
+	ui.modal = ""
+	session.playing = false
+	ui._open_how_to_play()
+	_check(ui.screen == "howtoplay", "how to play modal opens")
+	ui._back()
+	_check(ui.screen == "menu", "how to play back returns to menu")
+	_check(ui.is_tailscale_ip("100.101.2.3") and not ui.is_tailscale_ip("192.168.1.24"), "tailscale CGNAT IPv4 classification")
+	_check("v5" in session.protocol_label(), "default protocol label reports v5")
+	session.compact_snapshots = true
+	_check("v7" in session.protocol_label(), "compact protocol label reports v7")
+	session.compact_snapshots = false
+	session.enet_compression = false
+	session.input_suppression = false
+	_check("v4" in session.protocol_label(), "reference protocol label reports v4")
 	main.free()
 	print("INTERFACE UNIT passed=%d failed=%d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)

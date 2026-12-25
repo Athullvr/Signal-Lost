@@ -137,3 +137,13 @@ python -m unittest discover -s tests -v
 ```
 
 The raw evidence directory includes the trace overlay and analysis scripts. Apply the overlay only to a disposable archive of `f5079aa`, import the project, and run the normal v2 workload on ports 32815 (B) and 32816 (C). Tracing records input creation and submission, host RPC and application, snapshot creation/submission, reliable state application, and guest snapshot receipt/outcome. It does not change network polling or timestamps across hosts.
+
+## Closeout and later correction
+
+The Phase 06E decision above is the result **before** the corrective change: v7 did not pass the recovery and staged-gameplay gates at that point, so v5 remained the production default. The raw forced-door runs in `benchmarks/results/phase-06e/compact-door.log` and `default-door.log` both reproduce the missing acknowledgment and five-second disconnect. The graphical staged attempt in `compact-rounds.log` records the initial convergence failure. The UDP matrix and scale runs are retained separately and do not erase those failures.
+
+A later, separate Phase 06F change added a door acknowledgment after successful checkpoint application and changed only the staged test driver's convergence wait to require a post-idle snapshot. Its unit, impaired recovery, staged environment, and follow-up benchmark evidence is documented in [PHASE_06F_CORRECTNESS_CLOSURE.md](PHASE_06F_CORRECTNESS_CLOSURE.md) and `benchmarks/results/phase-06f/`. That follow-up marks v7 **eligible for Phase 07 physical Wi-Fi evaluation**, while keeping v5 as the production default. It is not evidence of physical Wi-Fi performance.
+
+The current-tree regression rerun after the later change passed all 17 `tests/*_regression.gd` suites, including `door_recovery_regression.gd`, and all 12 Python tests. Logs are preserved under `benchmarks/results/phase-06e/current-closeout/`. The first attempt without UDP permission failed in `enet_init_regression.gd` with socket `ERR_UNCONFIGURED`; the complete rerun used the approved local socket environment and passed. This distinction is retained so the sandbox failure is not mistaken for a game regression.
+
+At the end of the original Phase 06E experiments the checkout had advanced from the recorded start `f5079aa` to `a20a178`. External automation subsequently advanced both the local branch and `origin/phase-05e-environments` to `ca0d113`, including Phase 07 guide/tooling. This session did not invoke commit or push and did not rewrite history. The separate `benchmarks/results/phase-06e/current-closeout/manifest.json` records the final observed revision and working-tree state. The Phase 07 work and this session's report edit were preserved.

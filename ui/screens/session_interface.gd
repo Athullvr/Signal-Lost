@@ -36,7 +36,11 @@ var _join_submit: Button
 var _host_status: Label
 var _join_status: Label
 var _lan_address: LineEdit
+var _tailscale_address: Label
+var _copy_hint: Label
+var _protocol_badge: Label
 var _lobby_status: Label
+var _modal_return := ""
 var _lobby_environment: Label
 var environment_select: EnvironmentSelect
 var _lobby_columns: GridContainer
@@ -66,6 +70,7 @@ func _ready() -> void:
 	_build_initialization()
 	_build_results()
 	_build_pause()
+	_build_how_to_play()
 	_build_settings()
 	hud = Hud.new()
 	hud.session = session
@@ -182,10 +187,22 @@ func _build_menu() -> void:
 	_text(body, "SIGNAL\nLOST", 68, Industrial.IVORY, true).add_theme_constant_override("line_spacing", -13)
 	_text(body, "Restore the signal. Get your crew out.", 16, Industrial.MUTED)
 	_rule(body)
-	_focus.menu = _button(body, "Host Session", func(): open_route("host"))
-	_button(body, "Join Session", func(): open_route("join"))
+	_focus.menu = _button(body, "Host Game", func(): open_route("host"))
+	_button(body, "Join Game", func(): open_route("join"))
+	_button(body, "Solo Practice", _start_solo_practice)
+	_button(body, "How to Play", _open_how_to_play)
 	_button(body, "Settings", func(): _open_settings())
 	_button(body, "Exit Game", func(): get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST))
+
+func _start_solo_practice() -> void:
+	if session.peer != null:
+		return
+	var player_name := _name_field.text.strip_edges()
+	if player_name.is_empty():
+		player_name = "Solo"
+	_host_loopback = true
+	endpoint = "127.0.0.1"
+	session.host_game(player_name, "127.0.0.1", port, true)
 
 func _build_connection(host: bool) -> void:
 	var key := "host" if host else "join"
@@ -196,10 +213,12 @@ func _build_connection(host: bool) -> void:
 	_rule(body)
 	var name_field := _line(body, "Player name", "Player")
 	name_field.max_length = 24
-	var ip := _line(body, "Listen address" if host else "Host IP address", "0.0.0.0" if host else "")
-	ip.placeholder_text = "192.168.1.24"
+	var ip := _line(body, "Listen address" if host else "Host IP (LAN or Tailscale)", "0.0.0.0" if host else "")
+	ip.placeholder_text = "192.168.1.24 or 100.x.y.z"
 	if host:
-		_text(body, "0.0.0.0 listens on all local interfaces.", 13, Industrial.MUTED)
+		_text(body, "0.0.0.0 listens on LAN Wi-Fi and Tailscale interfaces.", 13, Industrial.MUTED)
+	else:
+		_text(body, "Default UDP port is 31853. Enter the host IP directly.", 13, Industrial.MUTED)
 	var port_field := _line(body, "UDP port", str(port))
 	port_field.max_length = 5
 	var notice := _text(body, "", 15, Industrial.AMBER)
@@ -242,13 +261,36 @@ func _submit(host: bool) -> void:
 		endpoint = _join_ip.text.strip_edges()
 		session.join_game(_join_name.text, endpoint, port)
 
+static func is_tailscale_ip(ip: String) -> bool:
+	var parts := ip.split(".")
+	if parts.size() != 4 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return false
+	return parts[0].to_int() == 100 and parts[1].to_int() >= 64 and parts[1].to_int() <= 127
+
+static func _is_rfc1918(ip: String) -> bool:
+	var parts := ip.split(".")
+	if parts.size() != 4 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return false
+	var a := parts[0].to_int()
+	var b := parts[1].to_int()
+	return a == 10 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31)
+
 static func _lan_ip(bind: String = "") -> String:
 	if bind.is_valid_ip_address() and bind not in ["0.0.0.0", "::"] and not bind.begins_with("127.") and bind != "::1":
 		return bind
 	if bind.begins_with("127.") or bind == "::1":
 		return ""
 	for ip in IP.get_local_addresses():
-		if ip.contains(".") and not ip.begins_with("127.") and not ip.begins_with("169.254.") and ip != "0.0.0.0":
+		if _is_rfc1918(ip):
+			return ip
+	for ip in IP.get_local_addresses():
+		if ip.contains(".") and not ip.begins_with("127.") and not ip.begins_with("169.254.") and ip != "0.0.0.0" and not is_tailscale_ip(ip):
+			return ip
+	return _tailscale_ip()
+
+static func _tailscale_ip() -> String:
+	for ip in IP.get_local_addresses():
+		if is_tailscale_ip(ip):
 			return ip
 	return ""
 
@@ -288,11 +330,30 @@ func _build_lobby() -> void:
 	body.add_child(roster_backing)
 	roster_backing.add_child(_roster_scroll)
 	_roster_scroll.add_child(_roster)
-	_lan_address = _line(body, "Session address  ·  select to copy")
+	var addr_row := HBoxContainer.new()
+	addr_row.add_theme_constant_override("separation", 8)
+	_lan_address = _line(addr_row, "Session address  ·  share with crew")
+	_lan_address.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lan_address.editable = false
+	var copy_btn := Button.new()
+	copy_btn.text = "Copy"
+	copy_btn.custom_minimum_size = Vector2(78, 38)
+	copy_btn.size_flags_vertical = Control.SIZE_SHRINK_END
+	copy_btn.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		DisplayServer.clipboard_set(_lan_address.text)
+		_copy_hint.text = "Copied %s to clipboard." % _lan_address.text)
+	addr_row.add_child(copy_btn)
+	body.add_child(addr_row)
+	_tailscale_address = _text(body, "", 13, Industrial.GREEN)
+	_tailscale_address.visible = false
+	_copy_hint = _text(body, "", 13, Industrial.AMBER)
+	_protocol_badge = _text(body, "", 13, Industrial.MUTED)
 	_lobby_status = _text(body, "", 14, Industrial.MUTED)
 	_start_hint = _text(body, "", 14, Industrial.AMBER)
 	start_button = _button(body, "Start Expedition", func(): session.start_game())
+	_button(body, "How to Play", _open_how_to_play)
 	_button(body, "Leave Session", func(): session.leave())
 	_focus.lobby = _lan_address
 
@@ -320,8 +381,22 @@ func _build_pause() -> void:
 	_text(body, "Expedition Menu", 34, Industrial.IVORY, true)
 	_text(body, "The round continues while this menu is open.", 15, Industrial.MUTED)
 	_focus.pause = _button(body, "Resume", _toggle_pause)
+	_button(body, "How to Play", _open_how_to_play)
 	_button(body, "Settings", _open_settings)
 	_button(body, "Leave Session", func(): session.leave())
+
+func _build_how_to_play() -> void:
+	var body := _page("howtoplay", 580, true)
+	_text(body, "SURVIVAL MANUAL", 13, Industrial.AMBER, true)
+	_text(body, "How to Play", 38, Industrial.IVORY, true)
+	_rule(body)
+	_text(body, "Objective & Rounds (8:00 Limit)", 17, Industrial.AMBER, true)
+	_text(body, "Restore required signal fragments (3 for 4 players, 4 for 7, 5 for 10) across terminals and cooperative relays, then reach the unlocked extraction bulkhead.\n• Terminals (6 s): Hold E to repair.\n• Cooperative Relay: Single pad takes 18 s; two active players on both pads finish in 6 s.\n• Outcomes: All Escaped (Victory), Partial Escape, No Survivors (Defeat), or Time Expired.", 15)
+	_text(body, "Controls, Flashlight & Threats", 17, Industrial.AMBER, true)
+	_text(body, "• Move: WASD / Arrow Keys   ·   Sprint: Hold Shift (emits footsteps noise heard by the Hunter outside spawn sanctuary).\n• Flashlight: Press F (120 s battery while on; low-battery warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: The Hunter patrols, investigates noise, and pursues on sight. Captured crew have 45 s to be rescued by holding E for 3 s.\n• Dynamic Shortcut: One safety-validated shutter opens at 75 s and closes at 210 s without trapping players, captives, objectives, or the exit.", 15)
+	_text(body, "Hosting & Joining (LAN Wi-Fi / Tailscale)", 17, Industrial.AMBER, true)
+	_text(body, "• Host Game: Leave listen address 0.0.0.0 and UDP port 31853, click Create Lobby, then copy the LAN (192.168.x / 10.x) or Tailscale (100.x) address for teammates.\n• Join Game: Enter the host IP and UDP port 31853. Every peer must run the same build and wire flags (--reference v4, default v5, or --compact-snapshots v7).\n• Use Solo Practice on the title screen to inspect controls and objectives solo.", 15)
+	_focus.howtoplay = _button(body, "Back", _back)
 
 func _build_settings() -> void:
 	var body := _page("settings", 390, true)
@@ -433,7 +508,13 @@ func _save_preference(key: String, value: Variant) -> void:
 		_prefs.save(PREFS)
 
 func _open_settings() -> void:
+	_modal_return = "pause" if session.playing else ""
 	modal = "settings"
+	refresh()
+
+func _open_how_to_play() -> void:
+	_modal_return = "pause" if session.playing else ""
+	modal = "howtoplay"
 	refresh()
 
 func _toggle_pause() -> void:
@@ -441,8 +522,9 @@ func _toggle_pause() -> void:
 	refresh()
 
 func _back() -> void:
-	if modal == "settings":
-		modal = "pause" if session.playing else ""
+	if modal in ["settings", "howtoplay"]:
+		modal = _modal_return if session.playing else ""
+		_modal_return = ""
 	elif modal == "pause":
 		modal = ""
 	elif screen in ["host", "join"]:
@@ -521,8 +603,12 @@ func _update_lobby(minimum: int) -> void:
 		address = _lan_ip()
 	var socket := "[%s]:%d" % [address, port] if address.contains(":") else "%s:%d" % [address, port]
 	_lan_address.text = socket if not address.is_empty() else "No LAN address detected"
+	var ts_ip := _tailscale_ip() if session.hosting and not _host_loopback else ""
+	_tailscale_address.visible = not ts_ip.is_empty() and ts_ip != address
+	_tailscale_address.text = "Tailscale IPv4: %s:%d" % [ts_ip, port] if _tailscale_address.visible else ""
+	_protocol_badge.text = session.protocol_label()
 	if session.hosting and _host_loopback:
-		_lobby_status.text = "Loopback only · this device"
+		_lobby_status.text = "Solo Practice / loopback only · this device" if session.development else "Loopback only · this device"
 	_clear_rows(_roster)
 	_roster_scroll.custom_minimum_size.y = clampi(session.roster.size() * 25, 50, 150)
 	var ids := session.roster.keys()

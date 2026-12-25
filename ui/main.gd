@@ -22,12 +22,12 @@ var _max_voices := 0
 var _peak_db := -200.0
 var _default_vsync := DisplayServer.VSYNC_ENABLED
 var _lan_telemetry := false
-var _lan_telemetry_dir := "benchmarks/results/phase-07/manual"
+var _lan_telemetry_dir := "user://lan-telemetry"
 var _lan_active_round := -1
 var _lan_prev_usec := 0
 
 static func apply_cli_flags(target: Session, args: PackedStringArray) -> Dictionary:
-	var result := {"development": args.has("--development"), "lan_telemetry": args.has("--lan-telemetry"), "lan_telemetry_dir": "benchmarks/results/phase-07/manual"}
+	var result := {"development": args.has("--development"), "lan_telemetry": args.has("--lan-telemetry"), "lan_telemetry_dir": "user://lan-telemetry"}
 	if args.has("--reference"):
 		target.enet_compression = false
 		target.input_suppression = false
@@ -196,10 +196,11 @@ func _flush_lan_telemetry(trigger: String) -> void:
 	var rid := _lan_active_round
 	_lan_active_round = -1
 	_lan_prev_usec = 0
-	DirAccess.make_dir_recursive_absolute(_lan_telemetry_dir)
+	var base_dir := ProjectSettings.globalize_path(_lan_telemetry_dir) if _lan_telemetry_dir.begins_with("user://") else _lan_telemetry_dir
+	DirAccess.make_dir_recursive_absolute(base_dir)
 	var role := "host" if session.hosting else "guest-%d" % session.local_id
 	var path := "%s/lan-%s-r%d-w%d-%d.json" % [
-		_lan_telemetry_dir, role, rid, session._wire_version(), Time.get_unix_time_from_system()]
+		base_dir, role, rid, session._wire_version(), Time.get_unix_time_from_system()]
 	var record := {
 		"role": role,
 		"trigger": trigger,

@@ -27,6 +27,10 @@ All 26 audio assets under `assets/audio/` (1,004 KiB total) are original, projec
 | Machinery & world events | `assets/audio/sfx/machinery_loop.wav` (2.0 s loop), `fragment_complete.wav`, `door_servo.wav`, `lamp_click.wav`, `battery_low.wav`, `blackout_drop.wav`, `blackout_restore.wav`, `exit_unlock.wav`, `extracted.wav` | 9 | Loop / one-shot | Project license (original work) |
 | Interface & outcomes | `assets/audio/ui/ui_click.wav`, `countdown_tick.wav`, `outcome_victory.wav`, `outcome_partial.wav`, `outcome_defeat.wav` | 5 | One-shot cues | Project license (original work) |
 
+## Phase 08B release icon
+
+- `assets/ui/app_icon.png`: original 256×256 RGBA desktop application icon synthesized with Python stdlib (`zlib`/`struct`/`math`) via `tools/generate_app_icon.py` in the `Industrial` palette. Project license (original work).
+
 ## Phase 05D sector props
 
 | Asset path | Author / origin | Generator / date | License | Notes |

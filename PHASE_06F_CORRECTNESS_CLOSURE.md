@@ -115,3 +115,9 @@ Userspace loopback UDP datagram proxy (`tools/udp_fault_proxy.py`); **12/12 pass
   - All measurements are **localhost loopback** + userspace datagram proxy; real Wi-Fi RF contention, AP scheduling, multi-device jitter, and captured wire IP headers remain untested until Phase 07.
   - Single-process graphical harnesses (`tools/environment_rounds.gd`) experience synthetic `last_rtt = 2 ms` on `peer=1` that can momentarily trigger ENet throttle deceleration during startup frames; separate OS processes (`arena_bench.py`) do not exhibit this.
   - **Phase 07 can safely begin.** Follow the physical LAN Wi-Fi checklist in [PHASE_06E_NETWORK_ACCEPTANCE.md](file:///home/athulvr/Documents/Signal%20Lost/PHASE_06E_NETWORK_ACCEPTANCE.md) to compare `lossless` v5 and `compact` v7 on real hardware before making the final default switch.
+
+## Closeout clarification
+
+The regression count above says “15/15” but enumerates **16 existing suites plus the new 30-check door recovery suite**. The accurate total is **17 Godot suites**. A current-tree rerun after the fix passed all 17 and all 12 Python tests; the raw logs are under `benchmarks/results/phase-06e/current-closeout/`.
+
+The report was authored from base `0a30e49`. External repository automation later advanced both the local branch and its upstream through `a20a178` to `ca0d113`. This session did not invoke a commit or push and did not rewrite history. The Phase 06E closeout manifest records the latest observed state. The v5 default and v7 Phase 07 eligibility decision above remain unchanged.

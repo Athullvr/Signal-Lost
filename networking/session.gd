@@ -153,9 +153,25 @@ func join_game(player_name: String, address: String, port: int) -> bool:
 	changed.emit()
 	return true
 
+func protocol_label() -> String:
+	var ver := _wire_version()
+	if compact_snapshots:
+		return "Protocol v%d (Compact candidate)" % ver
+	if not enet_compression and not input_suppression:
+		return "Protocol v%d (Reference)" % ver
+	return "Protocol v%d (Lossless default)" % ver
+
 func _valid_settings(player_name: String, address: String, port: int) -> bool:
-	if not valid_name(player_name.strip_edges()) or not address.strip_edges().is_valid_ip_address() or port < 1 or port > 65535:
-		_error("Enter a 1–24 character name, an IP address, and a port from 1 to 65535.")
+	var clean_name := player_name.strip_edges()
+	var clean_addr := address.strip_edges()
+	if not valid_name(clean_name):
+		_error("Enter a 1–24 character player name, an IP address, and a port from 1 to 65535.")
+		return false
+	if not clean_addr.is_valid_ip_address():
+		_error("Enter a valid host IP address (IPv4/IPv6, e.g. 192.168.1.24) and UDP port 1 to 65535.")
+		return false
+	if port < 1 or port > 65535:
+		_error("Enter a 1–24 character name, an IP address, and a UDP port from 1 to 65535.")
 		return false
 	return true
 
@@ -510,7 +526,7 @@ func _process(_delta: float) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	if not admitted and now >= _join_deadline:
-		leave("Join timed out. Check the host IP, UDP port, that the lobby is open and that both run the same game version.", true)
+		leave("Join timed out — no reply from host. Confirm the host IP, UDP port, lobby state, or firewall rules.", true)
 		return
 	if hosting:
 		_advance_round(now)
