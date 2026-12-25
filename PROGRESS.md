@@ -1,6 +1,6 @@
 # SIGNAL LOST progress
 
-**Current phase:** Phase 04B core implementation, offline verification and functional localhost hunter acceptance passed. Independent manual graphical multiplayer and physical Wi-Fi validation remain outstanding.
+**Current phase:** Phase 06A network diagnostic. Localhost multiplayer is functional. Hidden rendered-host stability, independent manual graphical play and physical Wi-Fi remain open.
 
 ## Earlier phases
 
@@ -185,3 +185,18 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Blockers to release: manual visual and listening acceptance, physical LAN round. Bunker and Woods stay gated.
 - Open: hidden-host VSync throttling (high priority); Git push guards were removed externally and pushes occurred; third-party reference images are tracked.
 - Next action: owner settles Git automation and performs manual rounds, then applies the release flags or starts Phase 06. Phase 06 not started.
+
+## Phase 06A network diagnostic handoff (2026-12-25)
+
+- Confirmed the pinned Godot ENet server wrapper advertises 5 B/s when the project requests three explicit server channels. A standalone loopback control delivered 72/181, 181/181 and 74/181 unreliable submissions with the server channel argument set to 3, 0 and 3 respectively. All negotiated five underlying channels. No production ENet settings were changed.
+- Verified the hidden-host failure with seven peers on Hyprland/XWayland both on an inactive workspace and under a same-workspace fullscreen cover. VSync enabled produced roughly one process iteration and eight physics callbacks per second while the wall clock continued. The matched VSync-off probes sustained about 60 host ticks/s. A separate full-presentation trace took 45.698 wall seconds for a nominal 30-second window and still converged at 19 shared ticks with zero position error.
+- The first Facility full-presentation failure went through the application leave path. Its caller remains unresolved. The earlier severe downlink gap and the isolated Bunker RTT outlier remain unexplained. Physical Wi-Fi and wire capture remain outstanding.
+- Added the opt-in complete v2 benchmark workload, which defers exit holds until sampling and convergence are complete. Bunker 10 passed a full 30.014-second instrumented trial with 20 matched ticks and zero divergence. Preserve the Phase 05E shortened results under v1.
+- Three trace-free Facility 7 v2 baseline runs passed at about 30 wall seconds with 20 matching ticks and zero position error each, peak guest ENet 4,242–4,249 B/s and worst guest RTT P95 23–25 ms. The 10-player Bunker and four-player arena trace-free checks passed. All 4,972 relevant Godot assertions and 11 Python tests passed. Rendered baseline stability and physical Wi-Fi remain open.
+- External tooling advanced and pushed the feature branch and removed the clone's push safeguards during the investigation. The investigation made no commit or push. The controlled runs use a separate copy of the starting revision and exclude concurrent optional snapshot changes.
+- Next action: validate an engine-compatible channel initialization correction without disabling congestion behavior, then test host-specific pacing and repeat the seven-peer comparisons before physical Wi-Fi acceptance. [Network diagnostic and reproduction evidence](PHASE_06A_NETWORK_DIAGNOSTIC.md)
+
+## Phase 06 bandwidth experiments (2026-12-25)
+
+- Added off-by-default ENet compression and compact snapshot switches. At 7 players on localhost, both together gave 1,979 B/s ENet per client against 4,291 baseline (about 3,556 B/s estimated IP). Not adopted; timing metrics were contaminated by a concurrent session. [Experiments](PHASE_06_BANDWIDTH_EXPERIMENTS.md)
+- Next action: fix the server channel argument from Phase 06A, then repeat on a quiet machine with recovery and latency checks before enabling either.

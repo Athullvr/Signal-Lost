@@ -205,7 +205,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                      args.warmup + args.duration + (34 if args.world in ("hunter", "complete") else 12), "measurement and convergence checkpoints")
             samples = [json.loads((logs / f"peer-{slot}.json").read_text()) for slot in peers]
             # 1/32 px quantization bounds compact-snapshot error at about 0.044 px.
-            result["convergence"] = compare_states(samples, 0.045 if config.get("compact_snapshots") else 0.001)
+            tolerance = 0.045 if config.get("compact_snapshots") else 0.001
+            result["convergence"] = compare_states(samples, tolerance)
             if args.world in ("hunter", "complete"):
                 common = set.intersection(*(set(sample["hunter_checkpoints"]) for sample in samples))
                 if not common:
@@ -216,7 +217,7 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                         actual = sample["hunter_checkpoints"][tick]
                         if actual[0] != expected[0] or actual[2] != expected[2] or sum(
                             (a - b) ** 2 for a, b in zip(actual[1], expected[1])
-                        ) > 0.001 ** 2:
+                        ) > tolerance ** 2:
                             raise ValueError(f"hunter pose or durable state mismatch at tick {tick}")
                 marks = samples[0]["hunter_events"]
                 if any(sample["hunter_events"] != marks for sample in samples):

@@ -51,6 +51,7 @@ var _result_stats: Label
 var _result_rows: VBoxContainer
 var _result_wait: Label
 var _prefs := ConfigFile.new()
+var background_hosting := true
 
 func _ready() -> void:
 	theme = Industrial.build()
@@ -356,6 +357,16 @@ func _build_settings() -> void:
 		view.interpolate_remote = enabled
 		_save_preference("interpolate", enabled))
 	body.add_child(interpolate)
+	var background := CheckButton.new()
+	background.text = "Stable hosting in background (VSync off)"
+	background.tooltip_text = "Applies while you host. Turning it off can freeze the round when the window is hidden."
+	background_hosting = bool(_prefs.get_value("display", "background_hosting", true))
+	background.button_pressed = background_hosting
+	background.toggled.connect(func(enabled: bool):
+		background_hosting = enabled
+		_save_preference("background_hosting", enabled)
+		session.changed.emit())
+	body.add_child(background)
 	_rule(body)
 	var master_val := float(_prefs.get_value("audio", "master", 0.85))
 	var sfx_val := float(_prefs.get_value("audio", "sfx", 0.85))

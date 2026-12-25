@@ -13,6 +13,9 @@ const RoundState = preload("res://gameplay/round_state.gd")
 const Arena = preload("res://gameplay/arena.gd")
 const Protocol = preload("res://networking/protocol.gd")
 const Telemetry = preload("res://networking/telemetry.gd")
+# RPC channels 1-3 (input, snapshot, control) plus SceneMultiplayer's two system channels.
+const GAME_CHANNELS := 3
+const ENET_CHANNELS := GAME_CHANNELS + 2
 const SignalRound = preload("res://gameplay/signal_round.gd")
 
 # Only the historical benchmark opts in to the v1 arena path.
@@ -103,10 +106,13 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 		return false
 	var next := ENetMultiplayerPeer.new()
 	next.set_bind_ip(bind_address)
-	var error := next.create_server(port, Protocol.CAPACITY - 1, 3)
+	# Leave create_server's channel argument unset: Godot 4.7.2 forwards it to ENet as the
+	# inbound bandwidth (5 B/s), not as a channel limit. channel_limit() sets the limit.
+	var error := next.create_server(port, Protocol.CAPACITY - 1)
 	if error != OK:
 		_error("Cannot host on %s:%d (%s). Check the bind address or choose a free port." % [bind_address, port, error_string(error)])
 		return false
+	next.host.channel_limit(ENET_CHANNELS)
 	_reset()
 	if enet_compression:
 		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
@@ -125,7 +131,7 @@ func join_game(player_name: String, address: String, port: int) -> bool:
 	if peer != null or not _valid_settings(player_name, address, port):
 		return false
 	var next := ENetMultiplayerPeer.new()
-	var error := next.create_client(address, port, 3)
+	var error := next.create_client(address, port, GAME_CHANNELS)
 	if error != OK:
 		_error("Cannot connect to %s:%d (%s)." % [address, port, error_string(error)])
 		return false
