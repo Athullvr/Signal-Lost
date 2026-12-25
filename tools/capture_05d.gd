@@ -10,7 +10,7 @@ const Session = preload("res://networking/session.gd")
 const ArenaView = preload("res://ui/arena_view.gd")
 const Sectors = preload("res://ui/lab_sectors.gd")
 
-const OUT := "docs/phase-05-acceptance-screenshots"
+const OUT := "docs/screenshots/phase-05-acceptance-screenshots"
 const SIZE := Vector2i(1280, 720)
 
 var _session: Session

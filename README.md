@@ -1,0 +1,131 @@
+![Signal Lost — a light cuts through the dark interior of the Containment Facility](assets/ui/lab-backdrop.png)
+
+# SIGNAL LOST
+
+*Darkness separates you. Survival brings you together.*
+
+**v0.9.0 Cross-Platform Preview · Windows / Linux / Android**
+
+Signal Lost is a top-down cooperative survival horror game for **4–10 players**, with Solo Practice for learning the controls and objectives. Explore a shifting maze, recover enough signal fragments to unlock extraction, and decide how far to go back for someone the Hunter caught. The preview is packaged for all three platforms, with device and network acceptance still in progress.
+
+## Game vision
+
+Survival depends on cooperation, awareness, and trust. Every expedition puts the crew in unfamiliar territory with limited light and a threat that reacts to their movements. Exploration, resource management, and shared objectives pull the team forward. Rescuing a crewmate can send it back into danger.
+
+The long-term goal is atmospheric horror that friends can play across platforms, including over a local network without a dedicated server or internet connection. Future updates will use versioned releases and playtest feedback to guide new environments and gameplay improvements. [Read the game vision](docs/GAME_VISION.md).
+
+- **Atmospheric horror** through darkness, environmental storytelling, spatial audio, and uncertainty.
+- **Cooperative survival** through shared objectives, capture, and rescue.
+- **Replayability** through procedural layouts and dynamic encounters.
+- **Accessible multiplayer** through offline LAN, cross-platform controls, and direct connections.
+- **Efficient engineering** through lower network usage with gameplay quality as a fixed constraint.
+
+## Gameplay showcase
+
+| Containment Facility · desktop | Cooperative relay · staged development capture |
+| :---: | :---: |
+| ![Containment Facility expedition](docs/screenshots/phase-08c2-desktop/env_facility_1280x720.png) | ![Two staged crew members operating a relay](docs/screenshots/phase-05b4-screenshots/05-coop-relay.png) |
+| **Forgotten Bunker · development preview** | **Hollow Woods · development preview** |
+| ![Forgotten Bunker gameplay](docs/screenshots/phase-08c2-desktop/env_bunker_1280x720.png) | ![Hollow Woods gameplay](docs/screenshots/phase-08c2-desktop/env_woods_1280x720.png) |
+
+[See the full gallery, including the Hunter, lobby, and Android-layout touch controls](docs/screenshots/README.md).
+
+## Core gameplay
+
+1. **Explore.** Learn the procedural layout, check your route back, and spend flashlight battery where you need it. Blackouts reduce visibility, and a dynamic shortcut can change the route during the round.
+2. **Restore the signal.** Repair terminals or activate the cooperative relay to collect fragments. Two players working both relay pads finish faster. Collect the required fragments before the eight-minute timer expires.
+3. **Keep the crew alive.** Sprinting and machinery can draw the Hunter, who pursues on sight. Captured players have a limited rescue window. Reach them and hold the interaction control to bring them back.
+4. **Extract.** Once the exit unlocks, reach it and hold the interaction control. Get everyone out for Victory. The other outcomes are Partial Escape, Defeat, and Time Expired.
+
+## Environments
+
+| Environment | Availability |
+| --- | --- |
+| **Containment Facility** | The standard map. Research rooms and machinery corridors frame the route to an extraction bulkhead. |
+| **Forgotten Bunker** | Development preview. Fortified corridors, barracks, and heavy blast doors. |
+| **Hollow Woods** | Development preview. Winding woodland paths, isolated buildings, and an evacuation gate. |
+
+## Platform support and installation
+
+The preview packages and SHA-256 manifest are in the development checkout’s local `build/dist/`. Public release downloads are pending. Use the matching package if you received an authorized copy from the project owner.
+
+| Platform | File | Install and launch |
+| --- | --- | --- |
+| Windows x86-64 | `Signal-Lost-v0.9.0-Windows-x86_64.zip` | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
+| Linux x86-64 | `Signal-Lost-v0.9.0-Linux-x86_64.zip` | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
+| Android ARM64 | `Signal-Lost-v0.9.0-Android-arm64-debug.apk` | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](docs/ANDROID_MULTIPLAYER_GUIDE.md). |
+
+For source setup, see the [developer guide](docs/DEVELOPMENT.md).
+
+## How to play
+
+Choose **Solo Practice** to learn the Facility. For a crew expedition, choose **Host Game**, create a lobby on UDP port `31853`, and share the host’s LAN address and port privately. Guests choose **Join Game** and enter those details.
+
+| Action | Desktop | Android |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Left thumbstick |
+| Sprint | Hold Shift | Hold **SPRINT** |
+| Repair, activate, rescue, extract | Hold E | Hold **ACT** |
+| Flashlight | F | Tap **LAMP** |
+| Expedition menu | Esc | Tap **Menu** |
+
+[Read the full gameplay guide](docs/GAMEPLAY_GUIDE.md).
+
+## Multiplayer connectivity
+
+The game supports offline direct-IP play on a shared physical Wi-Fi LAN. One player runs an authoritative listen server and plays alongside the crew. Guests connect to that host over ENet UDP. Everyone must use matching wire protocol and generator versions. Use the default settings and the same preview version for ordinary sessions.
+
+Tailscale is an optional, externally managed connection for remote groups. Ordinary LAN play has no Tailscale, internet, or cloud service dependency. [Physical LAN guide](docs/LAN_TEST_GUIDE.md) · [Optional remote setup](docs/REMOTE_MULTIPLAYER_TAILSCALE.md).
+
+## Engineering architecture
+
+```mermaid
+flowchart LR
+    HostInput["Host player input"] --> Host["Authoritative listen server"]
+    Guests["Windows, Linux, Android guests"] -->|ENet UDP input intent| Host
+    Host -->|Unreliable ordered movement snapshots| Guests
+    Host -->|Reliable events, seed and checkpoints| Guests
+    Host --> World["Movement, Hunter, objectives and extraction"]
+    Guests --> Local["Deterministic map and local presentation"]
+```
+
+All peers generate the base map from the same seed, configuration, and generator version. Desktop and touch feed shared input. Production v5 suppresses unchanged input between keepalives and uses ENet range coding. Experimental v7 adds compact fixed-point snapshot serialization. Reliable gameplay events and checkpoint recovery keep durable state synchronized separately from replaceable poses. Matched pre- and post-Android comparisons protect desktop rendering. [System architecture](docs/ARCHITECTURE.md) · [Networking](docs/NETWORKING.md).
+
+## Performance benchmarks
+
+Phase 06F matched **seven-player localhost laboratory** workload, including a participating host. Figures are **combined uplink and downlink ENet bytes per second per remote client**.
+
+| Configuration | ENet B/s per remote client | Role |
+| --- | ---: | --- |
+| Reference v4 | 4,249.2 | Baseline |
+| Lossless v5 | 2,898.9 | Production default |
+| Compact v7 | 1,549.5 | Experimental candidate, 63.5% below v4 |
+
+The post-Android desktop v5 laboratory run measured **2,892.3 ENet B/s per remote client** and **0.0 px** convergence error at seven players. Matched desktop menus were pixel-identical after the viewport fix. The three environment comparisons showed small frame differences from particles. Physical Wi-Fi traffic and airtime remain unmeasured. [Results and limitations](docs/BENCHMARK_RESULTS.md) · [Methodology](docs/BENCHMARK_SPEC.md) · [Visual parity report](docs/reports/phase-08/PHASE_08C2_CLOSURE_REPORT.md).
+
+## Version history and roadmap
+
+- **v0.8.2 Desktop Preview** introduced standalone Linux and Windows packages.
+- **v0.9.0 Cross-Platform Preview** adds the Android ARM64 build and shared desktop and touch input.
+- **v0.9.1 planned** for multiplayer validation and fixes from device testing.
+- **v1.0.0 planned** as the first stable release after acceptance. Future environments and improvements remain exploratory.
+
+[Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md).
+
+## Developers and contributors
+
+Developer and playtester credits will be listed separately as names and roles are verified and approved. [Contributor and credit guidance](docs/CONTRIBUTING.md).
+
+## Validation status and documentation
+
+| Area | Current evidence |
+| --- | --- |
+| Linux | Standalone runtime verified |
+| Windows | Export verified. Native runtime pending |
+| Android | APK export and debug signature verified. Physical runtime pending |
+| Desktop presentation | Visual parity verified under matched conditions |
+| Multiplayer laboratory | Localhost validation complete, including seven simultaneous peers |
+| Remote Tailscale multiplayer | Pending |
+| Physical offline Wi-Fi | Pending, including the seven-player acceptance run |
+
+[Documentation index](docs/README.md) · [Technical report](docs/TECHNICAL_REPORT.md) · [Historical reports](docs/reports/README.md).

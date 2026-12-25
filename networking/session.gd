@@ -13,6 +13,9 @@ const RoundState = preload("res://gameplay/round_state.gd")
 const Arena = preload("res://gameplay/arena.gd")
 const Protocol = preload("res://networking/protocol.gd")
 const Telemetry = preload("res://networking/telemetry.gd")
+# RPC channels 1-3 (input, snapshot, control) plus SceneMultiplayer's two system channels.
+const GAME_CHANNELS := 3
+const ENET_CHANNELS := GAME_CHANNELS + 2
 const SignalRound = preload("res://gameplay/signal_round.gd")
 
 # Only the historical benchmark opts in to the v1 arena path.
@@ -55,6 +58,16 @@ var active_ms := RoundState.ACTIVE_MS
 var simulation_hz := 60
 var input_hz := 30
 var snapshot_hz := 20
+# Experiment switch: host and clients must match, or they cannot connect.
+var enet_compression := true # complete mode only; lossless
+var compact_snapshots := false # complete mode only; host and clients must match
+var input_suppression := true # send unchanged input at KEEPALIVE_HZ instead of input_hz
+# Well inside the host's 0.25 s intent expiry, with one lost packet to spare.
+const KEEPALIVE_HZ := 10
+const CHANGE_REPEATS := 2
+var _sent_intent := []
+var _repeats := 0
+var _quiet_slots := 0
 var peer: ENetMultiplayerPeer
 var hosting := false
 var admitted := false
@@ -100,11 +113,16 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 		return false
 	var next := ENetMultiplayerPeer.new()
 	next.set_bind_ip(bind_address)
-	var error := next.create_server(port, Protocol.CAPACITY - 1, 3)
+	# Leave create_server's channel argument unset: Godot 4.7.2 forwards it to ENet as the
+	# inbound bandwidth (5 B/s), not as a channel limit. channel_limit() sets the limit.
+	var error := next.create_server(port, Protocol.CAPACITY - 1)
 	if error != OK:
 		_error("Cannot host on %s:%d (%s). Check the bind address or choose a free port." % [bind_address, port, error_string(error)])
 		return false
+	next.host.channel_limit(ENET_CHANNELS)
 	_reset()
+	if enet_compression and complete_mode:
+		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	hosting = true
 	admitted = true
 	development = allow_small
@@ -120,10 +138,12 @@ func join_game(player_name: String, address: String, port: int) -> bool:
 	if peer != null or not _valid_settings(player_name, address, port):
 		return false
 	var next := ENetMultiplayerPeer.new()
-	var error := next.create_client(address, port, 3)
+	var error := next.create_client(address, port, GAME_CHANNELS)
 	if error != OK:
 		_error("Cannot connect to %s:%d (%s)." % [address, port, error_string(error)])
 		return false
+	if enet_compression and complete_mode:
+		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	_reset()
 	_name = player_name.strip_edges()
 	status = "Connecting to %s:%d…" % [address, port]
@@ -133,9 +153,25 @@ func join_game(player_name: String, address: String, port: int) -> bool:
 	changed.emit()
 	return true
 
+func protocol_label() -> String:
+	var ver := _wire_version()
+	if compact_snapshots:
+		return "Protocol v%d (Compact candidate)" % ver
+	if not enet_compression and not input_suppression:
+		return "Protocol v%d (Reference)" % ver
+	return "Protocol v%d (Lossless default)" % ver
+
 func _valid_settings(player_name: String, address: String, port: int) -> bool:
-	if not valid_name(player_name.strip_edges()) or not address.strip_edges().is_valid_ip_address() or port < 1 or port > 65535:
-		_error("Enter a 1–24 character name, an IP address, and a port from 1 to 65535.")
+	var clean_name := player_name.strip_edges()
+	var clean_addr := address.strip_edges()
+	if not valid_name(clean_name):
+		_error("Enter a 1–24 character player name, an IP address, and a port from 1 to 65535.")
+		return false
+	if not clean_addr.is_valid_ip_address():
+		_error("Enter a valid host IP address (IPv4/IPv6, e.g. 192.168.1.24) and UDP port 1 to 65535.")
+		return false
+	if port < 1 or port > 65535:
+		_error("Enter a 1–24 character name, an IP address, and a UDP port from 1 to 65535.")
 		return false
 	return true
 
@@ -250,6 +286,7 @@ func _clear_round() -> void:
 	playing = false
 	tick = 0
 	_input_sequence = 0
+	_sent_intent = []
 	_snapshot_sequence = 0
 	_input_clock = 0
 	_snapshot_clock = 0
@@ -489,7 +526,7 @@ func _process(_delta: float) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	if not admitted and now >= _join_deadline:
-		leave("Join timed out. Check the host IP, UDP port, and whether the lobby is open.", true)
+		leave("Join timed out — no reply from host. Confirm the host IP, UDP port, lobby state, or firewall rules.", true)
 		return
 	if hosting:
 		_advance_round(now)
@@ -536,12 +573,52 @@ func _physics_process(_delta: float) -> void:
 		_input_clock += input_hz
 		if _input_clock >= simulation_hz:
 			_input_clock -= simulation_hz
+			var intent := [direction, sprint, hunter_mode and interact, complete_mode and flashlight]
+			var changed_intent := intent != _sent_intent
+			if not _input_due(changed_intent):
+				return
+			_sent_intent = intent
 			_input_sequence += 1
 			var data := _input_packet()
 			if rpc_id(1, &"_receive_input", data) == OK:
 				telemetry.account("upload", data.size())
 				if telemetry.active:
 					telemetry.input_count += 1
+					telemetry.input_sent(_input_sequence, changed_intent)
+
+# A change is sent at once and repeated to cover loss; otherwise only keepalives.
+func _input_due(changed_intent: bool) -> bool:
+	if not input_suppression or not complete_mode:
+		return true
+	if changed_intent:
+		_repeats = CHANGE_REPEATS
+	elif _repeats > 0:
+		_repeats -= 1
+	elif _quiet_slots + 1 < maxi(1, input_hz / KEEPALIVE_HZ):
+		_quiet_slots += 1
+		return false
+	_quiet_slots = 0
+	return true
+
+func flush_stop_intent() -> void:
+	direction = Vector2.ZERO
+	sprint = false
+	interact = false
+	if not playing or hosting or peer == null:
+		return
+	var intent := [Vector2.ZERO, false, false, complete_mode and flashlight]
+	if intent == _sent_intent:
+		return
+	_sent_intent = intent
+	_repeats = CHANGE_REPEATS
+	_quiet_slots = 0
+	_input_sequence += 1
+	var data := _input_packet()
+	if rpc_id(1, &"_receive_input", data) == OK:
+		telemetry.account("upload", data.size())
+		if telemetry.active:
+			telemetry.input_count += 1
+			telemetry.input_sent(_input_sequence, true)
 
 func _server_tick() -> void:
 	var now := Time.get_ticks_msec()
@@ -573,6 +650,8 @@ func _server_tick() -> void:
 					positions[id] = Arena.move(positions[id], intent.direction, intent.sprint, 1.0 / simulation_hz)
 				else:
 					positions[id] = world.move(positions[id], intent.direction, intent.sprint, 1.0 / simulation_hz)
+				if telemetry.active and id != 1 and acks.get(id, 0) != intent.sequence:
+					telemetry.host_applied(id, intent.sequence)
 				acks[id] = intent.sequence
 				if hunter != null and intent.sprint:
 					hunter.sprint_step(id, positions[id], before.distance_to(positions[id]), tick)
@@ -650,12 +729,16 @@ func _server_tick() -> void:
 				data = Protocol.append_hunter(data, hunter_position, hunter_watermark)
 			if world != null:
 				data = Protocol.stamp_round(data, round_state.id)
+			if compact_snapshots and complete_mode:
+				data = Protocol.compact_snapshot(round_state.id, _revision, tick, hunter_watermark,
+					hunter_position, positions, acks, valid_position)
 			if rpc(&"_snapshot", data) == OK:
 				telemetry.account("upload", data.size() * (roster.size() - 1))
 				if hunter != null and telemetry.active:
 					telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES * (roster.size() - 1)
 				if telemetry.active:
 					telemetry.snapshot_count += 1
+					telemetry.host_sent(tick)
 		snapshot_received.emit(tick)
 	if started > 0:
 		telemetry.tick_ms.append((Time.get_ticks_usec() - started) / 1000.0)
@@ -685,14 +768,20 @@ func _accept_intent(id: int, data: PackedByteArray) -> bool:
 func _receive_input(data: PackedByteArray) -> void:
 	if hosting:
 		telemetry.account("download", data.size())
-		if _accept_intent(multiplayer.get_remote_sender_id(), data) and telemetry.active:
+		var sender := multiplayer.get_remote_sender_id()
+		if _accept_intent(sender, data) and telemetry.active:
 			telemetry.input_count += 1
+			telemetry.host_received(sender, _intents[sender].sequence)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _snapshot(data: PackedByteArray) -> void:
 	if not playing:
 		return
 	telemetry.account("download", data.size())
+	if compact_snapshots and complete_mode:
+		data = Protocol.expand_snapshot(data, round_state.id, roster, hunter_watermark)
+		if data.is_empty():
+			return
 	_apply_snapshot(data)
 
 func _apply_snapshot(data: PackedByteArray) -> void:
@@ -724,6 +813,7 @@ func _apply_snapshot(data: PackedByteArray) -> void:
 			telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES
 	if telemetry.active:
 		telemetry.snapshot_count += 1
+		telemetry.input_acked(int(acks.get(local_id, 0)), tick)
 	snapshot_received.emit(tick)
 
 func _retry_pose() -> void:
@@ -753,7 +843,8 @@ func _wire_version() -> int:
 	if arena_mode:
 		return Protocol.ARENA_VERSION
 	if complete_mode:
-		return Protocol.COMPLETE_VERSION
+		return (Protocol.COMPLETE_VERSION if enet_compression else Protocol.REFERENCE_COMPLETE_VERSION) \
+			+ (Protocol.COMPACT_VERSION_OFFSET if compact_snapshots else 0)
 	return Protocol.HUNTER_VERSION if hunter_mode else Protocol.VERSION
 
 func _connected() -> void:
@@ -1031,6 +1122,8 @@ func _receive_complete_control(message: Array) -> void:
 		hunter_watermark = sequence
 		tick = maxi(tick, event_tick)
 		_gap_since = -1
+		if not hosting and map_revision > 0:
+			_send_control(1, ["door_ack", Protocol.door_ack_packet(round_state.id, map_revision, map_digest_current)])
 		hunter_changed.emit("checkpoint", snapped)
 		complete_changed.emit("checkpoint")
 		_retry_pose()

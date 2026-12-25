@@ -6,7 +6,7 @@ extends SceneTree
 
 const Main = preload("res://ui/main.tscn")
 const RoundState = preload("res://gameplay/round_state.gd")
-const OUT := "docs/phase-05e4-screenshots"
+const OUT := "benchmarks/results/phase05e4-screenshots"
 
 var _peers := {}
 var _failed := 0

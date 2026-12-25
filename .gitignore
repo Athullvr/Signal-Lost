@@ -6,3 +6,19 @@ __pycache__/
 *.tmp
 *.swp
 benchmarks/results/
+build/
+
+# Local tooling, evidence, and signing material
+/.local-evidence/
+/.markdown-collab/
+/.mcp/
+/visual_refernce/
+*.log
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+.env
+.env.*
+!.env.example

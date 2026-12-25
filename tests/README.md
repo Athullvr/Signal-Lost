@@ -99,7 +99,7 @@ python3 tools/arena_bench.py --godot godot --world procedural --players 7 --repe
 python3 tools/arena_bench.py --godot godot --players 4 --repeat 1 --warmup 1 --duration 3 --port 31853
 ```
 
-The default arena command preserves the fixture. Use the exact [Phase 03 baseline revision and full replay command](../benchmarks/PHASE_03_BASELINE.md#reproduce) when comparing measured performance. The sandbox attempts for the short procedural and arena runs failed during UDP socket creation. Reproduce them externally and retain the run manifests and per-peer logs.
+The default arena command preserves the fixture. Use the exact [Phase 03 baseline revision and full replay command](../docs/reports/phase-03/PHASE_03_BASELINE.md#reproduce) when comparing measured performance. The sandbox attempts for the short procedural and arena runs failed during UDP socket creation. Reproduce them externally and retain the run manifests and per-peer logs.
 
 For manual Wi-Fi validation, run `godot --path .` on the host and every client with the same project revision and engine. Use distinct names, the host's LAN IP for joining and the same UDP port. With seven total players, click **Start round**, verify the three-second countdown and separated spawns, then have independent players walk and sprint into corridors and walls while another player watches remote movement. Let the eight-minute clock expire, return to the lobby, start a second round, and check the remaining clients' status after the host disconnects. Use `godot --path . -- --development` for a solo or two-player graphical check. Record real Wi-Fi device counts and topology separately from localhost results.
 

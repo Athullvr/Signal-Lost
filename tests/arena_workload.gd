@@ -25,6 +25,7 @@ var _world_phase := -1
 var _second_started := false
 var _hunter_marks := {}
 var _hunter_checkpoints := {}
+var _complete_checkpoints := {}
 var _hunter_nav: Navigation
 var _hunter_start_direction := Vector2.ZERO
 var _rescue_tick := 0
@@ -59,6 +60,9 @@ func _ready() -> void:
 	session.simulation_hz = int(_config.simulation_hz)
 	session.input_hz = int(_config.input_hz)
 	session.snapshot_hz = int(_config.snapshot_hz)
+	session.enet_compression = bool(_config.get("enet_compression", session.enet_compression))
+	session.compact_snapshots = bool(_config.get("compact_snapshots", session.compact_snapshots))
+	session.input_suppression = bool(_config.get("input_suppression", session.input_suppression))
 	Engine.physics_ticks_per_second = session.simulation_hz
 	# Opt-in preview environment; every peer must allow it.
 	var environment := OS.get_environment("SIGNAL_ENVIRONMENT").to_int()
@@ -74,7 +78,8 @@ func _ready() -> void:
 		if ok:
 			print("ARENA ready port=", _config.port)
 	else:
-		ok = session.join_game("Bench %d" % _slot, "127.0.0.1", int(_config.port))
+		var guest_port := int(_config.guest_ports[_slot - 1]) if _config.has("guest_ports") else int(_config.port)
+		ok = session.join_game("Bench %d" % _slot, "127.0.0.1", guest_port)
 	if not ok:
 		_fail(session.status)
 	elif _host and environment != 0 and not session.select_environment(environment):
@@ -158,7 +163,11 @@ func _on_changed() -> void:
 			session.telemetry.begin(session.peer)
 
 func _physics_process(_delta: float) -> void:
-	if not _started or _finished:
+	if not _started:
+		return
+	if _finished:
+		if _config.get("defer_extraction", false) and session.playing and session.round_state.id == 1:
+			_drive_complete_scenario()
 		return
 	if session.complete_mode:
 		_drive_complete_scenario()
@@ -232,6 +241,11 @@ func _on_snapshot(tick: int) -> void:
 		_write_sample(tick)
 
 func _record_checkpoint(tick: int) -> void:
+	if session.complete_mode and session.signal_round != null:
+		_complete_checkpoints[str(tick)] = [
+			session.map_revision, session.world.digest(), session.signal_round.completed_mask,
+			session.signal_round.fragments, session.signal_round.exit_unlocked,
+		]
 	if session.hunter_mode:
 		if not session.valid_position(session.hunter_position):
 			_fail("invalid hunter pose")
@@ -289,6 +303,7 @@ func _write_sample(tick: int) -> void:
 		_sample["hunter_events"] = _hunter_marks
 	if session.complete_mode:
 		_sample["map_revision"] = session.map_revision
+		_sample["complete_checkpoints"] = _complete_checkpoints
 		_sample["fragments"] = session.signal_round.fragments if session.signal_round != null else 0
 		_sample["exit_unlocked"] = session.signal_round.exit_unlocked if session.signal_round != null else false
 		_sample["complete_watermark"] = session.hunter_watermark
@@ -435,7 +450,8 @@ func _drive_complete_scenario() -> void:
 		var gate := session.world.center(session.world.exit_cell)
 		var at: Vector2 = session.positions[session.local_id]
 		if at.distance_to(gate) <= 35.0:
-			session.interact = true
+			# Keep the extraction interaction out of the measurement and checkpoint windows.
+			session.interact = not _config.get("defer_extraction", false) or _finished
 			return
 		var goal := _hunter_nav.cell(gate)
 		if _hunter_nav.goal != goal:

@@ -6,7 +6,7 @@ const Hunter = preload("res://gameplay/hunter_round.gd")
 const Session = preload("res://networking/session.gd")
 const ArenaView = preload("res://ui/arena_view.gd")
 
-const OUT_DIR := "docs/phase-05b4-screenshots"
+const OUT_DIR := "docs/screenshots/phase-05b4-screenshots"
 
 var _session: Session
 var _view: ArenaView

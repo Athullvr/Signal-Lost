@@ -3,7 +3,9 @@ extends RefCounted
 const Arena = preload("res://gameplay/arena.gd")
 const VERSION := 2
 const HUNTER_VERSION := 3
-const COMPLETE_VERSION := 4
+const COMPLETE_VERSION := 5 # range-coded ENet datagrams
+const REFERENCE_COMPLETE_VERSION := 4 # uncompressed, kept for before/after benchmarks
+const COMPACT_VERSION_OFFSET := 2 # added by the experimental compact snapshot format
 const HUNTER_BYTES := 12
 const ARENA_VERSION := 1
 const CAPACITY := 10
@@ -132,3 +134,65 @@ static func read_door_ack(data: PackedByteArray) -> Dictionary:
 		"map_revision": data.decode_u16(4),
 		"digest": data.slice(6, 38).hex_encode(),
 	}
+
+# Compact snapshot (experimental, complete mode). Actors are ordered by sorted
+# roster ID, so IDs are not sent; the receiver rebuilds the regular packet and
+# runs it through the normal validation and recovery path.
+#   round u16, roster revision u16, tick u32, event watermark u16,
+#   hunter x/y u16, then x/y u16 and input ack u16 per actor.
+const COMPACT_HEADER := 14
+const COMPACT_ACTOR := 6
+const COMPACT_SCALE := 32.0 # 1/32 px; u16 covers 2047 px
+
+static func _write_point(data: PackedByteArray, offset: int, point: Vector2, valid_position: Callable) -> void:
+	var scaled := point * COMPACT_SCALE
+	var best := scaled.round()
+	# Rounding may push an actor touching a wall into it; keep a valid neighbor.
+	if not valid_position.call(best / COMPACT_SCALE):
+		for candidate: Vector2 in [scaled.floor(), scaled.ceil(), Vector2(floorf(scaled.x), ceilf(scaled.y)), Vector2(ceilf(scaled.x), floorf(scaled.y))]:
+			if valid_position.call(candidate / COMPACT_SCALE):
+				best = candidate
+				break
+	data.encode_u16(offset, int(best.x))
+	data.encode_u16(offset + 2, int(best.y))
+
+static func _read_point(data: PackedByteArray, offset: int) -> Vector2:
+	return Vector2(data.decode_u16(offset), data.decode_u16(offset + 2)) / COMPACT_SCALE
+
+static func compact_snapshot(round_id: int, revision: int, tick: int, watermark: int, hunter: Vector2,
+		positions: Dictionary, acks: Dictionary, valid_position: Callable) -> PackedByteArray:
+	var data := PackedByteArray()
+	data.resize(COMPACT_HEADER + COMPACT_ACTOR * positions.size())
+	data.encode_u16(0, round_id & 0xffff)
+	data.encode_u16(2, revision & 0xffff)
+	data.encode_u32(4, tick)
+	data.encode_u16(8, watermark & 0xffff)
+	_write_point(data, 10, hunter, valid_position)
+	var ids := positions.keys()
+	ids.sort()
+	var offset := COMPACT_HEADER
+	for id in ids:
+		_write_point(data, offset, positions[id], valid_position)
+		data.encode_u16(offset + 4, int(acks.get(id, 0)) & 0xffff)
+		offset += COMPACT_ACTOR
+	return data
+
+# Returns the regular round-stamped hunter snapshot, or empty when malformed.
+static func expand_snapshot(data: PackedByteArray, round_id: int, roster: Dictionary, known_watermark: int) -> PackedByteArray:
+	if data.size() != COMPACT_HEADER + COMPACT_ACTOR * roster.size() or data.decode_u16(0) != (round_id & 0xffff):
+		return PackedByteArray()
+	var tick := data.decode_u32(4)
+	# Watermarks only travel as 16 bits; take the value nearest the known one.
+	var step := (data.decode_u16(8) - known_watermark) & 0xffff
+	var watermark := maxi(0, known_watermark + (step if step < 0x8000 else step - 0x10000))
+	var ids := roster.keys()
+	ids.sort()
+	var positions := {}
+	var acks := {}
+	var offset := COMPACT_HEADER
+	for id in ids:
+		positions[id] = _read_point(data, offset)
+		acks[id] = data.decode_u16(offset + 4)
+		offset += COMPACT_ACTOR
+	var full := snapshot_packet(data.decode_u16(2), tick, tick, positions, acks)
+	return stamp_round(append_hunter(full, _read_point(data, 10), watermark), round_id)
