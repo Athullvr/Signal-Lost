@@ -55,6 +55,8 @@ var active_ms := RoundState.ACTIVE_MS
 var simulation_hz := 60
 var input_hz := 30
 var snapshot_hz := 20
+# Experiment switch: host and clients must match, or they cannot connect.
+var enet_compression := false
 var peer: ENetMultiplayerPeer
 var hosting := false
 var admitted := false
@@ -105,6 +107,8 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 		_error("Cannot host on %s:%d (%s). Check the bind address or choose a free port." % [bind_address, port, error_string(error)])
 		return false
 	_reset()
+	if enet_compression:
+		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	hosting = true
 	admitted = true
 	development = allow_small
@@ -124,6 +128,8 @@ func join_game(player_name: String, address: String, port: int) -> bool:
 	if error != OK:
 		_error("Cannot connect to %s:%d (%s)." % [address, port, error_string(error)])
 		return false
+	if enet_compression:
+		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	_reset()
 	_name = player_name.strip_edges()
 	status = "Connecting to %s:%d…" % [address, port]

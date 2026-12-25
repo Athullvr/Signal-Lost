@@ -177,3 +177,11 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Evidence: all Godot suites including `selection_regression.gd` (34), 11 Python tests, a successive three-map localhost session and a 4-player Bunker smoke pass.
 - Git: push guards restored with owner approval. Automation still commits locally.
 - Next action: Phase 05E.5 manual and LAN acceptance, then release flags and the performance matrix. Phase 06 not started.
+
+## Phase 05E.5 final acceptance handoff (2026-12-25)
+
+- All suites pass; staged four-peer rounds pass in all three environments and on switching back to Facility. Details and tables: [PHASE_05E_ACCEPTANCE.md](PHASE_05E_ACCEPTANCE.md).
+- Benchmarks (localhost): Facility and Woods pass at 4/7/10, Bunker at 4/7; all three pass 7-player full presentation (Facility on rerun). Bunker 10 failed twice: the staged round ends before the measurement window.
+- Blockers to release: manual visual and listening acceptance, physical LAN round. Bunker and Woods stay gated.
+- Open: hidden-host VSync throttling (high priority); Git push guards were removed externally and pushes occurred; third-party reference images are tracked.
+- Next action: owner settles Git automation and performs manual rounds, then applies the release flags or starts Phase 06. Phase 06 not started.

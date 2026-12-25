@@ -141,6 +141,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     config = dict(players=players, port=args.port, warmup=args.warmup, duration=args.duration,
                   simulation_hz=args.simulation_hz, input_hz=args.input_hz, snapshot_hz=args.snapshot_hz,
                   seed=args.seed, workload=args.workload)
+    if args.enet_compression:
+        config["enet_compression"] = True
     if args.world != "arena":
         config.update(countdown_ms=600, active_ms=round((args.warmup + args.duration + 4) * 1000))
     if args.world in ("hunter", "complete"):
@@ -309,6 +311,7 @@ def main():
     parser.add_argument("--simulation-hz", type=int, default=60)
     parser.add_argument("--input-hz", type=int, default=30)
     parser.add_argument("--snapshot-hz", type=int, default=20)
+    parser.add_argument("--enet-compression", action="store_true", help="range-code ENet datagrams on every peer")
     parser.add_argument("--render-host", action="store_true")
     parser.add_argument("--full-presentation", action="store_true",
                         help="rendered host also runs spatial audio and the production HUD")

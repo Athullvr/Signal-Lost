@@ -109,3 +109,5 @@ Protocol v4 adds **0 steady-state bytes** per input (20 B round-stamped, flag bi
 ## Phase 05E.1 environment registry
 
 The canonical map's existing `theme` integer is the environment ID. The registry separates shared generator configuration in `gameplay/environment_registry.gd` from local rendering and audio data in `ui/environment_presentation.gd`. Facility v2 retains its existing digest and remains the default. Bunker and Woods are gated previews built from the common connected floor grid. The host selects in the lobby, then the reliable world payload and existing map/descriptor acknowledgments commit the selection. Movement, navigation, objectives, the one shortcut and checkpoint recovery are shared across every profile. [Phase 05E architecture](PHASE_05E_ARCHITECTURE.md)
+
+Phase 05E.5 added no runtime change. Selection stays a lobby-only message; full presentation adds no steady-state traffic in localhost runs. Bunker and Woods remain unreleased. [Acceptance and Phase 06 baseline](PHASE_05E_ACCEPTANCE.md)

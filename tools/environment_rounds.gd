@@ -12,7 +12,7 @@ const Session = preload("res://networking/session.gd")
 const RoundState = preload("res://gameplay/round_state.gd")
 const Hunter = preload("res://gameplay/hunter_round.gd")
 const Maze = preload("res://gameplay/maze.gd")
-const OUT := "docs/phase-05e5-screenshots"
+const OUT := "benchmarks/results/phase05e5-screenshots" # ignored: lobby shots show the LAN address
 const NAMES := ["Host", "Guest", "Wwwwwwwwwwwwwwwwwwwwwwww", "Bartholomew Longname 003"]
 
 var mains: Array = [] # full presentation: host, one guest
@@ -63,6 +63,7 @@ func _run() -> void:
 			var main := Main.instantiate()
 			main.name = "Main"
 			holder.add_child(main)
+			main._scripted = true # keyboard polling must not overwrite driven intent
 			mains.append(main)
 			peers.append(main.session)
 		else:
@@ -169,7 +170,7 @@ func _round(environment: int) -> void:
 	if not await _wait(func(): return _all(func(s): return s.playing), 6, tag + " active"):
 		return
 	var map: Maze = host.world
-	_check(_all(func(s): return s.world != null and s.world.seed == 2026 and s.world.digest() == map.digest()
+	_check(_all(func(s): return s.world != null and s.world.seed == 2026 and s.world.digest() == map.digest() \
 		and s.environment_id() == environment), tag + " seed, environment and digest agree")
 	var spawns := {}
 	for id in host.positions:
@@ -198,7 +199,7 @@ func _round(environment: int) -> void:
 	_check(inside, tag + " collision holds against walls")
 	_idle()
 	await _sleep(0.6)
-	_check(_all(func(s): return host.positions.keys().all(func(id): return s.positions.has(id)
+	_check(_all(func(s): return host.positions.keys().all(func(id): return s.positions.has(id) \
 		and s.positions[id].distance_to(host.positions[id]) < 0.01)), tag + " positions converge")
 
 	# Shortcut (timer driven) and blackout.
@@ -226,7 +227,7 @@ func _round(environment: int) -> void:
 	await _wait(func(): return sr.fragments >= sr.required_fragments and sr.exit_unlocked, 14, tag + " stations complete")
 	_idle()
 	_check(sr.fragments >= sr.required_fragments, tag + " terminals %d and relay %d completed" % [total - relays, relays])
-	await _wait(func(): return _all(func(s): return s.signal_round != null
+	await _wait(func(): return _all(func(s): return s.signal_round != null \
 		and s.signal_round.fragments == sr.fragments and s.signal_round.exit_unlocked), 4, tag + " fragments reach guests")
 
 	# Capture by the production hunter, then a held rescue by another player.
@@ -244,7 +245,7 @@ func _round(environment: int) -> void:
 	hunter.grace_ticks = never
 	if captured:
 		_check(true, tag + " capture by production hunter")
-		await _wait(func(): return _all(func(s): return s.hunter_rows.has(victim)
+		await _wait(func(): return _all(func(s): return s.hunter_rows.has(victim) \
 			and s.hunter_rows[victim][0] == Hunter.Status.CAPTURED), 4, tag + " capture reaches guests")
 		host.positions[rescuer] = host.positions[victim]
 		peers[3].interact = true
@@ -266,8 +267,8 @@ func _round(environment: int) -> void:
 	for main in mains:
 		var view = main._view._laboratory
 		if graphical:
-			_check(view._profile.atlas == view.Presentation.profile(environment).atlas
-				and view._canopy.visible == (environment == 2)
+			_check(view._profile.atlas == view.Presentation.profile(environment).atlas \
+				and view._canopy.visible == (environment == 2) \
 				and main._audio._environment == environment, tag + " presentation matches")
 
 	_check(host.return_to_lobby(), tag + " return to lobby")
@@ -276,9 +277,9 @@ func _round(environment: int) -> void:
 	_check(_all(func(s): return s.environment_id() == environment), tag + " selection kept")
 	for main in mains:
 		if graphical:
-			_check(not main._audio._ambience_hum.playing
-				and not main._audio._machinery_pool.any(func(v): return v.playing)
-				and not main._audio._spatial_pool.any(func(v): return v.playing)
+			_check(not main._audio._ambience_hum.playing \
+				and not main._audio._machinery_pool.any(func(v): return v.playing) \
+				and not main._audio._spatial_pool.any(func(v): return v.playing) \
 				and not main._view._laboratory._canopy.visible, tag + " lobby has no stale audio or canopy")
 	print("RESOURCES ", tag, " nodes=", Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		" orphans=", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),

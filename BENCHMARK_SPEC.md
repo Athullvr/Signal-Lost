@@ -96,6 +96,8 @@ Six external runs on `a158e2c6c9e4e79e927bc3a379b348905a307730` (dirty worktree 
 - `--render-host --full-presentation` also runs the production HUD and spatial audio on the host. Report it separately; record the `PRESENTATION` line from `peer-0.stdout`.
 - Keep the rendered window visible for the whole run. A hidden window can throttle to about 1 FPS under vsync, which invalidates the trial.
 
-## Multi-environment evaluation planned for Phase 05E.4
+## Multi-environment evaluation (run in Phase 05E.5)
 
 Retain the existing Facility workloads and CLI defaults. Add an explicit environment input for opt-in complete-mode evaluations and record stable ID, generator version, exact map config, seed, per-round base/descriptor digests, final revision/digest and presentation quality in the manifest. Confirm the same committed environment and digests on all peers. Keep a 4/7/10 matrix per released profile, with rendered and full-presentation comparisons at matched profile, seed, viewport and settings. Report initialization serialization bytes separately from active application, ENet and wire traffic. The 05E.1 runner is unchanged; its four-player Facility smoke is functional evidence only. [Initialization measurements](PHASE_05E_ARCHITECTURE.md)
+
+Phase 05E.5: `python3 tools/acceptance_matrix.py` runs 4/7/10 headless plus 7-player full presentation for each environment through `arena_bench.py --environment {0,1,2}` and writes a manifest with CPU and RSS samples. Keep windows visible and do not interact with them. The staged Bunker 10-player workload extracts before a 30 s window ends and is reported as failed. Results: [Phase 05E acceptance](PHASE_05E_ACCEPTANCE.md).
