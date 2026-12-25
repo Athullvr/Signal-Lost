@@ -173,11 +173,10 @@ func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> voi
 	queue_redraw()
 
 func refresh_markers() -> void:
-	if _has_art:
-		if _landmarks != null:
-			_landmarks.update_state(_map, _signal_round)
-		if _marker_layer != null:
-			_marker_layer.queue_redraw()
+	if _has_art and _landmarks != null:
+		_landmarks.update_state(_map, _signal_round)
+	if _marker_layer != null:
+		_marker_layer.queue_redraw()
 	else:
 		queue_redraw()
 

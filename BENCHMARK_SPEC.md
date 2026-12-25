@@ -95,3 +95,7 @@ Six external runs on `a158e2c6c9e4e79e927bc3a379b348905a307730` (dirty worktree 
 - `--render-host` draws the laboratory and effects with no HUD or audio.
 - `--render-host --full-presentation` also runs the production HUD and spatial audio on the host. Report it separately; record the `PRESENTATION` line from `peer-0.stdout`.
 - Keep the rendered window visible for the whole run. A hidden window can throttle to about 1 FPS under vsync, which invalidates the trial.
+
+## Multi-environment evaluation planned for Phase 05E.4
+
+Retain the existing Facility workloads and CLI defaults. Add an explicit environment input for opt-in complete-mode evaluations and record stable ID, generator version, exact map config, seed, per-round base/descriptor digests, final revision/digest and presentation quality in the manifest. Confirm the same committed environment and digests on all peers. Keep a 4/7/10 matrix per released profile, with rendered and full-presentation comparisons at matched profile, seed, viewport and settings. Report initialization serialization bytes separately from active application, ENet and wire traffic. The 05E.1 runner is unchanged; its four-player Facility smoke is functional evidence only. [Initialization measurements](PHASE_05E_ARCHITECTURE.md)

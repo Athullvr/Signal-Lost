@@ -318,7 +318,7 @@ func _advance_round(now_ms: int) -> void:
 		RoundState.Phase.COUNTDOWN:
 			if signal_round != null:
 				signal_round.start_active(now_ms)
-			_host_phase(RoundState.Phase.ACTIVE, now_ms, active_ms, "Explore the facility and recover the signal.")
+			_host_phase(RoundState.Phase.ACTIVE, now_ms, active_ms, "Explore and recover the signal.")
 			if playing:
 				_publish_roster()
 		RoundState.Phase.ACTIVE:

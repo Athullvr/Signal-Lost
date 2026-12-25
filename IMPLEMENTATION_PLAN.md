@@ -27,3 +27,14 @@ Phases 04A and 04B share the original six-hour core gameplay budget. The phase b
 - **Map mutations and recovery.** Use bounded candidate changes and a reachability check. Commit one authoritative revision and test reordering, recovery, and collision updates together.
 - **Host contention.** Profile a rendered host independently of headless runs. Keep the hunter's path requests bounded and simplify particles and shadows if they dominate frame budget.
 - **Schedule pressure.** Timebox speculative changes and preserve the working baseline. If a required mechanic, foundational gate, or benchmark target misses, record the miss and its impact on assessment readiness.
+
+## Phase 05E environment expansion
+
+| Stage | Deliverable | Acceptance boundary |
+|---|---|---|
+| 05E.1 | Shared profile registry, deterministic preview layouts, v4 world initialization and local presentation contracts | Frozen Facility digests, valid preview layouts for 4–10, acknowledgment and recovery tests, one rendered Facility localhost smoke |
+| 05E.2 | Forgotten Bunker art, regions, material steps and audio | Distinct reinforced environment with complete shared objective and shortcut presentation. Preview remains gated. |
+| 05E.3 | Hollow Woods terrain, outposts, vegetation, effects and audio | Organic but legible boundaries, shared LOS and traversal, clear extraction. Preview remains gated. |
+| 05E.4 | Host selection, release gates and cross-environment evaluation | Only validated environments appear in the picker. Run distinct environment workloads and preserve Facility controls. |
+
+[Detailed handoff](PHASE_05E_ARCHITECTURE.md)

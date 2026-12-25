@@ -1,5 +1,6 @@
 extends Node
 
+const Presentation = preload("res://ui/environment_presentation.gd")
 const Maze = preload("res://gameplay/maze.gd")
 const Hunter = preload("res://gameplay/hunter_round.gd")
 const HunterNavigation = preload("res://gameplay/hunter_navigation.gd")
@@ -21,6 +22,8 @@ const MUFFLE_PITCH := 0.88
 
 var _enabled := false
 var _streams := {}
+var _environment := -1
+var _bank: Presentation.Profile
 var _rng := RandomNumberGenerator.new()
 
 var _listener: AudioListener2D
@@ -77,6 +80,7 @@ func _ready() -> void:
 	_ensure_buses()
 	_load_streams()
 	_build_players()
+	_select_bank(Maze.Environments.DEFAULT)
 	apply_settings(master_volume, sfx_volume, ambient_volume, muted)
 	_enabled = true
 
@@ -92,7 +96,7 @@ func _ensure_buses() -> void:
 			AudioServer.set_bus_send(idx, "Master")
 
 func _load_wav(path: String, looping := false) -> AudioStream:
-	if not ResourceLoader.exists(path):
+	if path.is_empty() or not ResourceLoader.exists(path):
 		return null
 	var stream := load(path) as AudioStream
 	if looping and stream is AudioStreamWAV:
@@ -107,13 +111,7 @@ func _load_wav(path: String, looping := false) -> AudioStream:
 	return stream
 
 func _load_streams() -> void:
-	_streams["lab_hum"] = _load_wav("res://assets/audio/ambience/lab_hum.wav", true)
-	_streams["blackout_drone"] = _load_wav("res://assets/audio/ambience/blackout_drone.wav", true)
-	_streams["machinery_loop"] = _load_wav("res://assets/audio/sfx/machinery_loop.wav", true)
-	for i in range(3):
-		_streams["step_concrete_%d" % i] = _load_wav("res://assets/audio/sfx/step_concrete_%d.wav" % i)
 	for i in range(2):
-		_streams["step_metal_%d" % i] = _load_wav("res://assets/audio/sfx/step_metal_%d.wav" % i)
 		_streams["hunter_step_%d" % i] = _load_wav("res://assets/audio/sfx/hunter_step_%d.wav" % i)
 	for name in [
 		"hunter_breath", "hunter_pursue", "hunter_capture",
@@ -131,13 +129,11 @@ func _build_players() -> void:
 
 	_ambience_hum = AudioStreamPlayer.new()
 	_ambience_hum.bus = BUS_AMBIENCE
-	_ambience_hum.stream = _streams.get("lab_hum")
 	_ambience_hum.volume_db = -14.0
 	add_child(_ambience_hum)
 
 	_ambience_drone = AudioStreamPlayer.new()
 	_ambience_drone.bus = BUS_AMBIENCE
-	_ambience_drone.stream = _streams.get("blackout_drone")
 	_ambience_drone.volume_db = -40.0
 	add_child(_ambience_drone)
 
@@ -153,7 +149,6 @@ func _build_players() -> void:
 	for i in range(MAX_MACHINERY_VOICES):
 		var m := AudioStreamPlayer2D.new()
 		m.bus = BUS_SFX
-		m.stream = _streams.get("machinery_loop")
 		m.max_distance = MAX_MACHINERY_DIST
 		m.attenuation = 1.5
 		m.panning_strength = 1.0
@@ -167,6 +162,28 @@ func _build_players() -> void:
 	_personal_player = AudioStreamPlayer.new()
 	_personal_player.bus = BUS_SFX
 	add_child(_personal_player)
+
+func _select_bank(environment: int) -> void:
+	if _environment == environment:
+		return
+	if _bank != null:
+		for surface in _bank.steps:
+			for i in range(_bank.steps[surface]):
+				_streams.erase("step_%s_%d" % [surface, i])
+	_environment = environment
+	_bank = Presentation.profile(environment)
+	_ambience_hum.stop()
+	_ambience_drone.stop()
+	_ambience_hum.stream = _load_wav(_bank.ambient_loop, true)
+	_ambience_drone.stream = _load_wav(_bank.blackout_loop, true)
+	var machinery := _load_wav(_bank.interaction_loop, true)
+	for voice in _machinery_pool:
+		voice.stop()
+		voice.stream = machinery
+	for surface in _bank.steps:
+		for i in range(_bank.steps[surface]):
+			var key := "step_%s_%d" % [surface, i]
+			_streams[key] = _load_wav("res://assets/audio/sfx/%s.wav" % key)
 
 static func _linear_to_db_clamped(value: float) -> float:
 	var v := clampf(value, 0.0, 1.0)
@@ -269,6 +286,13 @@ func is_metal_tile(map: Maze, pos: Vector2) -> bool:
 	# Deterministic visual floor variation: industrial grating stripes near corridors/junctions
 	return ((cell.x + cell.y) % 5 == 0)
 
+func _footstep_clip(map: Maze, pos: Vector2) -> String:
+	if _bank == null:
+		return ""
+	var surface := _bank.alternate_surface if is_metal_tile(map, pos) else _bank.primary_surface
+	var variants: int = _bank.steps.get(surface, 0)
+	return "step_%s_%d" % [surface, _rng.randi_range(0, variants - 1)] if variants > 0 else ""
+
 func reset_state() -> void:
 	_last_round_id = -1
 	_last_exit_unlocked = false
@@ -343,6 +367,8 @@ func _sync_nav(map: Maze, map_revision: int) -> void:
 		_nav_rev = -1
 		return
 	if _nav_map != map or _nav_rev != map_revision:
+		if _enabled:
+			_select_bank(map.config.theme)
 		_nav_map = map
 		_nav_rev = map_revision
 		_nav = HunterNavigation.new(map)
@@ -523,8 +549,7 @@ func update_frame(delta: float, phase: int, local_id: int, local_pos: Vector2,
 					_step_accum[id] = 0.0
 					_step_cooldown[id] = 0.16
 					var sprinting := speed_sq > (150.0 * 150.0)
-					var metal := is_metal_tile(map, pos)
-					var clip := ("step_metal_%d" % _rng.randi_range(0, 1)) if metal else ("step_concrete_%d" % _rng.randi_range(0, 2))
+					var clip := _footstep_clip(map, pos)
 					var vol := (-7.0 if sprinting else -13.0) if id == local_id else (-9.0 if sprinting else -15.0)
 					var pitch := _rng.randf_range(0.92, 1.08) * (1.06 if sprinting else 0.96)
 					if id == local_id:

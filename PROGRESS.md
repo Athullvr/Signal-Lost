@@ -149,3 +149,9 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Blockers for LAN acceptance: a hidden host window throttles to about 1 FPS with default vsync (workaround `--disable-vsync`).
 - Open decisions: vsync behaviour; third-party reference images in the public repository; Antigravity IDE auto commit and push.
 - Next action: two-device LAN round with manual visual and audio review. Phase 06 not started.
+
+## Phase 05E.1 environment architecture handoff
+
+- Added a typed generator registry, Facility compatibility, two deterministic preview profiles and separate local presentation/audio data. Normal play remains Facility-only; preview selection is gated and reuses the v4 world payload and digest checks. [Architecture and file ownership](PHASE_05E_ARCHITECTURE.md)
+- Existing regressions and the preview layout, acknowledgment and recovery suite passed. Facility world-init messages at seed 2026 matched checkpoint `4b7d0de` byte-for-byte at 4/7/10 players. Four-player rendered localhost smoke passed all checks with the full presentation enabled.
+- The local `phase-05e-environments` branch isolates these changes. Stable `master` remains `4b7d0de`. When authorized, start 05E.2 with the Bunker atlas and distinct chamber presentation while keeping its production selector gated. Preview art/audio, the expanded matrix and physical LAN validation remain pending.

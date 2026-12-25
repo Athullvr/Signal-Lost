@@ -187,25 +187,26 @@ func _near(point: Vector2) -> bool:
 	return point.distance_squared_to(_viewer) < EMITTER_RANGE * EMITTER_RANGE
 
 func _draw() -> void:
-	if _map == null or _layout == null:
+	if _map == null:
 		return
-	if not _low:
-		_draw_dust()
-		for i in range(_layout.vents.size()):
-			if _near(_layout.vents[i]):
-				_draw_steam(_layout.vents[i], i)
-		for i in range(_layout.sparks.size()):
-			if _near(_layout.sparks[i]):
-				_draw_sparks(_layout.sparks[i], 3.2 + float(i % 4) * 0.9, float(i) * 1.37, 12)
-	for light: Dictionary in _layout.indicators:
-		if _near(light.point):
-			var level := 0.75
-			if not _low:
-				# Slow breathing with an occasional soft sag; never a hard strobe.
-				level = 0.65 + 0.35 * sin(_time * 2.1 + light.phase * TAU)
-				level *= 1.0 - 0.45 * pow(maxf(0.0, sin(_time * 0.7 + light.phase * 9.0)), 12.0)
-			draw_texture_rect(_puff, Rect2(light.point - Vector2(7, 7), Vector2(14, 14)), false, Color(light.color, level * 0.5))
-			draw_rect(Rect2(light.point - Vector2(1.5, 1.5), Vector2(3, 3)), Color(light.color, level))
+	if _layout != null:
+		if not _low:
+			_draw_dust()
+			for i in range(_layout.vents.size()):
+				if _near(_layout.vents[i]):
+					_draw_steam(_layout.vents[i], i)
+			for i in range(_layout.sparks.size()):
+				if _near(_layout.sparks[i]):
+					_draw_sparks(_layout.sparks[i], 3.2 + float(i % 4) * 0.9, float(i) * 1.37, 12)
+		for light: Dictionary in _layout.indicators:
+			if _near(light.point):
+				var level := 0.75
+				if not _low:
+					# Slow breathing with an occasional soft sag; never a hard strobe.
+					level = 0.65 + 0.35 * sin(_time * 2.1 + light.phase * TAU)
+					level *= 1.0 - 0.45 * pow(maxf(0.0, sin(_time * 0.7 + light.phase * 9.0)), 12.0)
+				draw_texture_rect(_puff, Rect2(light.point - Vector2(7, 7), Vector2(14, 14)), false, Color(light.color, level * 0.5))
+				draw_rect(Rect2(light.point - Vector2(1.5, 1.5), Vector2(3, 3)), Color(light.color, level))
 	_draw_stations()
 	_draw_shutter()
 	for pulse: Dictionary in _pulses:

@@ -12,6 +12,8 @@ class Profile extends RefCounted:
 	var blackout_loop := ""
 	var interaction_loop := ""
 	var steps: Dictionary[StringName, int] = {}
+	var primary_surface := &"concrete"
+	var alternate_surface := &"metal"
 	var regions: PackedStringArray
 	var objective_style := ""
 	var extraction_style := ""
@@ -42,7 +44,7 @@ static func profile(id: int) -> Profile:
 			view.blackout_loop = "res://assets/audio/ambience/blackout_drone.wav"
 			view.interaction_loop = "res://assets/audio/sfx/machinery_loop.wav"
 			view.steps = {&"concrete": 3, &"metal": 2}
-			view.regions = ["Research", "Containment", "Electrical", "Machinery", "Medical", "Storage"]
+			view.regions = ["Research", "Containment", "Electrical", "Medical", "Storage"]
 			view.floor_material = "Concrete and steel grating"
 			view.boundary_material = "Blue-grey concrete and steel"
 			view.objective_style = "Research terminals and breaker cabinets"
@@ -51,6 +53,8 @@ static func profile(id: int) -> Profile:
 		Environments.Id.BUNKER:
 			view.regions = ["Storage", "Barracks", "Communications", "Maintenance"]
 			view.floor_material = "Scuffed concrete and diamond plate"
+			view.primary_surface = &"bunker_concrete"
+			view.alternate_surface = &"bunker_plate"
 			view.boundary_material = "Reinforced concrete and ribbed steel"
 			view.objective_style = "Radio racks and switchgear"
 			view.extraction_style = "Blast door"
@@ -62,6 +66,8 @@ static func profile(id: int) -> Profile:
 		Environments.Id.WOODS:
 			view.regions = ["Clearing", "Cabin", "Research Outpost", "Trail"]
 			view.floor_material = "Soil, gravel and timber"
+			view.primary_surface = &"woods_soil"
+			view.alternate_surface = &"woods_timber"
 			view.boundary_material = "Root banks, rock and dense vegetation"
 			view.objective_style = "Field instruments and outpost relays"
 			view.extraction_style = "Outdoor pickup marker"
