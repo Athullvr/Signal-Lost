@@ -5,6 +5,7 @@ const Session = preload("res://networking/session.gd")
 const Sight = preload("res://gameplay/hunter_navigation.gd")
 
 var session: Session
+var mobile_mode := false
 var clock: Label
 var fragments: Label
 var battery: Label
@@ -15,6 +16,9 @@ var _alert_panel: PanelContainer
 var _prompt_panel: PanelContainer
 var _battery_panel: PanelContainer
 var _fragment_panel: PanelContainer
+var _top_panel: PanelContainer
+var _menu_panel: PanelContainer
+var _insets := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 var resume_menu: Button
 var _nav: Sight
 var _station_samples := {}
@@ -25,9 +29,9 @@ func _ready() -> void:
 	_fragment_panel = _dock(0.0, 0.0, 22, 18)
 	fragments = Industrial.label("", 16, Industrial.IVORY, true)
 	_fragment_panel.add_child(fragments)
-	var top := _dock(0.5, 0.0, 0, 18)
+	_top_panel = _dock(0.5, 0.0, 0, 18)
 	var top_stack := VBoxContainer.new()
-	top.add_child(top_stack)
+	_top_panel.add_child(top_stack)
 	clock = Industrial.label("", 27, Industrial.IVORY, true)
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_stack.add_child(clock)
@@ -52,11 +56,76 @@ func _ready() -> void:
 	progress.show_percentage = false
 	progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(progress)
-	var menu := _dock(1.0, 1.0, -22, -18)
+	_menu_panel = _dock(1.0, 1.0, -22, -18)
 	resume_menu = Button.new()
 	resume_menu.text = "Esc   Menu"
-	menu.add_child(resume_menu)
+	_menu_panel.add_child(resume_menu)
 	session.complete_changed.connect(_capture_station_samples)
+	apply_layout(mobile_mode, _insets)
+
+func _place_dock(node: PanelContainer, x: float, y: float, dx: int, dy: int) -> void:
+	node.set_anchor(SIDE_LEFT, x)
+	node.set_anchor(SIDE_RIGHT, x)
+	node.set_anchor(SIDE_TOP, y)
+	node.set_anchor(SIDE_BOTTOM, y)
+	node.set_offset(SIDE_LEFT, dx)
+	node.set_offset(SIDE_RIGHT, dx)
+	node.set_offset(SIDE_TOP, dy)
+	node.set_offset(SIDE_BOTTOM, dy)
+	node.grow_horizontal = Control.GROW_DIRECTION_BOTH if x == 0.5 else (
+		Control.GROW_DIRECTION_BEGIN if x == 1.0 else Control.GROW_DIRECTION_END)
+	node.grow_vertical = Control.GROW_DIRECTION_BEGIN if y == 1.0 else Control.GROW_DIRECTION_END
+
+func apply_layout(is_mobile: bool, insets: Dictionary = {}) -> void:
+	mobile_mode = is_mobile
+	_insets = {
+		"left": float(insets.get("left", 0.0)),
+		"top": float(insets.get("top", 0.0)),
+		"right": float(insets.get("right", 0.0)),
+		"bottom": float(insets.get("bottom", 0.0)),
+	}
+	var l := roundi(_insets.left)
+	var t := roundi(_insets.top)
+	var r := roundi(_insets.right)
+	var b := roundi(_insets.bottom)
+	if is_mobile:
+		_place_dock(_fragment_panel, 0.0, 0.0, 16 + l, 14 + t)
+		_place_dock(_top_panel, 0.5, 0.0, 0, 14 + t)
+		# Keep bottom-left and bottom-right corners clear for touch controls.
+		_place_dock(_battery_panel, 0.0, 0.0, 16 + l, 56 + t)
+		_place_dock(_menu_panel, 1.0, 0.0, -16 - r, 14 + t)
+		_place_dock(_alert_panel, 1.0, 0.0, -16 - r, 68 + t)
+		_place_dock(_prompt_panel, 0.5, 1.0, 0, -24 - b)
+		resume_menu.text = "Menu"
+		resume_menu.custom_minimum_size = Vector2(88, 42)
+	else:
+		_place_dock(_fragment_panel, 0.0, 0.0, 22 + l, 18 + t)
+		_place_dock(_top_panel, 0.5, 0.0, 0, 18 + t)
+		_place_dock(_alert_panel, 1.0, 0.0, -22 - r, 18 + t)
+		_place_dock(_battery_panel, 0.0, 1.0, 22 + l, -18 - b)
+		_place_dock(_prompt_panel, 0.5, 1.0, 0, -68 - b)
+		_place_dock(_menu_panel, 1.0, 1.0, -22 - r, -18 - b)
+		resume_menu.text = "Esc   Menu"
+		resume_menu.custom_minimum_size = Vector2.ZERO
+
+func menu_rect() -> Rect2:
+	return _menu_panel.get_rect() if _menu_panel != null and _menu_panel.visible else Rect2()
+
+func local_player_active() -> bool:
+	if not session.playing:
+		return false
+	var row: Array = session.hunter_rows.get(session.local_id, [])
+	return row.is_empty() or row[0] == Session.Hunter.Status.ACTIVE
+
+func current_lamp_state(now: int) -> Dictionary:
+	var sr := session.signal_round
+	if sr == null:
+		return {"on": false, "low": false}
+	var charge := sr.lamp_charge_at(session.local_id, now)
+	return {
+		"on": charge > 0 and bool(sr.lamps.get(session.local_id, {}).get("on", false)),
+		"low": charge <= sr.LOW_BATTERY_MS,
+	}
 
 func _capture_station_samples(kind: String) -> void:
 	var sr := session.signal_round
@@ -112,9 +181,11 @@ func update_readout(now: int) -> void:
 	var charge := sr.lamp_charge_at(session.local_id, now)
 	var on := charge > 0 and bool(sr.lamps.get(session.local_id, {}).get("on", false))
 	var low := charge <= sr.LOW_BATTERY_MS
-	battery.text = "F   FLASHLIGHT  ·  %s" % (
+	var lamp_prefix := "LAMP" if mobile_mode else "F   FLASHLIGHT"
+	battery.text = "%s  ·  %s" % [
+		lamp_prefix,
 		"DEPLETED" if charge == 0 else "%s  %d%%%s" % [
-			"ON" if on else "OFF", roundi(charge * 100.0 / maxi(1, sr.battery_max_ms)), "  LOW" if low else ""])
+			"ON" if on else "OFF", roundi(charge * 100.0 / maxi(1, sr.battery_max_ms)), "  LOW" if low else ""]]
 	battery.add_theme_color_override("font_color", Industrial.AMBER if low else Industrial.IVORY)
 	if session.door_recovery_frozen:
 		_show_alert("Synchronizing layout", Industrial.AMBER)
@@ -162,7 +233,7 @@ func _update_interaction(now: int) -> void:
 		_nav = Sight.new(session.world)
 	if session.hunter_holds.has(id):
 		var left := maxi(0, int(session.hunter_holds[id][1]) - now)
-		_show_prompt("Rescuing teammate · hold E", clampf(100.0 - left / 30.0, 0.0, 100.0))
+		_show_prompt("Rescuing teammate · hold" if mobile_mode else "Rescuing teammate · hold E", clampf(100.0 - left / 30.0, 0.0, 100.0))
 		return
 	var point: Vector2 = session.positions[id]
 	for other in session.hunter_rows:
@@ -170,14 +241,14 @@ func _update_interaction(now: int) -> void:
 			continue
 		var target: Vector2 = session.positions[other]
 		if point.distance_squared_to(target) <= 1600.0 and _nav.visible(point, target):
-			_show_prompt("Hold E to rescue")
+			_show_prompt("Hold ACT to rescue" if mobile_mode else "Hold E to rescue")
 			return
 	if sr.gate_holds.has(id):
 		var remaining := maxi(0, int(sr.gate_holds[id].end_ms) - now)
-		_show_prompt("Extracting · hold E", clampf(100.0 * (1.0 - float(remaining) / maxi(1, sr.exit_hold_ms)), 0.0, 100.0))
+		_show_prompt("Extracting · hold" if mobile_mode else "Extracting · hold E", clampf(100.0 * (1.0 - float(remaining) / maxi(1, sr.exit_hold_ms)), 0.0, 100.0))
 		return
 	if sr.exit_in_range(id, session.positions, _nav):
-		_show_prompt("Hold E to extract")
+		_show_prompt("Hold ACT to extract" if mobile_mode else "Hold E to extract")
 		return
 	var candidate := sr.pad_candidate(id, session.positions, _nav)
 	if candidate.is_empty():
@@ -196,7 +267,7 @@ func _update_interaction(now: int) -> void:
 	var percent := clampf(100.0 * work / maxi(1, sr.station_target[index]), 0.0, 99.0)
 	if relay:
 		var operators := 2 if sr.station_active_mask[index] == 3 else (1 if sr.station_active_mask[index] != 0 else 0)
-		var action := "Hold E to operate relay" if not working else "Operating relay · hold E"
+		var action := ("Hold ACT to operate relay" if mobile_mode else "Hold E to operate relay") if not working else ("Operating relay · hold" if mobile_mode else "Operating relay · hold E")
 		_show_prompt("%s\n%d/2 operators · %s" % [action, operators, "CO-OP" if operators == 2 else "SOLO"], percent)
 	else:
-		_show_prompt("Repairing terminal · hold E" if working else "Hold E to repair terminal", percent)
+		_show_prompt(("Repairing terminal · hold" if mobile_mode else "Repairing terminal · hold E") if working else ("Hold ACT to repair terminal" if mobile_mode else "Hold E to repair terminal"), percent)

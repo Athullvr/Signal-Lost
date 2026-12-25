@@ -600,6 +600,26 @@ func _input_due(changed_intent: bool) -> bool:
 	_quiet_slots = 0
 	return true
 
+func flush_stop_intent() -> void:
+	direction = Vector2.ZERO
+	sprint = false
+	interact = false
+	if not playing or hosting or peer == null:
+		return
+	var intent := [Vector2.ZERO, false, false, complete_mode and flashlight]
+	if intent == _sent_intent:
+		return
+	_sent_intent = intent
+	_repeats = CHANGE_REPEATS
+	_quiet_slots = 0
+	_input_sequence += 1
+	var data := _input_packet()
+	if rpc_id(1, &"_receive_input", data) == OK:
+		telemetry.account("upload", data.size())
+		if telemetry.active:
+			telemetry.input_count += 1
+			telemetry.input_sent(_input_sequence, true)
+
 func _server_tick() -> void:
 	var now := Time.get_ticks_msec()
 	if hunter != null and round_state.remaining_ms(now) == 0:

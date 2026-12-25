@@ -6,14 +6,19 @@ const Session = preload("res://networking/session.gd")
 const Hud = preload("res://ui/screens/round_hud.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 const EnvironmentSelect = preload("res://ui/screens/environment_select.gd")
+const TouchControls = preload("res://ui/screens/touch_controls.gd")
+const PlayerInput = preload("res://ui/player_input.gd")
 const BACKDROP := "res://assets/ui/lab-backdrop.png"
 const PREFS := "user://display.cfg"
 
 var session: Session
 var view: Node
 var audio: Node
+var input_controller: PlayerInput
 var development := false
+var mobile_override := false
 var hud: Hud
+var touch_controls: TouchControls
 var start_button: Button
 var return_button: Button
 var screen := ""
@@ -23,6 +28,12 @@ var port := 31853
 var endpoint := ""
 var _host_loopback := false
 var _screens := {}
+var _page_margins := {}
+var _page_scrolls := {}
+var _page_bodies := {}
+var _page_widths := {}
+var _mobile_buttons: Array[Button] = []
+var _mobile_inputs: Array[LineEdit] = []
 var _focus := {}
 var _backdrop: Control
 var _name_field: LineEdit
@@ -54,9 +65,58 @@ var _result_reason: Label
 var _result_stats: Label
 var _result_rows: VBoxContainer
 var _result_wait: Label
+var _controls_manual: Label
+var _settings_controls: Label
+var _window_mode_label: Label
+var _window_mode_option: OptionButton
+var _background_toggle: CheckButton
+var _wire_dev_row: Control
+var _wire_dev_toggle: CheckButton
+var _telemetry_status: Label
+var _last_insets := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0, "keyboard": 0.0}
+var _last_kb_px := -1
+var _last_safe_rect := Rect2i()
+var _protocol_taps := 0
+var _protocol_tap_ms := 0
 var _prefs := ConfigFile.new()
 var background_hosting := true
 signal host_pacing_changed
+signal lan_telemetry_changed(enabled: bool)
+
+func is_mobile_ui() -> bool:
+	return mobile_override or OS.has_feature("mobile")
+
+func set_mobile_mode(enabled: bool) -> void:
+	mobile_override = enabled
+	_apply_responsive_layout(true)
+
+static func compute_safe_insets(viewport_size: Vector2, safe_rect: Rect2i, window_size: Vector2i, cutouts: Array = [], kb_height_px := 0) -> Dictionary:
+	var out := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0, "keyboard": 0.0}
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0 or window_size.x <= 0 or window_size.y <= 0:
+		return out
+	var sx := viewport_size.x / float(window_size.x)
+	var sy := viewport_size.y / float(window_size.y)
+	if safe_rect.size.x > 0 and safe_rect.size.y > 0:
+		out.left = maxf(0.0, float(safe_rect.position.x) * sx)
+		out.top = maxf(0.0, float(safe_rect.position.y) * sy)
+		out.right = maxf(0.0, float(window_size.x - safe_rect.end.x) * sx)
+		out.bottom = maxf(0.0, float(window_size.y - safe_rect.end.y) * sy)
+	for entry in cutouts:
+		if not entry is Rect2i:
+			continue
+		var r: Rect2i = entry
+		if r.size.x <= 0 or r.size.y <= 0:
+			continue
+		if r.position.x <= 4 and r.end.x < window_size.x / 2:
+			out.left = maxf(out.left, float(r.end.x) * sx)
+		elif r.end.x >= window_size.x - 4 and r.position.x > window_size.x / 2:
+			out.right = maxf(out.right, float(window_size.x - r.position.x) * sx)
+		if r.position.y <= 4 and r.end.y < window_size.y / 2:
+			out.top = maxf(out.top, float(r.end.y) * sy)
+		elif r.end.y >= window_size.y - 4 and r.position.y > window_size.y / 2:
+			out.bottom = maxf(out.bottom, float(window_size.y - r.position.y) * sy)
+	out.keyboard = maxf(0.0, float(kb_height_px) * sy)
+	return out
 
 func _ready() -> void:
 	theme = Industrial.build()
@@ -76,11 +136,107 @@ func _ready() -> void:
 	hud.session = session
 	add_child(hud)
 	hud.resume_menu.pressed.connect(_toggle_pause)
+	touch_controls = TouchControls.new()
+	touch_controls.input_controller = input_controller
+	touch_controls.visible = false
+	add_child(touch_controls)
+	resized.connect(func(): _apply_responsive_layout(true))
 	session.changed.connect(refresh)
 	session.session_ended.connect(func(_reason: String):
 		modal = ""
+		if touch_controls != null:
+			touch_controls.reset()
 		refresh())
+	_apply_responsive_layout(true)
 	refresh()
+
+func _process(_delta: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var kb_px := DisplayServer.virtual_keyboard_get_height() if DisplayServer.has_method("virtual_keyboard_get_height") else 0
+	var safe_rect := DisplayServer.get_display_safe_area() if DisplayServer.has_method("get_display_safe_area") else Rect2i()
+	if kb_px != _last_kb_px or safe_rect != _last_safe_rect:
+		_apply_responsive_layout(false)
+
+func _apply_responsive_layout(force := false) -> void:
+	var mobile := is_mobile_ui()
+	var insets := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0, "keyboard": 0.0}
+	if DisplayServer.get_name() != "headless":
+		var win_size := DisplayServer.window_get_size()
+		var safe_rect := DisplayServer.get_display_safe_area() if DisplayServer.has_method("get_display_safe_area") else Rect2i()
+		var cutouts := DisplayServer.get_display_cutouts() if DisplayServer.has_method("get_display_cutouts") else []
+		var kb_px := DisplayServer.virtual_keyboard_get_height() if (mobile and DisplayServer.has_method("virtual_keyboard_get_height")) else 0
+		_last_kb_px = kb_px
+		_last_safe_rect = safe_rect
+		insets = compute_safe_insets(size, safe_rect, win_size, cutouts, kb_px)
+	elif not force and insets == _last_insets:
+		return
+	_last_insets = insets
+	var l := float(insets.left)
+	var t := float(insets.top)
+	var r := float(insets.right)
+	var b := float(insets.bottom)
+	var kb := float(insets.keyboard)
+	for key in _page_margins:
+		var margin: MarginContainer = _page_margins[key]
+		if mobile:
+			var pad_x := 22
+			var pad_top := 20 if key == "menu" else 16
+			var kb_extra := kb if key in ["host", "join", "lobby", "settings"] else 0.0
+			margin.add_theme_constant_override("margin_left", pad_x + roundi(l))
+			margin.add_theme_constant_override("margin_right", pad_x + roundi(r))
+			margin.add_theme_constant_override("margin_top", pad_top + roundi(t))
+			margin.add_theme_constant_override("margin_bottom", 16 + roundi(maxf(b, kb_extra)))
+		else:
+			margin.add_theme_constant_override("margin_left", 42 + roundi(l))
+			margin.add_theme_constant_override("margin_right", 42 + roundi(r))
+			margin.add_theme_constant_override("margin_top", (54 if key == "menu" else 28) + roundi(t))
+			margin.add_theme_constant_override("margin_bottom", 28 + roundi(b))
+		if _page_bodies.has(key) and _page_widths.has(key):
+			var avail := maxf(260.0, size.x - l - r - (44.0 if mobile else 84.0))
+			var body: VBoxContainer = _page_bodies[key]
+			body.custom_minimum_size.x = minf(float(_page_widths[key]), avail)
+	for btn in _mobile_buttons:
+		btn.custom_minimum_size.y = 48 if mobile else 42
+	for inp in _mobile_inputs:
+		inp.custom_minimum_size.y = 44 if mobile else 38
+	if _lobby_columns != null:
+		var col_breakpoint := 720.0 if mobile else 820.0
+		_lobby_columns.columns = 2 if (size.x - l - r) >= col_breakpoint else 1
+	if _window_mode_label != null:
+		_window_mode_label.visible = not mobile
+	if _window_mode_option != null:
+		_window_mode_option.visible = not mobile
+	if _background_toggle != null:
+		_background_toggle.visible = not mobile
+	if _wire_dev_row != null:
+		_wire_dev_row.visible = development
+		if _wire_dev_toggle != null:
+			_wire_dev_toggle.set_pressed_no_signal(session.compact_snapshots)
+	_refresh_control_copy()
+	if hud != null:
+		hud.apply_layout(mobile, insets)
+	if touch_controls != null:
+		touch_controls.set_safe_insets(insets, hud.menu_rect() if hud != null else Rect2())
+	if mobile and kb > 0.0 and _page_scrolls.has(screen):
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused != null:
+			(_page_scrolls[screen] as ScrollContainer).ensure_control_visible.call_deferred(focused)
+
+func _refresh_control_copy() -> void:
+	var mobile := is_mobile_ui()
+	if _controls_manual != null:
+		_controls_manual.text = (
+			"• Move: Drag lower-left thumbstick   ·   Sprint: Hold SPRINT   ·   Interact: Hold ACT (repair/relay/rescue/extract).\n• Flashlight: Tap LAMP (120 s battery; warning at 15 s)   ·   Menu: Tap Menu (top right). Two 10 s facility blackouts dim lights.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s ACT rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit."
+			if mobile else
+			"• Move: WASD / Arrows   ·   Sprint: Hold Shift (emits noise heard by the Hunter outside sanctuary).\n• Flashlight: Press F (120 s battery; warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s E rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit."
+		)
+	if _settings_controls != null:
+		_settings_controls.text = (
+			"Left stick   Move\nSPRINT (hold)   Sprint\nACT (hold)   Repair, rescue, extract\nLAMP (tap)   Flashlight\nMenu (top right)   Expedition menu"
+			if mobile else
+			"WASD / arrows   Move\nShift   Sprint\nE   Repair, rescue, extract\nF   Flashlight\nEsc   Expedition menu"
+		)
 
 func _build_backdrop() -> void:
 	_backdrop = Control.new()
@@ -143,6 +299,10 @@ func _page(key: String, width: int, centered := false) -> VBoxContainer:
 		scroll.add_child(body)
 		body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_screens[key] = full
+	_page_margins[key] = full
+	_page_scrolls[key] = scroll
+	_page_bodies[key] = body
+	_page_widths[key] = width
 	return body
 
 func _text(parent: Control, text: String, size := 16, color := Industrial.IVORY, strong := false) -> Label:
@@ -161,6 +321,7 @@ func _button(parent: Control, text: String, run: Callable) -> Button:
 			audio.play_ui("ui_click")
 		run.call())
 	parent.add_child(button)
+	_mobile_buttons.append(button)
 	return button
 
 func _line(parent: Control, title: String, text := "") -> LineEdit:
@@ -172,6 +333,7 @@ func _line(parent: Control, title: String, text := "") -> LineEdit:
 	input.text = text
 	input.custom_minimum_size.y = 38
 	box.add_child(input)
+	_mobile_inputs.append(input)
 	return input
 
 func _rule(parent: Control) -> void:
@@ -221,6 +383,7 @@ func _build_connection(host: bool) -> void:
 		_text(body, "Default UDP port is 31853. Enter the host IP directly.", 13, Industrial.MUTED)
 	var port_field := _line(body, "UDP port", str(port))
 	port_field.max_length = 5
+	port_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	var notice := _text(body, "", 15, Industrial.AMBER)
 	var submit := _button(body, "Create Lobby" if host else "Connect", func(): _submit(host))
 	_button(body, "Back / Cancel", _back)
@@ -248,6 +411,8 @@ func open_route(next: String) -> void:
 	refresh()
 
 func _submit(host: bool) -> void:
+	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_method("virtual_keyboard_hide"):
+		DisplayServer.virtual_keyboard_hide()
 	if session.peer != null:
 		return
 	var field := _host_port if host else _join_port
@@ -312,7 +477,10 @@ func _build_lobby() -> void:
 		session.select_environment(id)
 		refresh())
 	_lobby_columns.add_child(environment_select)
-	var fit := func(): _lobby_columns.columns = 2 if size.x >= 820.0 else 1
+	var fit := func():
+		var mobile := is_mobile_ui()
+		var col_breakpoint := 720.0 if mobile else 820.0
+		_lobby_columns.columns = 2 if (size.x - float(_last_insets.left) - float(_last_insets.right)) >= col_breakpoint else 1
 	resized.connect(fit)
 	fit.call()
 	_lobby_environment = _text(body, "", 13, Industrial.AMBER, true)
@@ -350,6 +518,8 @@ func _build_lobby() -> void:
 	_tailscale_address.visible = false
 	_copy_hint = _text(body, "", 13, Industrial.AMBER)
 	_protocol_badge = _text(body, "", 13, Industrial.MUTED)
+	_protocol_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	_protocol_badge.gui_input.connect(_on_protocol_badge_input)
 	_lobby_status = _text(body, "", 14, Industrial.MUTED)
 	_start_hint = _text(body, "", 14, Industrial.AMBER)
 	start_button = _button(body, "Start Expedition", func(): session.start_game())
@@ -410,7 +580,7 @@ func _build_how_to_play() -> void:
 	_text(body, "Objective & Rounds (8:00 Limit)", 16, Industrial.AMBER, true)
 	_text(body, "Restore required signal fragments (3 for 4 players, 4 for 7, 5 for 10) across terminals and relays, then reach the extraction bulkhead.\n• Terminals (6 s): Hold E to repair.   ·   Cooperative Relay: 18 s solo on one pad, or 6 s with two crew on both pads.\n• Outcomes: All Escaped (Victory), Partial Escape, No Survivors (Defeat), or Time Expired.", 14)
 	_text(body, "Controls, Flashlight & Threats", 16, Industrial.AMBER, true)
-	_text(body, "• Move: WASD / Arrows   ·   Sprint: Hold Shift (emits noise heard by the Hunter outside sanctuary).\n• Flashlight: Press F (120 s battery; warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s E rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit.", 14)
+	_controls_manual = _text(body, "• Move: WASD / Arrows   ·   Sprint: Hold Shift (emits noise heard by the Hunter outside sanctuary).\n• Flashlight: Press F (120 s battery; warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s E rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit.", 14)
 	_text(body, "Hosting & Joining (LAN Wi-Fi / Tailscale)", 16, Industrial.AMBER, true)
 	_text(body, "• Host Game: Keep listen address 0.0.0.0 and UDP port 31853, create lobby, and share your LAN (192.168.x / 10.x) or virtual LAN / Tailscale (100.x) address.\n• Join Game: Enter the host IP and port 31853. All peers must match flags (default v5, --compact-snapshots v7, or --reference v4).\n• Use Solo Practice on the title screen to inspect controls and objectives solo.", 14)
 
@@ -430,8 +600,9 @@ func _build_settings() -> void:
 	graphics.item_selected.connect(func(i: int):
 		_set_quality(i == 1)
 		_save_preference("low", i == 1))
-	_text(body, "Window mode", 15, Industrial.MUTED)
+	_window_mode_label = _text(body, "Window mode", 15, Industrial.MUTED)
 	var mode := OptionButton.new()
+	_window_mode_option = mode
 	mode.custom_minimum_size.y = 42
 	mode.add_item("Windowed")
 	mode.add_item("Fullscreen")
@@ -450,6 +621,7 @@ func _build_settings() -> void:
 		_save_preference("interpolate", enabled))
 	body.add_child(interpolate)
 	var background := CheckButton.new()
+	_background_toggle = background
 	background.text = "Stable background play (VSync off)"
 	background.tooltip_text = "Applies while hosting, or to a guest whose window is unfocused. Off can freeze a hidden window."
 	background_hosting = bool(_prefs.get_value("display", "background_hosting", true))
@@ -490,7 +662,34 @@ func _build_settings() -> void:
 		push_audio.call())
 	body.add_child(mute_toggle)
 	_rule(body)
-	_text(body, "WASD / arrows   Move\nShift   Sprint\nE   Repair, rescue, extract\nF   Flashlight\nEsc   Expedition menu", 16)
+	var tel_toggle := CheckButton.new()
+	tel_toggle.text = "Record local LAN telemetry"
+	tel_toggle.button_pressed = bool(_prefs.get_value("telemetry", "record", false))
+	tel_toggle.toggled.connect(func(on: bool):
+		if DisplayServer.get_name() != "headless":
+			_prefs.set_value("telemetry", "record", on)
+			_prefs.save(PREFS)
+		lan_telemetry_changed.emit(on))
+	body.add_child(tel_toggle)
+	var copy_tel := _button(body, "Copy Latest Telemetry JSON", _copy_latest_telemetry)
+	copy_tel.tooltip_text = "Copies newest user://lan-telemetry JSON report to clipboard."
+	_telemetry_status = _text(body, "", 13, Industrial.MUTED)
+	_telemetry_status.visible = false
+	var wire_box := VBoxContainer.new()
+	wire_box.add_theme_constant_override("separation", 4)
+	_wire_dev_row = wire_box
+	_wire_dev_toggle = CheckButton.new()
+	_wire_dev_toggle.text = "Compact snapshots (Protocol v7 · dev test)"
+	_wire_dev_toggle.button_pressed = session.compact_snapshots
+	_wire_dev_toggle.toggled.connect(func(on: bool):
+		if session.round_state.phase == Session.RoundState.Phase.LOBBY or session.peer == null:
+			session.compact_snapshots = on
+			refresh())
+	wire_box.add_child(_wire_dev_toggle)
+	wire_box.visible = development
+	body.add_child(wire_box)
+	_rule(body)
+	_settings_controls = _text(body, "WASD / arrows   Move\nShift   Sprint\nE   Repair, rescue, extract\nF   Flashlight\nEsc   Expedition menu", 16)
 	_focus.settings = graphics
 	_button(body, "Back", _back)
 
@@ -538,6 +737,8 @@ func _toggle_pause() -> void:
 	refresh()
 
 func _back() -> void:
+	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_method("virtual_keyboard_hide"):
+		DisplayServer.virtual_keyboard_hide()
 	if modal in ["settings", "howtoplay"]:
 		modal = _modal_return if session.playing else ""
 		_modal_return = ""
@@ -606,6 +807,56 @@ func refresh() -> void:
 			get_viewport().gui_get_focus_owner().release_focus()
 	if hud.visible:
 		hud.update_readout(Time.get_ticks_msec())
+	if touch_controls != null:
+		var now_ms := Time.get_ticks_msec()
+		var active_play := hud.visible and modal.is_empty() and is_mobile_ui() and hud.local_player_active()
+		var lamp_state := hud.current_lamp_state(now_ms)
+		touch_controls.set_active_context(active_play, hud.prompt.text if hud.visible else "", bool(lamp_state.on), bool(lamp_state.low))
+
+func _on_protocol_badge_input(event: InputEvent) -> void:
+	if not is_mobile_ui() or not (session.hosting or session.admitted) or session.round_state.phase != Session.RoundState.Phase.LOBBY:
+		return
+	var tapped: bool = (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT)
+	if not tapped:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _protocol_tap_ms > 2500:
+		_protocol_taps = 0
+	_protocol_tap_ms = now
+	_protocol_taps += 1
+	if _protocol_taps >= 5:
+		_protocol_taps = 0
+		session.compact_snapshots = not session.compact_snapshots
+		refresh()
+
+func _copy_latest_telemetry() -> void:
+	var tel_dir := ProjectSettings.globalize_path("user://lan-telemetry")
+	var dir := DirAccess.open(tel_dir)
+	if dir == null:
+		_telemetry_status.text = "No telemetry saved yet (%s)." % tel_dir
+		_telemetry_status.visible = true
+		return
+	var latest := ""
+	var latest_mtime := -1
+	dir.list_dir_begin()
+	var fname := dir.get_next()
+	while not fname.is_empty():
+		if fname.ends_with(".json"):
+			var full := tel_dir.path_join(fname)
+			var mtime := FileAccess.get_modified_time(full)
+			if mtime >= latest_mtime:
+				latest_mtime = mtime
+				latest = full
+		fname = dir.get_next()
+	dir.list_dir_end()
+	if latest.is_empty():
+		_telemetry_status.text = "No telemetry JSON found in %s." % tel_dir
+		_telemetry_status.visible = true
+		return
+	var contents := FileAccess.get_file_as_string(latest)
+	DisplayServer.clipboard_set(contents)
+	_telemetry_status.text = "Copied %s (%d B)." % [latest.get_file(), contents.length()]
+	_telemetry_status.visible = true
 
 func _update_lobby(minimum: int) -> void:
 	_lobby_environment.text = Environments.profile(session.environment_id()).title.to_upper()

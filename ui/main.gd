@@ -8,10 +8,12 @@ const Workload = preload("res://tests/arena_workload.gd")
 
 const Interface = preload("res://ui/screens/session_interface.gd")
 const LabAudio = preload("res://ui/lab_audio.gd")
+const PlayerInput = preload("res://ui/player_input.gd")
 
 var _view: ArenaView
 var _interface: Interface
 var _audio: LabAudio
+var _player_input: PlayerInput = PlayerInput.new()
 var _hud_refresh := 0.0
 var _scripted := false
 var _quitting := false
@@ -116,9 +118,13 @@ func _attach_presentation(development: bool) -> void:
 	_interface.session = session
 	_interface.view = _view
 	_interface.audio = _audio
+	_interface.input_controller = _player_input
 	_interface.development = development
 	canvas.add_child(_interface)
 	_interface.host_pacing_changed.connect(_apply_host_pacing)
+	_interface.lan_telemetry_changed.connect(func(enabled: bool): _lan_telemetry = enabled or OS.get_cmdline_user_args().has("--lan-telemetry"))
+	if not _lan_telemetry and _interface._prefs != null:
+		_lan_telemetry = bool(_interface._prefs.get_value("telemetry", "record", false))
 
 func _connect_audio() -> void:
 	session.complete_changed.connect(func(kind: String):
@@ -162,7 +168,7 @@ func _exit_tree() -> void:
 # stalls simulation and network polling. The 60 FPS cap paces the process instead:
 # always while hosting, and for a guest only while its window lacks focus.
 func _apply_host_pacing() -> void:
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile"):
 		return
 	var smooth := _interface == null or _interface.background_hosting
 	# Benchmark control: reproduce the previous VSync-on host.
@@ -225,6 +231,15 @@ func _flush_lan_telemetry(trigger: String) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _interface != null:
 		quit_game()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		_clear_interrupted_input()
+
+func _clear_interrupted_input() -> void:
+	_player_input.reset_touch()
+	if _interface != null and _interface.touch_controls != null:
+		_interface.touch_controls.reset()
+	if not _scripted and session != null:
+		session.flush_stop_intent()
 
 func quit_game() -> void:
 	if _quitting:
@@ -248,12 +263,17 @@ func _process(delta: float) -> void:
 			session.telemetry.frame_ms.append((now_usec - _lan_prev_usec) / 1000.0)
 		_lan_prev_usec = now_usec
 	if session.playing and not _scripted:
-		var enabled := _interface.modal.is_empty()
-		session.direction = Input.get_vector("move_left", "move_right", "move_up", "move_down") if enabled else Vector2.ZERO
-		session.sprint = enabled and Input.is_action_pressed("sprint")
-		session.interact = enabled and Input.is_action_pressed("rescue")
-		if enabled and Input.is_action_just_pressed("flashlight"):
-			session.flashlight = not session.flashlight
+		var active_player := _interface.hud.local_player_active() if _interface.hud != null else true
+		var enabled := _interface.modal.is_empty() and active_player
+		_player_input.apply_to_session(session, enabled, true)
+		if _interface.touch_controls != null:
+			var show_touch := _interface.hud.visible and enabled and _interface.is_mobile_ui()
+			var lamp_state := _interface.hud.current_lamp_state(Time.get_ticks_msec())
+			_interface.touch_controls.set_active_context(show_touch, _interface.hud.prompt.text if _interface.hud.visible else "", bool(lamp_state.on), bool(lamp_state.low))
+	elif not _scripted:
+		_player_input.reset_touch()
+		if _interface.touch_controls != null:
+			_interface.touch_controls.reset()
 	if _audio != null:
 		var now_ms := Time.get_ticks_msec()
 		if session.round_state.phase == Session.RoundState.Phase.COUNTDOWN:
