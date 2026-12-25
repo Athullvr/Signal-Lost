@@ -2,7 +2,6 @@ extends Node2D
 
 const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
-const SHEET_PATH := "res://assets/lab/landmarks/landmarks_sheet.png"
 const FRAME := 48
 
 var _sheet: Texture2D
@@ -11,14 +10,14 @@ var _map: Maze
 var _sr: SignalRound
 var _marker_material: ShaderMaterial
 
-func _ready() -> void:
+func set_sheet(path: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if ResourceLoader.exists(SHEET_PATH):
-		_sheet = load(SHEET_PATH)
-	_has_art = (_sheet != null)
+	_sheet = load(path) as Texture2D if not path.is_empty() and ResourceLoader.exists(path, "Texture2D") else null
+	_has_art = _sheet != null
 	if _marker_material != null:
 		material = _marker_material
+	queue_redraw()
 
 func apply_material(mat: ShaderMaterial) -> void:
 	_marker_material = mat

@@ -56,6 +56,24 @@ func _ready() -> void:
 	session.snapshot_received.connect(_view.accept_snapshot)
 	_connect_audio()
 	_view.accept_snapshot(session.tick)
+	# Development unlocks unreleased environments in the selector, on every peer.
+	# Production availability is the registry's release flag alone.
+	if args.has("--development"):
+		session.allow_environment_previews = true
+	var preview := -1
+	if args.has("--preview-bunker"):
+		preview = Session.Environments.Id.BUNKER
+	elif args.has("--preview-woods"):
+		preview = Session.Environments.Id.WOODS
+	if preview >= 0 and args.has("--development"):
+		# The preview flags only preselect; the host can still choose another card.
+		var pending := {"apply": true}
+		session.changed.connect(func():
+			if not session.hosting:
+				pending.apply = true
+			elif pending.apply:
+				pending.apply = false
+				session.select_environment(preview))
 
 # Audio and HUD, shared by normal play and the full-presentation benchmark.
 func _attach_presentation(development: bool) -> void:

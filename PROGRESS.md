@@ -149,3 +149,31 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Blockers for LAN acceptance: a hidden host window throttles to about 1 FPS with default vsync (workaround `--disable-vsync`).
 - Open decisions: vsync behaviour; third-party reference images in the public repository; Antigravity IDE auto commit and push.
 - Next action: two-device LAN round with manual visual and audio review. Phase 06 not started.
+
+## Phase 05E.1 environment architecture handoff
+
+- Added a typed generator registry, Facility compatibility, two deterministic preview profiles and separate local presentation/audio data. Normal play remains Facility-only; preview selection is gated and reuses the v4 world payload and digest checks. [Architecture and file ownership](PHASE_05E_ARCHITECTURE.md)
+- Existing regressions and 1,454 preview layout, acknowledgment and recovery checks passed. Facility world-init messages at seed 2026 matched checkpoint `4b7d0de` byte-for-byte at 4/7/10 players. Four-player rendered localhost smoke passed all checks with the full presentation enabled.
+- The `phase-05e-environments` branch isolates these changes. External repository automation pushed `265f33d` despite a branch-level guard. Further pushes to origin from this clone are blocked locally. Stable `master` remains `4b7d0de`; the remote branch was left in place. When authorized, start 05E.2 with the Bunker atlas and distinct chamber presentation while keeping its production selector gated. Preview art/audio, the expanded matrix and physical LAN validation remain pending.
+
+## Phase 05E.2 Forgotten Bunker handoff (2026-12-25)
+
+- Added original Bunker art and audio, five sector identities, military objective presentation and warm lighting on the 05E.1 profile. No `gameplay/` or `networking/` changes. Bunker remains gated (`released=false`). Details: [PHASE_05E2_REPORT.md](PHASE_05E2_REPORT.md).
+- Evidence: all Godot suites, the new bunker suite (687) and 11 Python tests pass; one 4-player localhost Bunker smoke passed all checks (outcome `TIME_EXPIRED`, extraction not reached).
+- Open: human in-motion visual review and listening pass; two-device LAN round; release decision. Work is uncommitted and not pushed.
+- Next action: manual two-peer Bunker round with `-- --development --preview-bunker`. Woods and Phase 06 not started.
+
+## Phase 05E.3 Hollow Woods handoff (2026-12-25)
+
+- Added original forest art and audio, canopy layer, five region identities, field objective presentation, mist and leaves. No `gameplay/` or `networking/` changes. Forest remains gated. Details: [PHASE_05E3_REPORT.md](PHASE_05E3_REPORT.md).
+- Evidence: all Godot suites including the new forest suite (844) and 11 Python tests pass; one 4-player localhost forest smoke passed all checks and reached `PARTIAL_ESCAPE`.
+- **Git blocker:** external automation committed and pushed `2366619` to `origin/phase-05e-environments`; the two local push guards are gone from `.git/config`. `master` is still `4b7d0de`. Owner decision needed.
+- Open: manual visual review and listening pass for Bunker and Woods; two-device LAN round; release decisions.
+- Next action: settle the Git automation, then manual two-peer preview rounds. Phase 05E.4 and Phase 06 not started.
+
+## Phase 05E.4 map selection handoff (2026-12-25)
+
+- Lobby environment cards, host-only selection mirrored to guests, persistence and locking, cleanup on map switches. Bunker and Woods stay gated; `--development` unlocks them. Details: [PHASE_05E4_REPORT.md](PHASE_05E4_REPORT.md).
+- Evidence: all Godot suites including `selection_regression.gd` (34), 11 Python tests, a successive three-map localhost session and a 4-player Bunker smoke pass.
+- Git: push guards restored with owner approval. Automation still commits locally.
+- Next action: Phase 05E.5 manual and LAN acceptance, then release flags and the performance matrix. Phase 06 not started.

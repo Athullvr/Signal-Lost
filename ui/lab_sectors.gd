@@ -27,7 +27,13 @@ var props: Array[Dictionary] = [] # {cell, col, row, turn, scale}
 var vents: Array[Vector2] = []
 var sparks: Array[Vector2] = []
 var indicators: Array[Dictionary] = [] # {point, color, phase}
+var mist: Array[Vector2] = [] # outdoor ground mist sources
 var room_cells := {}
+# Identity tables; other environments' layouts replace them.
+var names: Array = NAMES
+var codes: Array = CODES
+var tints: Array = TINTS
+var centerpiece: Array = CENTERPIECE
 
 # The door cell is treated as wall so the layout is identical in both door states.
 static func build(map: Maze, state: SignalRound = null) -> RefCounted:
@@ -152,7 +158,7 @@ func _furnish(map: Maze, random: Maze.SeedRandom, sector: int, cells: PackedInt3
 			best = distance
 			center_cell = cell
 	rooms.append({"sector": sector, "cells": cells, "center_cell": center_cell,
-		"label": "%s-%02d %s" % [CODES[sector], rooms.size() + 1, NAMES[sector]], "label_cell": -1})
+		"label": "%s-%02d %s" % [codes[sector], rooms.size() + 1, names[sector]], "label_cell": -1})
 
 	var placed: Array[Vector2i] = []
 	var column := random.below(4)
@@ -172,7 +178,7 @@ func _furnish(map: Maze, random: Maze.SeedRandom, sector: int, cells: PackedInt3
 		_add_emitters(map, sector, col, pick.cell, pick.turn)
 
 	if center_cell >= 0:
-		props.append({"cell": center_cell, "col": CENTERPIECE[sector], "row": 5, "turn": 0, "scale": 1.8})
+		props.append({"cell": center_cell, "col": centerpiece[sector], "row": 5, "turn": 0, "scale": 1.8})
 		interior.remove_at(interior.find(center_cell))
 	var details := mini(MAX_FLOOR_DETAILS, maxi(1, cells.size() / 6))
 	for i in range(details):

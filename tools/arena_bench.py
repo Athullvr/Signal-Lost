@@ -161,6 +161,7 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
         "operating_system": platform.platform(), "topology": "localhost", "player_count": players,
         "workload": f"{args.world}-{args.workload}-v1", "config": config, "render_host": args.render_host,
         "full_presentation": getattr(args, "full_presentation", False),
+        "environment": getattr(args, "environment", 0),
         "duration_seconds": None, "frequencies_hz": dict(
             simulation=args.simulation_hz, input=args.input_hz, snapshot=args.snapshot_hz),
         "metrics": dict.fromkeys(("transport_rtt_ms", "jitter_ms", "application_bytes", "wire_bytes",
@@ -311,7 +312,12 @@ def main():
     parser.add_argument("--render-host", action="store_true")
     parser.add_argument("--full-presentation", action="store_true",
                         help="rendered host also runs spatial audio and the production HUD")
+    parser.add_argument("--environment", type=int, choices=(0, 1, 2), default=0,
+                        help="1 = Bunker, 2 = Woods preview (complete world only)")
     args = parser.parse_args()
+    if args.environment and args.world != "complete":
+        parser.error("--environment requires --world complete")
+    os.environ["SIGNAL_ENVIRONMENT"] = str(args.environment)
     if args.full_presentation and not args.render_host:
         parser.error("--full-presentation requires --render-host")
     # Only the rendered host reacts; headless peers never create presentation nodes.
