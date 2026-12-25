@@ -4,7 +4,7 @@
 
 Build a **decommissioned research laboratory running on emergency power**. The playable floor should read as a place people worked in before it reads as a maze: stained concrete walkways, dull steel service partitions, old analyzer stations, cable routes and a heavy extraction shutter. The player sees a small, readable area around their suit and a longer directional beam. The broad human silhouettes and the hunter's long, asymmetric outline should be recognizable in that beam. Use original compositions and assets. Darkwood informs the restricted sight and tension.
 
-Phase 05B owns graphics and UI. Phase 05C owns audio and refinement. This design keeps Compatibility, generator v2, protocol v4, existing gameplay and benchmark modes. Phase 04C localhost acceptance passed. Independent graphical multiplayer and physical Wi-Fi are still separate gates. [Phase 04C audit](../phase-04/PHASE_04C_ACCEPTANCE.md) · [Rendered-host diagnostic](../../../benchmarks/RENDERED_HOST_DIAGNOSTIC.md)
+Phase 05B owns graphics and UI. Phase 05C owns audio and refinement. This design keeps Compatibility, generator v2, protocol v4, existing gameplay and benchmark modes. Phase 04C localhost acceptance passed. Independent graphical multiplayer and physical Wi-Fi are still separate gates. [Phase 04C audit](../phase-04/PHASE_04C_ACCEPTANCE.md) · [Rendered-host diagnostic](../phase-04/RENDERED_HOST_DIAGNOSTIC.md)
 
 ## Captured baseline
 

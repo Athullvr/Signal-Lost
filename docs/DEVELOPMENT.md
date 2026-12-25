@@ -30,4 +30,4 @@ godot --headless --path . --export-release "Linux" build/linux/signal-lost.x86_6
 godot --headless --path . --export-release "Windows Desktop" build/windows/signal-lost.exe
 ```
 
-Production exports use [export_presets.cfg](../export_presets.cfg), excluding `.git/`, `.godot/`, `.mcp/`, `benchmarks/`, `visual_refernce/`, `docs/`, `tools/`, Python scripts, and unit regression files. Notice `tests/arena_workload.gd` is retained so `res://ui/main.gd` resolves cleanly at runtime.
+Production exports use [export_presets.cfg](../export_presets.cfg), excluding `.git/`, `.godot/`, `.mcp/`, `benchmarks/`, `visual_refernce/`, `.local-evidence/`, `.markdown-collab/`, `build/`, `docs/`, `tools/`, Python scripts, and unit regression files. Notice `tests/arena_workload.gd` is retained so `res://ui/main.gd` resolves cleanly at runtime.

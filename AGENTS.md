@@ -51,3 +51,5 @@ These take precedence over every other engineering objective.
 - Preserve the existing Python benchmark harness.
 - Exclude MCP artifacts (such as `.mcp/`) from production exports.
 - Never disable security approval mechanisms merely for convenience.
+
+- Store raw captures with addresses, third-party references, and local tool state in ignored paths such as `.local-evidence/` or `benchmarks/results/`. Use address-free game captures for public documentation.

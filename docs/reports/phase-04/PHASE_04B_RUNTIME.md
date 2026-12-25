@@ -34,16 +34,16 @@ The standalone rendered retry passed expiry, restart and clean disconnects with 
 
 ## Raw evidence
 
-- [4-player hunter](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-4-e63857b9c1eb42e397878362f53b1a29/result.json)
-- [7-player hunter](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-7-6369685914e74c8d942239ac5c1959dc/result.json)
-- [10-player hunter](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-10-a92f4bf7715c4dc6bbd34d3c87a28a37/result.json)
-- [Sandbox bind failure](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-4-7ec286aaf380420a8621d39dec6c3928/result.json)
-- [Initial loopback failure](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-4-37234942bb73475fb092d3d3deba3f96/result.json). The script missed its rescue before round expiry. The corrected fixture stages the rescuer near an approach and tolerates snapshot-granularity movement near waypoints.
+- [4-player hunter](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-4-e63857b9c1eb42e397878362f53b1a29/result.json)
+- [7-player hunter](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-7-6369685914e74c8d942239ac5c1959dc/result.json)
+- [10-player hunter](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-10-a92f4bf7715c4dc6bbd34d3c87a28a37/result.json)
+- [Sandbox bind failure](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-4-7ec286aaf380420a8621d39dec6c3928/result.json)
+- [Initial loopback failure](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-4-37234942bb73475fb092d3d3deba3f96/result.json). The script missed its rescue before round expiry. The corrected fixture stages the rescuer near an approach and tolerates snapshot-granularity movement near waypoints.
 
-- [4-player arena replay](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/arena-4-54b7b6e1588e4745980a7f643cc22102/result.json)
-- [4-player procedural replay](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/procedural-4-450f4f74fb764455a329a7f560369dac/result.json)
-- [First rendered seven-player attempt](results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-7-c709ec613dde4626beb14a309cb1c357/result.json)
+- [4-player arena replay](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/arena-4-54b7b6e1588e4745980a7f643cc22102/result.json)
+- [4-player procedural replay](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/procedural-4-450f4f74fb764455a329a7f560369dac/result.json)
+- [First rendered seven-player attempt](../../../benchmarks/results/2026-12-24/8e37f112eae6575b5e495387f269853f86fca246/hunter-7-c709ec613dde4626beb14a309cb1c357/result.json)
 
-- [Successful rendered seven-player retry](results/2026-12-24/eb7f985561db5aa44fad7e2c3758a472f1e607bd/hunter-7-2d71d03e285843ea9436f32669f5f3b1/result.json)
+- [Successful rendered seven-player retry](../../../benchmarks/results/2026-12-24/eb7f985561db5aa44fad7e2c3758a472f1e607bd/hunter-7-2d71d03e285843ea9436f32669f5f3b1/result.json)
 
-[Reproduction commands and manual controls](../tests/README.md#phase-04b-hunter)
+[Reproduction commands and manual controls](../../../tests/README.md#phase-04b-hunter)

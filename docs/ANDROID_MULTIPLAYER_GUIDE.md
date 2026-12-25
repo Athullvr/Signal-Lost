@@ -50,7 +50,7 @@ Because the current local hardware setup has **one Linux laptop** and **multiple
    - Choose **Host Game** → leave listen address `0.0.0.0` and UDP port `31853` → **Create Lobby**.
 3. **Join from Each Android Phone:**
    - Launch **SIGNAL LOST** (landscape orientation).
-   - Tap **Join Game** → enter your **Player name**, the Linux host's LAN IPv4 (e.g. `192.168.1.24`), and UDP port **`31853`** → tap **Connect**.
+   - Tap **Join Game** → enter your **Player name**, the Linux host's LAN IPv4 shown in the host lobby, and UDP port **`31853`** → tap **Connect**.
    - *(Optional long-distance play)* Install Tailscale on Android and enter the host's Tailscale `100.x.y.z` IPv4 instead (`REMOTE_MULTIPLAYER_TAILSCALE.md`).
 
 ### Protocol Compatibility (`v5` Default vs `v7` Matched Candidate)

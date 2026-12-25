@@ -86,3 +86,16 @@ Measurement layers are strictly separated (`ENet transport` != `Estimated IPv4 (
 - **Cross-Platform Android Port (Phase 08C):** Added shared `PlayerInput` abstraction (`ui/player_input.gd`), multitouch landscape overlay (`ui/screens/touch_controls.gd`), safe-area/cutout & virtual-keyboard responsive adaptation (`ui/screens/session_interface.gd`, `ui/screens/round_hud.gd`), OS pause/focus stop-intent flushing (`networking/session.gd`), and Android `arm64-v8a` Compatibility preset (`org.signallost.game`, UDP port `31853`, zero extra network packets for touch). Verified desktop 7-player `v5` network parity post-change (`2,892.3 B/s` mean ENet/client, `0.0 px` convergence error, `0.396 ms` host tick P95).
 - **Limitations:** All controlled quantitative runs to date executed on localhost loopback (plus userspace UDP fault proxy); real 802.11 Wi-Fi airtime, physical multi-device playtest feel, remote Tailscale sessions, Windows binary execution, and physical/emulator Android runtime remain unvalidated until field testing.
 - **Reproducibility:** Full commands, manifests, and raw JSON artifacts live in `benchmarks/results/phase-06e/`, `benchmarks/results/phase-06f/`, [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md), [LAN_TEST_GUIDE.md](LAN_TEST_GUIDE.md), and [ANDROID_MULTIPLAYER_GUIDE.md](ANDROID_MULTIPLAYER_GUIDE.md).
+
+## 9. Measurement boundaries
+
+The measured reductions apply to the matched workloads and tested configurations. The study did not establish a global optimum. Input responsiveness, authoritative correctness, convergence, reliable events, and physical LAN reliability remain acceptance constraints.
+
+- **Application payload** counts serialized game messages before ENet framing and compression.
+- **ENet traffic** uses transport byte and packet counters. Report guest uplink, guest downlink, host aggregate, and packet frequency separately.
+- **Estimated IPv4 traffic** adds 28 bytes of IPv4 and UDP headers per datagram under the stated assumptions.
+- **Captured network traffic** uses a named interface and capture layer, such as summed packet IP lengths. There is no physical Wi-Fi capture in the Phase 06F figures.
+- **Physical Wi-Fi airtime** also depends on link rates, retries, contention, and 802.11 overhead. It remains unmeasured.
+- **Latency** distinguishes ENet transport RTT from game-level input-to-authoritative-acknowledgment time. Neither is a direct measure of display input-to-photon latency.
+
+[Benchmark methodology](BENCHMARK_SPEC.md) · [Physical LAN test procedure](LAN_TEST_GUIDE.md).

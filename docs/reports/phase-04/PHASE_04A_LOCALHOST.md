@@ -17,7 +17,7 @@
 - **Initialization and lifecycle passed.** Every procedural peer logged the same round-one digest at countdown entry, completed the countdown and began the workload, observed expiry, returned to the lobby, and logged a different round-two digest before recording its activation. Regenerating each seed and player-count pair reproduced all ten manifest digest entries, including matching digests across the two seven-player runs. Exact client countdown skew is unavailable.
 - **Workload and convergence passed.** Every peer published raw telemetry after the harness checked movement for every actor, valid snapshot positions, and a processed local input acknowledgement. The audit recomputed all common ticks and additionally compared every available host/client checkpoint pair at matching ticks. All 534 pairs had 0 px positional error. An offline Godot replay also checked all 4,585 archived actor positions against their regenerated world or arena collision.
 - **Shutdown passed.** The runner requires OS exit code 0 and an expected log marker for each process. All 33 process exits are accounted for by the successful manifest stages and matching exit markers. Across the five multiplayer runs, slot 1 left as planned, the host recorded the correct client ID, every surviving peer observed the reduced roster, and the remaining clients logged host shutdown. The solo manifest marks the two remote disconnect checks `blocked` because it had no remotes. Both checks are inapplicable there.
-- **The four-player arena regression passed.** The current revision still runs the original fixed-arena workload, with 20 shared checkpoints and clean departures. The separate [frozen 40-second Phase 03 baseline](PHASE_03_BASELINE.md) remains the performance reference.
+- **The four-player arena regression passed.** The current revision still runs the original fixed-arena workload, with 20 shared checkpoints and clean departures. The separate [frozen 40-second Phase 03 baseline](../phase-03/PHASE_03_BASELINE.md) remains the performance reference.
 
 ## Short-run telemetry
 
@@ -65,9 +65,9 @@ Each manifest sits alongside the exact config, per-peer JSON samples, stdout, st
 
 | Scenario | Manifest |
 | --- | --- |
-| Procedural 1 | [69206585](results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-1-69206585efb4495a914a009b0150d062/result.json) |
-| Procedural 4 | [5d3d2d4d](results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-4-5d3d2d4d69664ccea99b7369d73fd238/result.json) |
-| Procedural 7 | [3a2de999](results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-7-3a2de99912084a8f8b572cad7f8e5cb0/result.json) |
-| Procedural 10 | [324c1fac](results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-10-324c1fac1ee949e78def40a05adb7558/result.json) |
-| Procedural 7, X11 host | [9ef71eed](results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-7-9ef71eed210f4b55bd9e89b93b0aa34f/result.json) |
-| Arena 4 | [36022884](results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/arena-4-3602288475cc4a18a69e60e2dfd73d37/result.json) |
+| Procedural 1 | [69206585](../../../benchmarks/results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-1-69206585efb4495a914a009b0150d062/result.json) |
+| Procedural 4 | [5d3d2d4d](../../../benchmarks/results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-4-5d3d2d4d69664ccea99b7369d73fd238/result.json) |
+| Procedural 7 | [3a2de999](../../../benchmarks/results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-7-3a2de99912084a8f8b572cad7f8e5cb0/result.json) |
+| Procedural 10 | [324c1fac](../../../benchmarks/results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-10-324c1fac1ee949e78def40a05adb7558/result.json) |
+| Procedural 7, X11 host | [9ef71eed](../../../benchmarks/results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/procedural-7-9ef71eed210f4b55bd9e89b93b0aa34f/result.json) |
+| Arena 4 | [36022884](../../../benchmarks/results/2026-12-24/c785d91fc622791d07088718ca82b11440ddbea1/arena-4-3602288475cc4a18a69e60e2dfd73d37/result.json) |

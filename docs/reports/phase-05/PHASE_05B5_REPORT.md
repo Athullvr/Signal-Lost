@@ -22,7 +22,7 @@ Godot `4.7.2.stable.arch_linux.ed1daf0bf`, OpenGL 4.6 Compatibility, Intel UHD G
 | Screen | 930×713 native capture |
 |---|---|
 | Title | [Main menu](../../screenshots/phase-05b5-screenshots/01-main-menu.png) |
-| Connection | [Host](../../screenshots/phase-05b5-screenshots/02-host-session.png) · [Join](../../screenshots/phase-05b5-screenshots/03-join-session.png) |
+| Connection | [Host](../../screenshots/phase-05b5-screenshots/02-host-session.png) · Join (local evidence) |
 | Lobby | [Live two-peer lobby](../../screenshots/phase-05b5-screenshots/04-localhost-lobby.png) · [Ten names](../../screenshots/phase-05b5-screenshots/15-ten-name-lobby.png) · [Scrolled to bottom](../../screenshots/phase-05b5-screenshots/16-roster-scrolled.png) |
 | Gameplay | [Live HUD](../../screenshots/phase-05b5-screenshots/05-gameplay-hud.png) · [Terminal](../../screenshots/phase-05b5-screenshots/06-terminal.png) · [Relay](../../screenshots/phase-05b5-screenshots/07-coop-relay.png) · [Blackout](../../screenshots/phase-05b5-screenshots/08-blackout.png) · [Exit unlocked](../../screenshots/phase-05b5-screenshots/09-exit-unlocked.png) |
 | Outcomes | [Victory](../../screenshots/phase-05b5-screenshots/10-victory.png) · [Partial escape](../../screenshots/phase-05b5-screenshots/11-partial-escape.png) · [Defeat](../../screenshots/phase-05b5-screenshots/12-defeat.png) · [Time expired](../../screenshots/phase-05b5-screenshots/13-time-expired.png) |

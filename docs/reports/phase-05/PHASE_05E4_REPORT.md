@@ -43,7 +43,7 @@ Bunker terminal and relay gained corner state lamps; forest mist is slightly str
 
 ## Screenshots
 
-`docs/phase-05e4-screenshots/`, from `tools/selection_rounds.gd` (a scripted session, not manual play):
+The [public captures](../../screenshots/phase-05e4-screenshots/) came from a scripted `tools/selection_rounds.gd` session. Raw lobby captures with private addresses are local evidence. Re-running the tool writes to the ignored `benchmarks/results/phase05e4-screenshots/` directory. Original capture names:
 `01-lobby-host-facility`, `03-lobby-host-bunker`, `04-lobby-guest-bunker`, `06-lobby-host-woods`, `07-lobby-guest-woods`, `02/05/08/09-round-*`, `20-lobby-narrow`.
 
 Captured window size 930×713 (project viewport 880×675 under compositor scaling); narrow case 833×1042 from a requested 720×900. Larger and smaller sizes, and fullscreen, were not captured.

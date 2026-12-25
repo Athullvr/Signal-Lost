@@ -19,7 +19,7 @@ python3 tools/arena_bench.py --godot godot --port 31853 --players 1 4 7 10 --rep
   --simulation-hz 60 --input-hz 30 --snapshot-hz 20
 ```
 
-The separate [three-second sanity run](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-9e715491f38b4454be2f2a824b9c1df1/result.json) is excluded. Each raw run directory contains its manifest, config, per-process logs, and per-peer telemetry.
+The separate [three-second sanity run](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-9e715491f38b4454be2f2a824b9c1df1/result.json) is excluded. Each raw run directory contains its manifest, config, per-process logs, and per-peer telemetry.
 
 ## Reading the results
 
@@ -90,10 +90,10 @@ RTT percentiles use nearest rank on the ENet RTT estimates pooled within each tr
 
 | Players | Trial 1 | Trial 2 | Trial 3 |
 | ---: | --- | --- | --- |
-| 1 | [4f808cba](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-1-4f808cba36504faa99ba256f588898fc/result.json) | [93367096](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-1-93367096473c4a57af1494ab2fd2e760/result.json) | [56bab7e4](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-1-56bab7e4ed7b40aaa451efb7d9f96c64/result.json) |
-| 4 | [79db0121](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-79db0121309c4b1b8d64245ae02821ac/result.json) | [c5090b2e](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-c5090b2e6a5d4a40ab9451a6340caab7/result.json) | [4b7f8f81](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-4b7f8f81534f445b845395dcd60e4f0a/result.json) |
-| 7 | [d0831426](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-7-d08314268c294750bfc8bc2f74c48756/result.json) | [bf8a2d06](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-7-bf8a2d06f27a4343a189d4725fb5e425/result.json) | [27ff1cbb](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-7-27ff1cbb78154995b6ec07a02ec293b1/result.json) |
-| 10 | [1b2e6503](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-10-1b2e6503c5414206adb42886eb16c8ec/result.json) | [39834a3c](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-10-39834a3cc7fa4ec7a2e3573364cfd72b/result.json) | [2cc21f2d](results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-10-2cc21f2defc649749e87a4cc7db0c5f4/result.json) |
+| 1 | [4f808cba](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-1-4f808cba36504faa99ba256f588898fc/result.json) | [93367096](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-1-93367096473c4a57af1494ab2fd2e760/result.json) | [56bab7e4](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-1-56bab7e4ed7b40aaa451efb7d9f96c64/result.json) |
+| 4 | [79db0121](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-79db0121309c4b1b8d64245ae02821ac/result.json) | [c5090b2e](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-c5090b2e6a5d4a40ab9451a6340caab7/result.json) | [4b7f8f81](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-4-4b7f8f81534f445b845395dcd60e4f0a/result.json) |
+| 7 | [d0831426](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-7-d08314268c294750bfc8bc2f74c48756/result.json) | [bf8a2d06](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-7-bf8a2d06f27a4343a189d4725fb5e425/result.json) | [27ff1cbb](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-7-27ff1cbb78154995b6ec07a02ec293b1/result.json) |
+| 10 | [1b2e6503](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-10-1b2e6503c5414206adb42886eb16c8ec/result.json) | [39834a3c](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-10-39834a3cc7fa4ec7a2e3573364cfd72b/result.json) | [2cc21f2d](../../../benchmarks/results/2026-12-24/f695f43dccd33304ac7d45f4106280970e417862/arena-10-2cc21f2defc649749e87a4cc7db0c5f4/result.json) |
 
 ## Interpretation and limits
 

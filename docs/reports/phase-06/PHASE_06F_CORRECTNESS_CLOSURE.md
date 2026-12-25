@@ -17,7 +17,7 @@
   FAIL env0 checkpoint also clears pending door acknowledgment
   DOOR_ACK_TIMEOUT roster=4 guest_status=Host disconnected.
   ```
-- **Root cause:** In [networking/session.gd](file:///home/athulvr/Documents/Signal%20Lost/networking/session.gd), when a host commits a shortcut mutation, it populates `_awaiting_door_ack[peer_id]`. On normal `complete_delta` (`DeltaKind.DOOR`), the guest replies with `["door_ack", Protocol.door_ack_packet(...)]`. However, when a guest recovered the mutated door state via **`complete_state`** (checkpoint recovery), `signal_round.apply_checkpoint()` updated `maze.tiles`, `map_revision`, and `map_digest`, and the client updated `map_revision` / `map_digest_current`, **without sending `door_ack` back to the host**. Host's 2 s resend (`_complete_checkpoint`) hit the same gap, and at 5 s (`DOOR_ACK_TIMEOUT_MS`) the host disconnected the healthy recovered guest.
+- **Root cause:** In [networking/session.gd](../../../networking/session.gd), when a host commits a shortcut mutation, it populates `_awaiting_door_ack[peer_id]`. On normal `complete_delta` (`DeltaKind.DOOR`), the guest replies with `["door_ack", Protocol.door_ack_packet(...)]`. However, when a guest recovered the mutated door state via **`complete_state`** (checkpoint recovery), `signal_round.apply_checkpoint()` updated `maze.tiles`, `map_revision`, and `map_digest`, and the client updated `map_revision` / `map_digest_current`, **without sending `door_ack` back to the host**. Host's 2 s resend (`_complete_checkpoint`) hit the same gap, and at 5 s (`DOOR_ACK_TIMEOUT_MS`) the host disconnected the healthy recovered guest.
 - **Fix:** Inside `Session._receive_complete_control` under `"complete_state"`, after `apply_checkpoint()` succeeds and `map_revision` / `map_digest_current` are updated:
   ```gdscript
   if not hosting and map_revision > 0:
@@ -45,12 +45,12 @@
 
 ## 2. Regression & Verification Coverage
 
-- **New unit suite [tests/door_recovery_regression.gd](file:///home/athulvr/Documents/Signal%20Lost/tests/door_recovery_regression.gd):** **`30 passed, 0 failed`** — covers normal delta `door_ack`, missing delta -> checkpoint recovery (`rev 2`), stale `rev 1` ack rejection, duplicate checkpoint safety, successive checkpoint door updates (`rev 3 -> rev 4`), unresponsive client pending/timeout preservation & mismatched digest rejection, across both **v5 lossless** and **v7 compact**.
+- **New unit suite [tests/door_recovery_regression.gd](../../../tests/door_recovery_regression.gd):** **`30 passed, 0 failed`** — covers normal delta `door_ack`, missing delta -> checkpoint recovery (`rev 2`), stale `rev 1` ack rejection, duplicate checkpoint safety, successive checkpoint door updates (`rev 3 -> rev 4`), unresponsive client pending/timeout preservation & mismatched digest rejection, across both **v5 lossless** and **v7 compact**.
 - **All existing Godot suites (15/15):** `actors_landmarks` (14), `arena` (28), `audio` (53), `bunker` (687), `compact_snapshot` (23), `complete` (1,555), `door_recovery` (30), `enet_init` (10), `environment` (14), `hunter` (46), `interface` (22), `lighting` (15), `multi_environment` (1,454), `procedural` (1,855), `selection` (34), `wire_efficiency` (23), `woods` (844) — **0 failures**.
 - **Python unit suite:** `python3 -m unittest discover -s tests -v` — **12/12 OK**.
 - **Live door checkpoint recovery (`--force-door-recovery`):**
   - Clean loopback: `wire 5` PASS (`elapsed_ms=1884`, `failed=0`), `wire 7` PASS (`elapsed_ms=1883`, `failed=0`).
-  - Under `UdpFaultProxy` ([tools/phase06f_door_faults.py](file:///home/athulvr/Documents/Signal%20Lost/tools/phase06f_door_faults.py)):
+  - Under `UdpFaultProxy` ([tools/phase06f_door_faults.py](../../../tools/phase06f_door_faults.py)):
     - `v5-loss5` (5% UDP loss): **PASS** (`elapsed_ms=1900`, `failed=0`)
     - `v7-loss5` (5% UDP loss): **PASS** (`elapsed_ms=1900`, `failed=0`)
     - `v5-burst` (350 ms interruption): **PASS** (`elapsed_ms=1900`, `failed=0`)
@@ -114,7 +114,7 @@ Userspace loopback UDP datagram proxy (`tools/udp_fault_proxy.py`); **12/12 pass
 - **Remaining Limitations (honestly retained):**
   - All measurements are **localhost loopback** + userspace datagram proxy; real Wi-Fi RF contention, AP scheduling, multi-device jitter, and captured wire IP headers remain untested until Phase 07.
   - Single-process graphical harnesses (`tools/environment_rounds.gd`) experience synthetic `last_rtt = 2 ms` on `peer=1` that can momentarily trigger ENet throttle deceleration during startup frames; separate OS processes (`arena_bench.py`) do not exhibit this.
-  - **Phase 07 can safely begin.** Follow the physical LAN Wi-Fi checklist in [PHASE_06E_NETWORK_ACCEPTANCE.md](file:///home/athulvr/Documents/Signal%20Lost/PHASE_06E_NETWORK_ACCEPTANCE.md) to compare `lossless` v5 and `compact` v7 on real hardware before making the final default switch.
+  - **Phase 07 can safely begin.** Follow the physical LAN Wi-Fi checklist in [PHASE_06E_NETWORK_ACCEPTANCE.md](PHASE_06E_NETWORK_ACCEPTANCE.md) to compare `lossless` v5 and `compact` v7 on real hardware before making the final default switch.
 
 ## Closeout clarification
 

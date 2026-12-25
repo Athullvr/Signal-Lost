@@ -21,7 +21,7 @@ No significant visual defects required asset rebuilds. Noncritical polish items 
 
 ## 2. Audio architecture
 
-Implemented in [ui/lab_audio.gd](file:///home/athulvr/Documents/Signal%20Lost/ui/lab_audio.gd), attached inside [ui/main.gd](file:///home/athulvr/Documents/Signal%20Lost/ui/main.gd) **only in normal graphical mode** (never instantiated by `arena-bench`, `procedural-bench`, `hunter-bench`, or `complete-bench`).
+Implemented in [ui/lab_audio.gd](../../../ui/lab_audio.gd), attached inside [ui/main.gd](../../../ui/main.gd) **only in normal graphical mode** (never instantiated by `arena-bench`, `procedural-bench`, `hunter-bench`, or `complete-bench`).
 
 - **Audio buses (created idempotently):** `Ambience`, `SFX`, `UI` → routed to `Master`.
 - **Headless isolation:** When `DisplayServer.get_name() == "headless"`, `LabAudio` does not load `.wav` files or create audio players (`has_audio() == false`), keeping headless benchmarks and unit tests fast and clean.
@@ -44,7 +44,7 @@ Implemented in [ui/lab_audio.gd](file:///home/athulvr/Documents/Signal%20Lost/ui
 
 ## 3. Sound asset inventory and provenance
 
-Generated **26 original WAV files** (`1,004 KiB` total, 22,050 Hz, 16-bit mono PCM) via [tools/generate_audio_assets.py](file:///home/athulvr/Documents/Signal%20Lost/tools/generate_audio_assets.py) using Python stdlib only (`wave`, `struct`, `math`, `random`). Recorded in [assets/PROVENANCE.md](file:///home/athulvr/Documents/Signal%20Lost/assets/PROVENANCE.md).
+Generated **26 original WAV files** (`1,004 KiB` total, 22,050 Hz, 16-bit mono PCM) via [tools/generate_audio_assets.py](../../../tools/generate_audio_assets.py) using Python stdlib only (`wave`, `struct`, `math`, `random`). Recorded in [assets/PROVENANCE.md](../../../assets/PROVENANCE.md).
 
 - **Ambience (2):** `lab_hum.wav` (4 s loop), `blackout_drone.wav` (4 s loop).
 - **Player footsteps (5):** `step_concrete_0..2.wav`, `step_metal_0..1.wav` (cadence driven by interpolated displacement, surface variation from deterministic tile index).
@@ -64,7 +64,7 @@ Generated **26 original WAV files** (`1,004 KiB` total, 22,050 Hz, 16-bit mono P
 
 ## 5. Existing authoritative hunter noise-detection behavior
 
-Verified in [gameplay/hunter_round.gd](file:///home/athulvr/Documents/Signal%20Lost/gameplay/hunter_round.gd) (unchanged):
+Verified in [gameplay/hunter_round.gd](../../../gameplay/hunter_round.gd) (unchanged):
 
 - **Sprint noise:** `sprint_step()` requires an `ACTIVE` actor outside `_sanctuary`, `>= 12.0 px` accumulated displacement, cooldown `ceili(hz * 0.6)` (0.6 s at 60 Hz), strength `6`.
 - **Machinery noise:** `machinery_noise()` fires on host-validated advancing station ticks, cooldown `hz` (1.0 s) per station, strength `10`.
@@ -76,7 +76,7 @@ Verified in [gameplay/hunter_round.gd](file:///home/athulvr/Documents/Signal%20L
 
 ## 6. Audio settings
 
-Added to `_build_settings()` in [ui/screens/session_interface.gd](file:///home/athulvr/Documents/Signal%20Lost/ui/screens/session_interface.gd), persisted locally in `user://display.cfg` under `[audio]`:
+Added to `_build_settings()` in [ui/screens/session_interface.gd](../../../ui/screens/session_interface.gd), persisted locally in `user://display.cfg` under `[audio]`:
 
 - **Master volume** (`master`, default `0.85`) → `Master` bus.
 - **Effects volume** (`sfx`, default `0.85`) → `SFX` and `UI` buses.

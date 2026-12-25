@@ -63,7 +63,7 @@ See [test commands](../tests/README.md#phase-03-arena) for regression, runtime, 
 
 ### Verified Phase 03 baseline
 
-The [localhost baseline report](../benchmarks/PHASE_03_BASELINE.md) freezes revision `f695f43dccd33304ac7d45f4106280970e417862` with clean-tree manifests. All three 40-second trials at each of 1, 4, 7 and 10 players passed the applicable checks. The separate three-second sanity run is excluded. Every trial matched at 20 shared authoritative checkpoint ticks, with 0 px position difference. The 4-, 7- and 10-player mean per-client ENet rates were 2,797.1, 3,756.8 and 4,717.6 B/s. Preserve the clean baseline checkout, raw run directories and exact workload configuration for future matched comparisons. Graphical multiplayer, physical Wi-Fi, wire traffic, gameplay input latency and full-round performance remain unverified.
+The [localhost baseline report](reports/phase-03/PHASE_03_BASELINE.md) freezes revision `f695f43dccd33304ac7d45f4106280970e417862` with clean-tree manifests. All three 40-second trials at each of 1, 4, 7 and 10 players passed the applicable checks. The separate three-second sanity run is excluded. Every trial matched at 20 shared authoritative checkpoint ticks, with 0 px position difference. The 4-, 7- and 10-player mean per-client ENet rates were 2,797.1, 3,756.8 and 4,717.6 B/s. Preserve the clean baseline checkout, raw run directories and exact workload configuration for future matched comparisons. Graphical multiplayer, physical Wi-Fi, wire traffic, gameplay input latency and full-round performance remain unverified.
 
 ## Phase 04A procedural workload
 
@@ -74,7 +74,7 @@ Report procedural results independently of the frozen arena baseline. The accele
 
 ### Verified Phase 04A localhost runtime
 
-Functional localhost acceptance is closed on clean revision `c785d91fc622791d07088718ca82b11440ddbea1`. The four headless procedural runs, separate seven-player X11 host run and four-player arena regression passed all applicable functional checks. Single three-second trials provide runtime smoke evidence and short-window telemetry. The report records the rendered frame target miss and the observed snapshot and input rate shortfalls. Independent manual graphical multiplayer, physical Wi-Fi and sustained performance validation remain outstanding. [Phase 04A audit](../benchmarks/PHASE_04A_LOCALHOST.md)
+Functional localhost acceptance is closed on clean revision `c785d91fc622791d07088718ca82b11440ddbea1`. The four headless procedural runs, separate seven-player X11 host run and four-player arena regression passed all applicable functional checks. Single three-second trials provide runtime smoke evidence and short-window telemetry. The report records the rendered frame target miss and the observed snapshot and input rate shortfalls. Independent manual graphical multiplayer, physical Wi-Fi and sustained performance validation remain outstanding. [Phase 04A audit](reports/phase-04/PHASE_04A_LOCALHOST.md)
 
 ## Phase 04B hunter workload
 

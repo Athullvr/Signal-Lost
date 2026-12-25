@@ -2,7 +2,7 @@
 
 **Engine build:** Godot `4.7.2.stable.arch_linux.ed1daf0bf` (all peers must use the exact same build and wire flags)
 **Default UDP port:** `31853`
-**Observed host Wi-Fi interface:** `wlp0s20f3` (`192.168.1.74/24` on the primary dev machine; verify on your host before running)
+**Host setup:** Identify your own Wi-Fi interface before running these commands. The example address `192.0.2.10` is reserved for documentation. Replace it with the host’s actual LAN IPv4.
 **Production default:** Protocol **v5 (`lossless`)** — ENet range coding + unchanged-intent suppression
 **Release candidate:** Protocol **v7 (`compact`)** — `--compact-snapshots` (opt-in until physical LAN Wi-Fi acceptance passes)
 **Offline reference:** Protocol **v4 (`reference`)** — `--reference` (uncompressed 30 Hz baseline)
@@ -28,7 +28,7 @@ On Linux:
 ```sh
 ip -brief addr
 ```
-Note the IPv4 address on your active Wi-Fi interface (e.g., `wlp0s20f3` → `192.168.1.74`). In-game, hosting on `0.0.0.0` binds all local interfaces and displays the detected LAN `IP:31853` in the lobby.
+Note the IPv4 address on your active Wi-Fi interface (replace `192.0.2.10` in the examples below). In-game, hosting on `0.0.0.0` binds all local interfaces and displays the detected LAN `IP:31853` in the lobby.
 
 ---
 
@@ -78,7 +78,7 @@ All participating devices in a session **must pass matching wire flags**:
 
 1. Temporarily disconnect the LAN router/hotspot from upstream WAN/internet (do **not** alter router security/QoS settings without owner approval), keeping local Wi-Fi up.
 2. **Host:** Click **Host Session** → keep `0.0.0.0` and port `31853` → click **Create Lobby**.
-3. **Each Guest:** Click **Join Session** → enter Host IP (e.g. `192.168.1.74`) and port `31853` → click **Connect**.
+3. **Each Guest:** Click **Join Session** → enter Host IP (e.g. `192.0.2.10`) and port `31853` → click **Connect**.
 4. Verify all 8 offline gates work with zero internet access:
    - Host creation
    - Direct-IP guest admission
@@ -93,10 +93,12 @@ All participating devices in a session **must pass matching wire flags**:
 
 ## 4. Packet Capture & Telemetry Measurement (`tshark`)
 
-`tshark` is verified installed on the host (`/usr/bin/tshark`). On the **host** during each controlled round, capture **only UDP port `31853`** on your active Wi-Fi interface (e.g. `wlp0s20f3`):
+`tshark` is verified installed on the host (`/usr/bin/tshark`). On the **host** during each controlled round, capture **only UDP port `31853`** on your active Wi-Fi interface:
 
 ```sh
-sudo tshark -i wlp0s20f3 -f "udp port 31853" -w benchmarks/results/phase-07/manual/capture-v5.pcapng
+WIFI_IFACE=replace-with-your-interface
+mkdir -p benchmarks/results/phase-07/manual
+sudo tshark -i "$WIFI_IFACE" -f "udp port 31853" -w benchmarks/results/phase-07/manual/capture-v5.pcapng
 ```
 Press `Ctrl+C` when the round ends, then repeat for `capture-v7.pcapng` and `capture-v4.pcapng`. Ensure captures are stored locally and not published if private IPs appear.
 
@@ -105,7 +107,7 @@ Analyze both the per-peer telemetry JSONs and the IP capture afterward:
 python3 tools/phase07_lan_summary.py \
   benchmarks/results/phase-07/manual/lan-*.json \
   --pcap benchmarks/results/phase-07/manual/capture-v7.pcapng \
-  --host-ip 192.168.1.74 \
+  --host-ip 192.0.2.10 \
   --port 31853
 ```
 
