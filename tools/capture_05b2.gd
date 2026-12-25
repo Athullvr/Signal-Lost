@@ -4,7 +4,7 @@ const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 const LaboratoryView = preload("res://ui/laboratory_view.gd")
 
-const OUT_DIR := "docs/phase-05b2-screenshots"
+const OUT_DIR := "docs/screenshots/phase-05b2-screenshots"
 
 var _lab: LaboratoryView
 var _cam: Camera2D

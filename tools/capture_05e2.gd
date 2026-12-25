@@ -7,7 +7,7 @@ const Environments = preload("res://gameplay/environment_registry.gd")
 const BunkerSectors = preload("res://ui/bunker_sectors.gd")
 
 func _run() -> void:
-	var out := "docs/phase-05e2-screenshots"
+	var out := "docs/screenshots/phase-05e2-screenshots"
 	DirAccess.make_dir_recursive_absolute(out)
 	auto_accept_quit = false
 	_session = Session.new()

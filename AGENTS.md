@@ -31,9 +31,9 @@ These take precedence over every other engineering objective.
 
 - Use typed GDScript at module boundaries. Keep scene composition, gameplay rules, network messages, and instrumentation easy to trace. Reuse Godot features and existing project code where practical.
 - Implement the smallest playable feature through its normal entry point. Keep tunable rules and test settings in configuration. Record proposed stack changes and supporting evidence before adoption.
-- Start each session by reading this file, [PROGRESS.md](PROGRESS.md), and [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Use [GAME_DESIGN.md](GAME_DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [BENCHMARK_SPEC.md](BENCHMARK_SPEC.md) as the reference for their respective areas.
+- Start each session by reading this file, [docs/PROGRESS.md](docs/PROGRESS.md), and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). Use [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/BENCHMARK_SPEC.md](docs/BENCHMARK_SPEC.md) as the reference for their respective areas.
 - Inspect the existing work and Git status when available. Preserve user changes, completed phases, and prior measurement records. Resume from the recorded handoff and avoid restarting finished work.
-- Update the relevant specification when a decision changes. Update PROGRESS.md at each phase handoff with evidence, blockers, open decisions, and the exact next action.
+- Update the relevant specification when a decision changes. Update `docs/PROGRESS.md` at each phase handoff with evidence, blockers, open decisions, and the exact next action.
 
 ## Testing and phase gates
 

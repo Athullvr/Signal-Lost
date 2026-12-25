@@ -412,7 +412,7 @@ func _build_how_to_play() -> void:
 	_text(body, "Controls, Flashlight & Threats", 16, Industrial.AMBER, true)
 	_text(body, "• Move: WASD / Arrows   ·   Sprint: Hold Shift (emits noise heard by the Hunter outside sanctuary).\n• Flashlight: Press F (120 s battery; warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s E rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit.", 14)
 	_text(body, "Hosting & Joining (LAN Wi-Fi / Tailscale)", 16, Industrial.AMBER, true)
-	_text(body, "• Host Game: Keep listen address 0.0.0.0 and UDP port 31853, create lobby, and copy the LAN (192.168.x / 10.x) or Tailscale (100.x) address.\n• Join Game: Enter the host IP and port 31853. All peers must match flags (default v5, --compact-snapshots v7, or --reference v4).\n• Use Solo Practice on the title screen to inspect controls and objectives solo.", 14)
+	_text(body, "• Host Game: Keep listen address 0.0.0.0 and UDP port 31853, create lobby, and share your LAN (192.168.x / 10.x) or virtual LAN / Tailscale (100.x) address.\n• Join Game: Enter the host IP and port 31853. All peers must match flags (default v5, --compact-snapshots v7, or --reference v4).\n• Use Solo Practice on the title screen to inspect controls and objectives solo.", 14)
 
 func _build_settings() -> void:
 	var body := _page("settings", 390, true)
@@ -621,7 +621,7 @@ func _update_lobby(minimum: int) -> void:
 	_lan_address.text = socket if not address.is_empty() else "No LAN address detected"
 	var ts_ip := _tailscale_ip() if session.hosting and not _host_loopback else ""
 	_tailscale_address.visible = not ts_ip.is_empty() and ts_ip != address
-	_tailscale_address.text = "Tailscale IPv4: %s:%d" % [ts_ip, port] if _tailscale_address.visible else ""
+	_tailscale_address.text = "Virtual LAN / CGNAT: %s:%d" % [ts_ip, port] if _tailscale_address.visible else ""
 	_protocol_badge.text = session.protocol_label()
 	if session.hosting and _host_loopback:
 		_lobby_status.text = "Solo Practice / loopback only · this device" if session.development else "Loopback only · this device"

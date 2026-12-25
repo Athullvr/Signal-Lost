@@ -1,0 +1,248 @@
+# SIGNAL LOST progress
+
+**Current phase:** Phase 06A network diagnostic. Localhost multiplayer is functional. Hidden rendered-host stability, independent manual graphical play and physical Wi-Fi remain open.
+
+## Earlier phases
+
+- Phase 02 localhost smoke artifacts passed at 2, 4, 7 and 10 total processes on Godot `4.7.2.stable.arch_linux.ed1daf0bf`.
+- Phase 03 has a direct-IP lobby, authoritative movement and collision, reliable roster and lifecycle, full snapshots with input acknowledgments, and remote interpolation. The offline suite recorded nine passing Python tests and 28 passing Godot assertions.
+- Independently audited 12 external production trial manifests and the raw per-peer logs and samples. Three trials each passed at 1, 4, 7 and 10 total localhost processes. Verified 66 successful process exits and 20 matching authoritative checkpoints per trial with 0 px position difference. The nine multiplayer trials passed planned client departure and host shutdown checks.
+- The [baseline report](../benchmarks/PHASE_03_BASELINE.md) records the aggregated results, reproduction commands and raw evidence index. All measured runs used clean revision `f695f43dccd33304ac7d45f4106280970e417862`. The separate three-second sanity run is excluded. Keep the baseline implementation and report for controlled optimization comparisons.
+
+## Phase 04A starting tree
+
+- HEAD and origin/master pointed to `f695f43dccd33304ac7d45f4106280970e417862`.
+- Existing user changes were modifications to `BENCHMARK_SPEC.md` and `PROGRESS.md`, and the untracked `benchmarks/PHASE_03_BASELINE.md`. The baseline report and prior evidence were retained.
+
+## Phase 04A implementation
+
+- Added `gameplay/maze.gd` and `gameplay/round_state.gd` for generator v2, graph validation, grid collision, lifecycle and outcomes. The generator uses a deterministic corridor backbone, extra cross-links, room cuts and graph-based placement.
+- Updated `networking/session.gd` and `networking/protocol.gd` for the protocol v2 map barrier, round-scoped input and snapshots, phase deadlines and lobby reset. The Phase 03 workload retains its protocol v1 arena and frozen revision.
+- Added `ui/laboratory_view.gd` and updated `ui/arena_view.gd`, `ui/main.gd` and `project.godot` for the local theme catalog, camera, input actions and HUD.
+- Added `tests/procedural_regression.gd` and extended `tests/arena_workload.gd` and `tools/arena_bench.py` with an opt-in procedural scenario. Updated `ARCHITECTURE.md`, `GAME_DESIGN.md`, `IMPLEMENTATION_PLAN.md`, `BENCHMARK_SPEC.md`, `tests/README.md` and this handoff.
+
+## Phase 04A evidence
+
+Godot `4.7.2.stable.arch_linux.ed1daf0bf` passed the main-scene headless boot, headless smoke, 28 existing arena assertions and 1,855 procedural assertions. All nine Python regressions passed. The procedural suite exercised 300 seed/config pairs, repeated generation and canonical digests, checked cell collision and required routes, drove the round protocol through serialized messages in one process, and exercised camera and HUD state in the normal scene. The seven-player acknowledgement test covers the host's barrier logic. It supplies no ENet transport measurement. [Final procedural log](../benchmarks/results/phase-04a-offline/procedural-final.log) · [Offline artifacts](../benchmarks/results/phase-04a-offline)
+
+| Players | Floor tiles | Grid cycles | Longest spawn-to-candidate route | Mean / max generation |
+| --- | ---: | ---: | ---: | ---: |
+| 4 | 200–250 | 39–139 | 66 tiles | 3.87 / 6.01 ms |
+| 7 | 296–353 | 58–174 | 84 tiles | 7.60 / 12.01 ms |
+| 10 | 402–478 | 63–214 | 94 tiles | 12.55 / 15.36 ms |
+
+Generation times cover the first generate-and-validate call per seed. Grid cycles count independent cycles in the four-neighbor tile graph, including room interiors. All tested layouts passed on the first attempt. The longest-route entry is the maximum shortest-path length from a spawn to any required candidate tested in that band. These are geometry and generation measurements. Objective completion and human pacing still require a playtest.
+
+The earlier sandbox attempts for procedural seven-player and arena four-player runs were blocked at socket creation. The successful external runs below supply the runtime evidence. Godot MCP statically verified the main scene and Session child.
+
+- [Blocked procedural run](../benchmarks/results/2026-12-24/2d1c621d6fd6341bac0eab04245d4e88d885fd78/procedural-7-5f188b9f588c4c3aa549e7a35806e5cf/result.json)
+- [Blocked arena rerun](../benchmarks/results/2026-12-24/2d1c621d6fd6341bac0eab04245d4e88d885fd78/arena-4-855e4238ee1645feae1c546f046d5197/result.json)
+
+## Localhost runtime acceptance closed
+
+The audit passed all applicable functional checks in six external runs on clean revision `c785d91fc622791d07088718ca82b11440ddbea1`. These include the headless procedural 1/4/7/10 matrix, the seven-player X11 host run with six headless clients, and the original four-player arena regression. All 33 processes exited successfully. All procedural peers agreed on both round digests and completed initialization, spawning, countdown, workload, expiry and restart. The raw matched-tick comparisons found 0 px divergence, and each multiplayer run passed planned client departure and host shutdown. [Audit and raw manifests](../benchmarks/PHASE_04A_LOCALHOST.md)
+
+The rendered host observed a 16.894 ms frame interval P95 against the provisional 16.67 ms target. The headless seven-player run recorded one client's 40/60 accepted snapshots, and the rendered host accepted 133 inputs against 539 client application sends. The trials still passed the functional gate. Sustained performance and the causes of the observed rate shortfalls remain unassessed.
+
+## Phase 04B hunter handoff
+
+- Implemented host-only patrol, investigation, pursuit, search, capture and recovery. The hunter uses a cached BFS field, grid sight and host-generated sprint noise. The host validates held E rescue, a 45-second captive window, three-second holds and two seconds of immunity after rescue.
+- The normal menu uses protocol v3 with a 12-byte snapshot trailer and reliable capture/rescue state. The arena and procedural workloads keep their v1 and v2 contracts. The opt-in hunter workload exercises real sight, pursuit, host capture and remote rescue with an interrupted hold.
+- Godot `4.7.2.stable.arch_linux.ed1daf0bf` passed 46 hunter assertions, 1,855 procedural assertions and 28 arena assertions. Nine Python regressions passed. Short headless localhost trials passed at 4, 7 and 10 total players with 20 matching hunter and player checkpoints per trial, zero reported player position error, and planned disconnects. Both legacy four-player runs passed. The rendered seven-player retry passed its functional checks, with one all-peer checkpoint, a 16.990 ms frame P95, and one client receiving only two measured snapshots. The earlier rendered run disconnected before expiry. The measured windows used three seconds and primarily covered hold/recovery, so sustained pursuit and update delivery remain uncharacterized. [Phase 04B evidence](../benchmarks/PHASE_04B_RUNTIME.md)
+
+## Rendered-host diagnostic
+
+Matched seven-player hunter trials passed with five seconds of warm-up and a nominal 30-second window. The rendered trial had three roughly one-second frame intervals and a 32.6-second wall-clock measurement. The historical severe snapshot deficit occurred before game validation and reduced the shared trace to one tick. Temporary instrumentation reproduced input suppression on two low-throttle ENet sender links with zero game-level input rejections. The first rendered host exit and the exact historical downlink suppression cause remain unresolved. The benchmark now treats unplanned host loss as a failed client exit and reports all exit codes observed during a failed polling pass. [Diagnostic and raw evidence](../benchmarks/RENDERED_HOST_DIAGNOSTIC.md)
+
+## Next action
+
+Run independent manual graphical gameplay, including a lost-target chase, concurrent captives and rescue during a disconnect. Complete and archive a human seven-player physical Wi-Fi session before claiming Wi-Fi acceptance. [Validation procedure](../tests/README.md#phase-04b-hunter)
+
+## Phase 04C complete cooperative loop
+
+- Implemented `gameplay/signal_round.gd` with shared objectives (3/4/5 stations by roster band), cooperative relay (18 s solo / 6 s co-op, fallback preserved), single-action `E` resolution (rescue → unlocked exit → station pad), machinery noise hook, constrained single-shortcut door mutation (occupancy, captive/pad/exit, rescue/interaction LOS, full floor connectivity, BFS invalidation, revision+digest), flashlight battery (120 s charge, 0.5 s cooldown, forced-off rearm), scheduled blackouts (10 s each, roster-band starts), exit unlocking, 1 s extraction holds, and team outcomes (`VICTORY`, `PARTIAL_ESCAPE`, `DEFEAT`, `TIME_EXPIRED`).
+- Integrated protocol v4 (`complete_mode`, implies `hunter_mode`) in `networking/protocol.gd`, `networking/session.gd`, and `networking/telemetry.gd` with **0 additional steady-state bytes** per input or snapshot, descriptor digest agreement, widened shared `hunter_watermark`, reliable binary `complete_delta` events, atomic `complete_state` checkpoints (10-player initial checkpoint = 2,280 B < 4,096 B), `door_ack` tracking (2 s resend / 5 s timeout), and `complete_recover` (including terminal recovery).
+- Updated `ui/laboratory_view.gd`, `ui/arena_view.gd`, `ui/main.gd`, and `project.godot` (added `flashlight` on `F`) with readable placeholder station/relay/door/exit markers, directional flashlight cone, blackout faint radius (≥1.5 cells), contextual prompts, HUD gauges, and results summary.
+- Extended `tests/arena_workload.gd` and `tools/arena_bench.py` with opt-in `--world complete`, preserving all legacy `arena`, `procedural`, and `hunter` workloads and the benchmark exit-status correction.
+- **Offline verification passed** on Godot `4.7.2.stable.arch_linux.ed1daf0bf`: `complete_regression.gd` (1,554 passed, 0 failed), `hunter_regression.gd` (46 passed, 0 failed), `arena_regression.gd` (28 passed, 0 failed), `procedural_regression.gd` (1,855 passed, 0 failed), plus Python unit tests and headless main-scene boot.
+- **Pending external validation:** Localhost multiplayer acceptance for `--world complete` (4/7/10 headless and 7-player rendered host) and physical Wi-Fi seven-player playtest remain pending external UDP execution. Do not start Phase 05 until authorized. [Phase 04C commands](../tests/README.md#phase-04c-complete-cooperative-loop)
+
+## Phase 04C.1 diagnosis and fix
+
+- Inspected failed runs on revision `a158e2c6c9e4e79e927bc3a379b348905a307730`: `complete-4-bbb743c1f24549dd8a6688488a7dfce0` and `complete-7-29761495e2984a5e85d7f118ddcf0f5e`.
+- **Established root cause (benchmark harness defect, not networking):** Every gameplay transition completed and agreed across peers in both runs (stations, co-op relay, shortcut open rev 1 and close rev 2, blackouts, lamps, exit holds, captures at ticks 656/312, and `WORLD expired round=1`). However, `tests/arena_workload.gd` gated checkpoint collection and `_write_sample(tick)` on `not session.hunter_mode or _rescue_tick > 0`. Because `complete-bench` sets `session.hunter_mode = true` and does not stage/execute a rescue, `_rescue_tick` stayed `0`, so no peer ever wrote `peer-*.json` and both runs timed out at `ARENA failure: workload deadline expired`.
+- **Secondary cosmetic warning fixed:** `ui/laboratory_view.gd` passed width `2.0` to `draw_rect(..., filled=true, 2.0)` on active stations, triggering Godot's filled-width warning in `complete-7/peer-0.stderr`.
+- **Fixes applied:** Added `wait_rescue := session.hunter_mode and not session.complete_mode` in `tests/arena_workload.gd` (plus `"escape"` event logging), fixed `draw_rect` width in `ui/laboratory_view.gd`, and added a deterministic regression test in `tests/complete_regression.gd`. Legacy `arena`, `procedural`, and `hunter` workloads and passing 4p runs (`2794.1`, `3000.2`, `3297.9` B/s) were preserved.
+- **Runtime acceptance status:** Offline verification passed (results recorded below); external UDP rerun of `--world complete` at 4/7/10 and 7p rendered host remains pending.
+
+## Phase 04C.2 terminal outcome & lifecycle correction
+
+- Inspected `complete-4-8f13c280434e4393b2ed751cc1fbe19c` (dirty worktree with Phase 04C.1 fix). **The Phase 04C.1 checkpoint fix worked:** `roster`, `movement_and_convergence` (20 matching ticks, `0.0 px` max error, `latest_tick: 2160`), `instrumentation` (`duration_seconds: 29.998607`), and `map_agreement` all **passed**. `complete_measurement` recorded `door_attempts=2`, `door_rejections=0`, `door_validation_us=[626, 614]`, `door_ack_delays_ms=[17, 17, 17]`, `recovery_requests=0`, `map_revision=2`, `fragments=3`, `exit_unlocked=true`, and 3 escapes + 1 capture (`tick=646`).
+- **Root cause of `timed out waiting for round expiry`:** In `tools/arena_bench.py`, `round_lifecycle` used `36 if args.world == "hunter" else 12`, so `complete` only waited **12 s** after measurement ended at tick 2160 (36 s), whereas the captured player's 45 s rescue window (captured at 10.77 s) wouldn't expire until ~55.8 s (~19.8 s after measurement ended). In addition, `complete-bench` logged the misleading marker `WORLD expired round=1` for all terminal outcomes rather than recognizing `VICTORY`, `PARTIAL_ESCAPE`, `DEFEAT`, and `TIME_EXPIRED`.
+- **Fixes applied:**
+  - `tests/arena_workload.gd`: logs `WORLD ended round=<id> outcome=<NAME>` for `complete_mode` (keeping `WORLD expired round=<id>` untouched for legacy `procedural` and `hunter`). Added safe early-end handling (`early_end: true`, finalizes active telemetry without fabricating missing data).
+  - `tools/arena_bench.py`: sets `end_timeout = 36 if args.world in ("hunter", "complete") else 12`, validates `outcome_agreement` across all peers for `complete`, records `round_outcome`, and rejects `early_round_end` rather than silently passing a shortened performance sample.
+  - `tests/test_arena_bench.py`: added `test_outcome_agreement_for_complete_world`.
+- **Runtime acceptance status:** **Phase 04C localhost acceptance CLOSED (PASSED)** — see [PHASE_04C_ACCEPTANCE.md](reports/phase-04/PHASE_04C_ACCEPTANCE.md). Audited 5 headless runs (`4p×1`, `7p×2`, `10p×2`) plus 1 X11 rendered-host `7p` run (45/45 clean exits, 7/7 checks each, `20` matching checkpoints, `0.0 px` max error, `PARTIAL_ESCAPE`, `map_revision: 2`, `recovery_requests: 0`). Peak client ENet: `3,307.5` (4p), `4,291.2` (7p headless), `4,290.6` (7p X11), `5,286.1 B/s` (10p). Remaining: physical Wi-Fi seven-player validation, independent manual graphical multiplayer playtest, and X11 frame P95 `17.080 ms` vs provisional `16.67 ms` target. Do not start Phase 05 until authorized.
+
+## Phase 05A visual design handoff
+
+- [Visual design](reports/phase-05/PHASE_05A_VISUAL_DESIGN.md) specifies the laboratory art direction, Compatibility rendering and LOS, player and hunter presentation, menu and HUD, local audio, asset provenance and performance gates. Production scripts and scenes were left as found.
+- Captured [the menu](screenshots/visual-baseline/01-menu.png), [two-peer localhost development lobby](screenshots/visual-baseline/09-multiplayer-lobby.png), and an accelerated solo scenario with [terminal interaction](screenshots/visual-baseline/05-terminal-working.png), [blackout](screenshots/visual-baseline/06-blackout-lamp-off.png), and [timeout](screenshots/visual-baseline/08-time-expired.png) on Godot 4.7.2 Compatibility and Intel UHD Graphics. The 930×713 captures are a presentation baseline. Independent graphical multiplayer and physical Wi-Fi validation remain pending.
+- When Phase 05B is authorized, start with the representative 48 px laboratory tile, wall treatment and occluded beam, and compare screenshots before expanding across the generated map. The 1080p performance target still requires measurement.
+
+## Phase 05B.1 visual reference handoff
+
+- Reviewed the four unique user reference images in `visual_refernce/` and all nine Phase 05A baseline viewport captures. The [implementation plan](reports/phase-05/PHASE_05B_IMPLEMENTATION_PLAN.md) assigns ownership, dependencies and measurable gates to 05B.2–05B.7.
+- Start with 05B.2 when authorized. Prove the wall, floor and prop treatment on a pinned laboratory seed before lighting integration. This review changed only documentation.
+
+## Phase 05B.2 environment rendering handoff
+
+- Generated original 1024×1024 RGBA atlas (`assets/lab/environment/lab_atlas.png`, 59,308 B compressed, 44 regions, 4 px extruded gutters) via `tools/generate_lab_atlas.py`, with manifest and `assets/PROVENANCE.md`.
+- Upgraded `ui/laboratory_view.gd` to batched `TileMapLayer` floors/walls (16 cardinal adjacency masks, 7 px beveled faces, `#737B78` edge lip, closed/open shortcut shutter with incremental 5-cell revision refresh), baked floor AO edges, sparse deterministic decals, conduit pipes, room prop clusters (`deg >= 3` only), and `#080B0D` void surround. Kept headless paths lightweight and preserved `Maze.digest()`.
+- Added camera bounds/zoom framing in `ui/arena_view.gd` and `refresh_markers()` on `complete_changed`.
+- Visually verified 5 screenshots (`930×713`, compositor-clamped) on Godot `4.7.2.stable.arch_linux.ed1daf0bf` Intel UHD Compatibility with zero rendering warnings. All Godot/Python regressions passed with zero failures. See [PHASE_05B2_REPORT.md](reports/phase-05/PHASE_05B2_REPORT.md).
+- **Next action:** On authorization, start **Phase 05B.3 — Flashlight, Wall Occlusion, Visibility, Shadows and Shaders**.
+
+## Phase 05B.4 actors & objective assets handoff
+
+- Created original sprite sheets (`assets/lab/actors/survivor_sheet.png`, `hunter_sheet.png`, `assets/lab/landmarks/landmarks_sheet.png`) via `tools/generate_actor_landmark_assets.py` and documented them in `assets/PROVENANCE.md`.
+- Implemented `ui/lab_actors.gd` (pooled `Sprite2D` technicians & hunter, velocity-driven stride animation, snap/checkpoint/reset helpers, restrained team tints) and `ui/lab_landmarks.gd` (terminal, relay A/B, and locked/unlocked exit bulkhead bound to `marker_material`). Integrated into `ui/arena_view.gd` and `ui/laboratory_view.gd` while keeping headless rendering isolated and all Phase 05B.3 visibility checks intact.
+- Visually verified all 8 screenshots (`930×713`, Intel UHD Compatibility), including visible hunter through the open shortcut doorway and completely hidden hunter when closed.
+- All regressions passed: `actors_landmarks_regression.gd` (14), `lighting_regression.gd` (15), `complete_regression.gd` (1,555), `hunter_regression.gd` (46), `arena_regression.gd` (28), `procedural_regression.gd` (1,855), and Python unit tests (11). See [PHASE_05B4_REPORT.md](reports/phase-05/PHASE_05B4_REPORT.md).
+- **Next action:** On authorization, start **Phase 05B.5 — Professional Main Menu, Lobby, HUD and Round Outcome Screens**.
+
+## Phase 05B.3 lighting handoff
+
+- Implemented a Compatibility CanvasItem beam and local visibility against committed maze tiles. Shortcuts update the cached occupancy texture and visibility in the same presentation update. Balanced and Low preserve local geometry and conceal hunter poses through walls.
+- Intel UHD graphical fixture captured the active view, blackout, corner and closed/open/reclosed shutter. The far-side floor brightened only while open, and the hunter visibility probe switched false/true/false. Standalone Balanced frame P95 was 17.073 ms at 930×713. This was not a multiplayer timing run.
+- Passed 15 lighting assertions, 3,484 existing Godot assertions, 11 Python tests, headless boot and smoke. The exact seven-player benchmark command and the sprite integration contract are in [PHASE_05B3_REPORT.md](reports/phase-05/PHASE_05B3_REPORT.md). Continue with 05B.4 when authorized; rendered multiplayer and 1080p timing remain pending.
+
+## Phase 05B.5 interface handoff
+
+- Replaced the prototype menu stack with a themed title, separate host and join forms, LAN lobby, peripheral HUD, settings and authoritative outcome screens. The title uses an original still from the production laboratory renderer. Balanced/Low lighting, windowed/fullscreen and remote interpolation controls use the existing view.
+- Verified real two-process localhost admission, countdown, active round, forced expiry, lobby return and second round. A restart uncovered stale sprite animation state for retained peer IDs. Reinitializing that local state fixed the restart without changing gameplay or networking.
+- Passed 22 interface checks, 15 lighting, 14 actor/landmark, 1,555 complete, 1,855 procedural, 46 hunter, 28 arena and 11 Python checks. Captured the compositor-clamped window and exact 720p/1080p offscreen layouts. [Interface report](reports/phase-05/PHASE_05B5_REPORT.md)
+- Phase 05B.6 visual comparison and integration review is next when authorized. Native 1080p, the full performance matrix and physical LAN play remain pending.
+
+## Phase 05B.6 + Phase 05C audio & horror immersion handoff
+
+- Completed limited visual review of Phase 05B.5 screenshots (`01-main-menu.png`, `05-gameplay-hud.png`, `08-blackout.png`, `14-settings.png`): no clipping, overlap, visibility leaks, or distracting artifacts required asset rebuilds.
+- Generated 26 original 22,050 Hz 16-bit mono PCM WAV files (1,004 KiB total) under `assets/audio/` via `tools/generate_audio_assets.py` (Python stdlib only) and documented provenance in `assets/PROVENANCE.md`.
+- Implemented `ui/lab_audio.gd` (Ambience/SFX/UI buses, headless isolation, bounded voice pools, distance attenuation, stereo panning, one-shot wall muffling via `HunterNavigation.visible()`, `(round_id, key)` deduplication, silent checkpoint re-anchoring, actor pruning, and clean round/lobby stop). Wired into `ui/main.gd` (normal mode only, excluded from benchmark paths).
+- Added functional **Master volume**, **Effects volume**, **Ambience volume**, and **Mute all audio** controls to `ui/screens/session_interface.gd` (persisted under `[audio]` in `user://display.cfg`), plus subtle `ui_click` button cues.
+- Preserved `gameplay/`, `networking/`, `project.godot`, ENet configuration, send frequencies, and the Python benchmark harness. Verified `McpBridge` absent from `project.godot`.
+- Passed all regressions: `audio_regression.gd` (50), `interface_regression.gd` (22), `actors_landmarks_regression.gd` (14), `lighting_regression.gd` (15), `complete_regression.gd` (1,555), `hunter_regression.gd` (46), `arena_regression.gd` (28), `procedural_regression.gd` (1,855), Python unit tests (11), headless boot, and graphical Compatibility launch (`godot --path . --quit-after 30`, exit 0, zero script/audio errors). Note: initialization passed; subjective audio listening requires manual verification. See [PHASE_05C_REPORT.md](reports/phase-05/PHASE_05C_REPORT.md).
+- **Next action:** Consolidated Phase 05B.7 validation (manual listening pass + multiplayer visual/audio acceptance check) before Phase 06 networking optimization.
+
+## Phase 05D handoff (2026-12-25)
+
+- Added cosmetic sector identities (`ui/lab_sectors.gd`), local effects and transitions (`ui/lab_effects.gd`), an original prop atlas and `tests/environment_regression.gd`. No gameplay, protocol or configuration changes. Details and evidence: [PHASE_05D_REPORT.md](reports/phase-05/PHASE_05D_REPORT.md).
+- Evidence: all Godot suites and 11 Python tests pass; Compatibility launch in Balanced and Low; localhost host + guest round with no script errors; median frame cost about 0.16–0.23 ms in one static uncapped scene.
+- Open: manual in-motion visual review and listening pass; multiplayer performance matrix; graphical bench render load changed by the new effects.
+- Next action: consolidated Phase 05 validation (two-machine play with visual and audio acceptance). Phase 06 not started.
+
+## Phase 05 final acceptance (2026-12-25)
+
+- Fixed leaked audio playback at exit and the wrong outcome cue; softened floor seams and tint edges, added prop contact shadows, raised dust and steam visibility; added opt-in `--full-presentation` benchmarking. No gameplay, protocol or configuration changes.
+- Evidence, targets and limits: [PHASE_05_ACCEPTANCE.md](reports/phase-05/PHASE_05_ACCEPTANCE.md).
+- Blockers for LAN acceptance: a hidden host window throttles to about 1 FPS with default vsync (workaround `--disable-vsync`).
+- Open decisions: vsync behaviour; third-party reference images in the public repository; Antigravity IDE auto commit and push.
+- Next action: two-device LAN round with manual visual and audio review. Phase 06 not started.
+
+## Phase 05E.1 environment architecture handoff
+
+- Added a typed generator registry, Facility compatibility, two deterministic preview profiles and separate local presentation/audio data. Normal play remains Facility-only; preview selection is gated and reuses the v4 world payload and digest checks. [Architecture and file ownership](reports/phase-05/PHASE_05E_ARCHITECTURE.md)
+- Existing regressions and 1,454 preview layout, acknowledgment and recovery checks passed. Facility world-init messages at seed 2026 matched checkpoint `4b7d0de` byte-for-byte at 4/7/10 players. Four-player rendered localhost smoke passed all checks with the full presentation enabled.
+- The `phase-05e-environments` branch isolates these changes. External repository automation pushed `265f33d` despite a branch-level guard. Further pushes to origin from this clone are blocked locally. Stable `master` remains `4b7d0de`; the remote branch was left in place. When authorized, start 05E.2 with the Bunker atlas and distinct chamber presentation while keeping its production selector gated. Preview art/audio, the expanded matrix and physical LAN validation remain pending.
+
+## Phase 05E.2 Forgotten Bunker handoff (2026-12-25)
+
+- Added original Bunker art and audio, five sector identities, military objective presentation and warm lighting on the 05E.1 profile. No `gameplay/` or `networking/` changes. Bunker remains gated (`released=false`). Details: [PHASE_05E2_REPORT.md](reports/phase-05/PHASE_05E2_REPORT.md).
+- Evidence: all Godot suites, the new bunker suite (687) and 11 Python tests pass; one 4-player localhost Bunker smoke passed all checks (outcome `TIME_EXPIRED`, extraction not reached).
+- Open: human in-motion visual review and listening pass; two-device LAN round; release decision. Work is uncommitted and not pushed.
+- Next action: manual two-peer Bunker round with `-- --development --preview-bunker`. Woods and Phase 06 not started.
+
+## Phase 05E.3 Hollow Woods handoff (2026-12-25)
+
+- Added original forest art and audio, canopy layer, five region identities, field objective presentation, mist and leaves. No `gameplay/` or `networking/` changes. Forest remains gated. Details: [PHASE_05E3_REPORT.md](reports/phase-05/PHASE_05E3_REPORT.md).
+- Evidence: all Godot suites including the new forest suite (844) and 11 Python tests pass; one 4-player localhost forest smoke passed all checks and reached `PARTIAL_ESCAPE`.
+- **Git blocker:** external automation committed and pushed `2366619` to `origin/phase-05e-environments`; the two local push guards are gone from `.git/config`. `master` is still `4b7d0de`. Owner decision needed.
+- Open: manual visual review and listening pass for Bunker and Woods; two-device LAN round; release decisions.
+- Next action: settle the Git automation, then manual two-peer preview rounds. Phase 05E.4 and Phase 06 not started.
+
+## Phase 05E.4 map selection handoff (2026-12-25)
+
+- Lobby environment cards, host-only selection mirrored to guests, persistence and locking, cleanup on map switches. Bunker and Woods stay gated; `--development` unlocks them. Details: [PHASE_05E4_REPORT.md](reports/phase-05/PHASE_05E4_REPORT.md).
+- Evidence: all Godot suites including `selection_regression.gd` (34), 11 Python tests, a successive three-map localhost session and a 4-player Bunker smoke pass.
+- Git: push guards restored with owner approval. Automation still commits locally.
+- Next action: Phase 05E.5 manual and LAN acceptance, then release flags and the performance matrix. Phase 06 not started.
+
+## Phase 05E.5 final acceptance handoff (2026-12-25)
+
+- All suites pass; staged four-peer rounds pass in all three environments and on switching back to Facility. Details and tables: [PHASE_05E_ACCEPTANCE.md](reports/phase-05/PHASE_05E_ACCEPTANCE.md).
+- Benchmarks (localhost): Facility and Woods pass at 4/7/10, Bunker at 4/7; all three pass 7-player full presentation (Facility on rerun). Bunker 10 failed twice: the staged round ends before the measurement window.
+- Blockers to release: manual visual and listening acceptance, physical LAN round. Bunker and Woods stay gated.
+- Open: hidden-host VSync throttling (high priority); Git push guards were removed externally and pushes occurred; third-party reference images are tracked.
+- Next action: owner settles Git automation and performs manual rounds, then applies the release flags or starts Phase 06. Phase 06 not started.
+
+## Phase 06A network diagnostic handoff (2026-12-25)
+
+- Confirmed the pinned Godot ENet server wrapper advertises 5 B/s when the project requests three explicit server channels. A standalone loopback control delivered 72/181, 181/181 and 74/181 unreliable submissions with the server channel argument set to 3, 0 and 3 respectively. All negotiated five underlying channels. No production ENet settings were changed.
+- Verified the hidden-host failure with seven peers on Hyprland/XWayland both on an inactive workspace and under a same-workspace fullscreen cover. VSync enabled produced roughly one process iteration and eight physics callbacks per second while the wall clock continued. The matched VSync-off probes sustained about 60 host ticks/s. A separate full-presentation trace took 45.698 wall seconds for a nominal 30-second window and still converged at 19 shared ticks with zero position error.
+- The first Facility full-presentation failure went through the application leave path. Its caller remains unresolved. The earlier severe downlink gap and the isolated Bunker RTT outlier remain unexplained. Physical Wi-Fi and wire capture remain outstanding.
+- Added the opt-in complete v2 benchmark workload, which defers exit holds until sampling and convergence are complete. Bunker 10 passed a full 30.014-second instrumented trial with 20 matched ticks and zero divergence. Preserve the Phase 05E shortened results under v1.
+- Three trace-free Facility 7 v2 baseline runs passed at about 30 wall seconds with 20 matching ticks and zero position error each, peak guest ENet 4,242–4,249 B/s and worst guest RTT P95 23–25 ms. The 10-player Bunker and four-player arena trace-free checks passed. All 4,972 relevant Godot assertions and 11 Python tests passed. Rendered baseline stability and physical Wi-Fi remain open.
+- External tooling advanced and pushed the feature branch and removed the clone's push safeguards during the investigation. The investigation made no commit or push. The controlled runs use a separate copy of the starting revision and exclude concurrent optional snapshot changes.
+- Next action: validate an engine-compatible channel initialization correction without disabling congestion behavior, then test host-specific pacing and repeat the seven-peer comparisons before physical Wi-Fi acceptance. [Network diagnostic and reproduction evidence](reports/phase-06/PHASE_06A_NETWORK_DIAGNOSTIC.md)
+
+## Phase 06 bandwidth experiments (2026-12-25)
+
+- Added off-by-default ENet compression and compact snapshot switches. At 7 players on localhost, both together gave 1,979 B/s ENet per client against 4,291 baseline (about 3,556 B/s estimated IP). Not adopted; timing metrics were contaminated by a concurrent session. [Experiments](reports/phase-06/PHASE_06_BANDWIDTH_EXPERIMENTS.md)
+- Next action: fix the server channel argument from Phase 06A, then repeat on a quiet machine with recovery and latency checks before enabling either.
+
+## Phase 06B stability handoff (2026-12-25)
+
+- Fixed the ENet server initialization (no channel argument, `channel_limit(5)`) and the hidden-host stall (VSync off while hosting, with a setting). No packet or gameplay changes.
+- Evidence: delivery probe 56–64% to 100%; rendered host holds 60 ticks/s on an inactive workspace, covered and unfocused; post-fix 4/7/10 baselines; all suites pass. [Report](reports/phase-06/PHASE_06B_STABILITY_REPORT.md)
+- Open: physical Wi-Fi, hidden guest windows, minimize, latency. External automation committed and pushed `778c849`.
+- Next action: Phase 06C — guest window throttling and seven-player Wi-Fi, then repeat the bandwidth experiments against the post-fix baseline.
+
+## Phase 06C network efficiency handoff (2026-12-25)
+
+- Default wire is now range-coded ENet plus input suppression (protocol 5): 2,882 B/s ENet per client at 7 players against 4,249. Compact snapshots remain experimental. Unfocused guests disable VSync. [Report](reports/phase-06/PHASE_06C_NETWORK_EFFICIENCY_REPORT.md)
+- Open: physical Wi-Fi, compact latency outliers, guest with a sleeping display, loss behaviour, old-build rejection message.
+- Next action: Phase 06D, starting with a seven-player Wi-Fi comparison.
+
+## Phase 06D latency investigation handoff (2026-12-25)
+
+- The 06C latency metric discarded slow samples. Corrected, reference, default and compact all show P50 33 ms and P95 83 ms. Default unchanged (2,876 B/s); compact stays off. [Report](reports/phase-06/PHASE_06D_OPTIMIZATION_REPORT.md)
+- Next action: exercise compact through loss/recovery and the environment driver, explain the 83 ms tail, then physical Wi-Fi.
+
+## Phase 06E network acceptance & freeze handoff (2026-12-25)
+
+- Completed `facility7` (9/9 trials: A `4,249.3`, B `2,840.2`, C `1,549.6` B/s mean ENet/client), compact scale/rendered matrix (3/3: `4p` `1,289.5`, `10p` Bunker `1,741.0`, rendered `7p` `1,548.6` B/s, frame P95 `17.092 ms`), UDP fault-proxy matrix (12/12: `0/1/3/5%`, `burst`, `reorder`), trace decomposition, and all offline regressions (14 Godot suites + 12/12 Python tests).
+- One-update-late analysis confirmed `apply` is unchanged (~16.6 ms); **106/106** host-matched slow samples were observed after `host_send_tick` (`transit` jumps `16.5 → 65.0 ms`).
+- **Decision:** Retain Phase 06D default (`lossless`, v5). Keep compact snapshots (v7) opt-in due to two blockers: (1) shared `complete_state` door-ack omission in `networking/session.gd` (affects both v5 and v7, causes 5 s `DOOR_ACK_TIMEOUT` disconnect), and (2) `env0 positions converge > 0.045 px` under `--compact-snapshots` in `tools/environment_rounds.gd`.
+- No commit or push performed. Physical LAN Wi-Fi validation remains pending for Phase 07. See [PHASE_06E_NETWORK_ACCEPTANCE.md](reports/phase-06/PHASE_06E_NETWORK_ACCEPTANCE.md).
+
+## Phase 06F network correctness & reliability closure (2026-12-25)
+
+- Fixed `complete_state` checkpoint recovery in `networking/session.gd` to emit `door_ack` when `not hosting and map_revision > 0`, closing the 5 s `DOOR_ACK_TIMEOUT` disconnect bug on both `v5` and `v7`.
+- Investigated and resolved the graphical single-process `env0 positions converge` failure: confirmed compact quantization error is `0.005–0.015 px` (`<= 0.045 px`); same-thread graphical loop `peer=1` hit synthetic 2 ms RTT -> ENet `throttle=0.0` in both `v5` and `v7`, and waiting on `s.tick >= stop_tick` had been fooled by `complete_delta`. Fixed `tools/environment_rounds.gd` to await a post-idle `snapshot_received` tick while keeping the exact `0.045 px` / `0.01 px` assertion.
+- Passed `tests/door_recovery_regression.gd` (30 checks), all **17 Godot suites** (16 existing + door recovery), 12/12 Python tests, 4/4 UDP-fault forced door recovery runs (`5%` loss & `350 ms` burst on `v5` & `v7`), repeated 3-environment staged runs (`3×` graphical compact, `1×` graphical lossless, `2×` headless compact, all `failed=0`), `facility7` (`4,249.2 / 2,898.9 / 1,549.5 B/s`), `scale` (`1,289.7 / 1,739.6 / 1,549.4 B/s`), and `12/12` post-fix UDP fault trials.
+- **Decision:** Retain `lossless` v5 as current default; mark **compact v7 eligible for Phase 07 physical LAN Wi-Fi validation**. Ready for Phase 07. See [PHASE_06F_CORRECTNESS_CLOSURE.md](reports/phase-06/PHASE_06F_CORRECTNESS_CLOSURE.md).
+
+## Phase 07 LAN Wi-Fi preparation & stop condition (2026-12-25)
+
+- Audited CLI flags, port (`31853`), capture tools (`/usr/bin/tshark` installed on host; `wlp0s20f3`), and export templates (not installed in `~/.local/share/godot/export_templates/`, no `export_presets.cfg`, no Windows/macOS builds).
+- Added verified normal-mode CLI switches in `ui/main.gd` (`--reference` for v4, `--compact-snapshots` for v7, `--lan-telemetry` + `--lan-telemetry-dir` for per-round LAN JSON logging), summarized via `tools/phase07_lan_summary.py` (separates app payload, ENet transport, and `tshark` IP capture from Wi-Fi airtime). Added `tools/package_lan_bundle.sh` to create portable Linux project bundles (`/tmp/signal-lost-lan-bundle.tar.gz`) with `McpBridge` verified absent.
+- Created [PHASE_07_LAN_TEST_GUIDE.md](LAN_TEST_GUIDE.md) covering topologies A–D, offline WAN-disconnected validation, `tshark` capture commands, blind v5 vs v7 human checklist, and Facility/Bunker/Woods release gates.
+- **Stop condition reached:** Physical Wi-Fi devices and human testers are not available to the agent in this session. Retained **lossless v5** as current default and kept **compact v7** as laboratory-validated release candidate pending real-device Phase 07 execution (`PHASE_07_LAN_ACCEPTANCE.md` deferred until actual LAN trials run). This session issued no commit or push; external automation advanced the branch and upstream to `ca0d113` during the work. See the Phase 06E closeout note for the recorded revisions.
+
+## Phase 08B desktop release & Tailscale preparation (2026-12-25)
+
+- Audited Phase 08A status (incomplete: `README.md` and `docs/reports/` were absent; root `PHASE_*.md` reports preserved untouched).
+- Added evaluator title menu (`Host Game`, `Join Game`, `Solo Practice`, `How to Play`, `Settings`, `Exit Game`), in-game **How to Play** manual (Main Menu, Lobby, Pause), Lobby **Copy** button, Tailscale IPv4 (`100.64.0.0/10`) classification, protocol badge, explicit timeout vs version mismatch separation, writable `user://lan-telemetry` default path in `ui/main.gd`, original `assets/ui/app_icon.png`, and `export_presets.cfg` (`Linux` & `Windows Desktop`, `0.8.2`, `build/` gitignored).
+- Created `README.md`, `docs/REMOTE_MULTIPLAYER_TAILSCALE.md`, `docs/ANDROID_PREPARATION.md`, and `docs/reports/PHASE_08B_RELEASE_REPORT.md`.
+- **Blockers requiring user download/install approval:** Official Godot `4.7.2.stable` export templates (`~/.local/share/godot/export_templates/4.7.2.stable/`) and `tailscale` (`extra/tailscale 1.104.2-1`) are not installed locally, so standalone `.x86_64`/`.exe` export packages could not be emitted yet. Windows runtime, remote Tailscale, physical LAN Wi-Fi, and Android remain unvalidated. No commits or pushes made.
