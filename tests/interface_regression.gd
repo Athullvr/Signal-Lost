@@ -96,13 +96,29 @@ func _run() -> void:
 	actors.reset_all()
 	actors.sync_player(1, Vector2.ONE, Vector2.RIGHT, true, false, true, 0.016)
 	_check(sprite.visible and actors._player_anim.has(1), "retained sprite is reinitialized for a second round")
+	session.round_state = Round.new()
+	session.hosting = false
+	session.admitted = false
+	session.playing = false
 	ui.route = "menu"
 	ui.modal = ""
-	session.playing = false
+	ui.refresh()
 	ui._open_how_to_play()
-	_check(ui.screen == "howtoplay", "how to play modal opens")
+	_check(ui.screen == "howtoplay", "how to play modal opens from menu")
 	ui._back()
 	_check(ui.screen == "menu", "how to play back returns to menu")
+	session.round_state.begin(2, 0, 1000)
+	session.round_state.transition(2, Round.Phase.COUNTDOWN, 0, 100, Round.Outcome.NONE)
+	session.round_state.transition(2, Round.Phase.ACTIVE, 100, 1000, Round.Outcome.NONE)
+	session.playing = true
+	ui._toggle_pause()
+	_check(ui.screen == "pause", "pause menu opens during active play")
+	ui._open_how_to_play()
+	_check(ui.screen == "howtoplay", "how to play opens from pause")
+	ui._back()
+	_check(ui.screen == "pause", "how to play back returns to pause")
+	ui._back()
+	_check(ui.screen == "hud", "pause back returns to hud")
 	_check(ui.is_tailscale_ip("100.101.2.3") and not ui.is_tailscale_ip("192.168.1.24"), "tailscale CGNAT IPv4 classification")
 	_check("v5" in session.protocol_label(), "default protocol label reports v5")
 	session.compact_snapshots = true

@@ -386,17 +386,33 @@ func _build_pause() -> void:
 	_button(body, "Leave Session", func(): session.leave())
 
 func _build_how_to_play() -> void:
-	var body := _page("howtoplay", 580, true)
-	_text(body, "SURVIVAL MANUAL", 13, Industrial.AMBER, true)
-	_text(body, "How to Play", 38, Industrial.IVORY, true)
+	var body := _page("howtoplay", 640, true)
+	body.add_theme_constant_override("separation", 8)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	body.add_child(header)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title_box)
+	_text(title_box, "SURVIVAL MANUAL", 12, Industrial.AMBER, true)
+	_text(title_box, "How to Play", 34, Industrial.IVORY, true)
+	var top_back := Button.new()
+	top_back.text = "Back"
+	top_back.custom_minimum_size = Vector2(90, 38)
+	top_back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_back.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		_back())
+	header.add_child(top_back)
+	_focus.howtoplay = top_back
 	_rule(body)
-	_text(body, "Objective & Rounds (8:00 Limit)", 17, Industrial.AMBER, true)
-	_text(body, "Restore required signal fragments (3 for 4 players, 4 for 7, 5 for 10) across terminals and cooperative relays, then reach the unlocked extraction bulkhead.\n• Terminals (6 s): Hold E to repair.\n• Cooperative Relay: Single pad takes 18 s; two active players on both pads finish in 6 s.\n• Outcomes: All Escaped (Victory), Partial Escape, No Survivors (Defeat), or Time Expired.", 15)
-	_text(body, "Controls, Flashlight & Threats", 17, Industrial.AMBER, true)
-	_text(body, "• Move: WASD / Arrow Keys   ·   Sprint: Hold Shift (emits footsteps noise heard by the Hunter outside spawn sanctuary).\n• Flashlight: Press F (120 s battery while on; low-battery warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: The Hunter patrols, investigates noise, and pursues on sight. Captured crew have 45 s to be rescued by holding E for 3 s.\n• Dynamic Shortcut: One safety-validated shutter opens at 75 s and closes at 210 s without trapping players, captives, objectives, or the exit.", 15)
-	_text(body, "Hosting & Joining (LAN Wi-Fi / Tailscale)", 17, Industrial.AMBER, true)
-	_text(body, "• Host Game: Leave listen address 0.0.0.0 and UDP port 31853, click Create Lobby, then copy the LAN (192.168.x / 10.x) or Tailscale (100.x) address for teammates.\n• Join Game: Enter the host IP and UDP port 31853. Every peer must run the same build and wire flags (--reference v4, default v5, or --compact-snapshots v7).\n• Use Solo Practice on the title screen to inspect controls and objectives solo.", 15)
-	_focus.howtoplay = _button(body, "Back", _back)
+	_text(body, "Objective & Rounds (8:00 Limit)", 16, Industrial.AMBER, true)
+	_text(body, "Restore required signal fragments (3 for 4 players, 4 for 7, 5 for 10) across terminals and relays, then reach the extraction bulkhead.\n• Terminals (6 s): Hold E to repair.   ·   Cooperative Relay: 18 s solo on one pad, or 6 s with two crew on both pads.\n• Outcomes: All Escaped (Victory), Partial Escape, No Survivors (Defeat), or Time Expired.", 14)
+	_text(body, "Controls, Flashlight & Threats", 16, Industrial.AMBER, true)
+	_text(body, "• Move: WASD / Arrows   ·   Sprint: Hold Shift (emits noise heard by the Hunter outside sanctuary).\n• Flashlight: Press F (120 s battery; warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s E rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit.", 14)
+	_text(body, "Hosting & Joining (LAN Wi-Fi / Tailscale)", 16, Industrial.AMBER, true)
+	_text(body, "• Host Game: Keep listen address 0.0.0.0 and UDP port 31853, create lobby, and copy the LAN (192.168.x / 10.x) or Tailscale (100.x) address.\n• Join Game: Enter the host IP and port 31853. All peers must match flags (default v5, --compact-snapshots v7, or --reference v4).\n• Use Solo Practice on the title screen to inspect controls and objectives solo.", 14)
 
 func _build_settings() -> void:
 	var body := _page("settings", 390, true)
