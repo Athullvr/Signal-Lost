@@ -162,3 +162,11 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Evidence: all Godot suites, the new bunker suite (687) and 11 Python tests pass; one 4-player localhost Bunker smoke passed all checks (outcome `TIME_EXPIRED`, extraction not reached).
 - Open: human in-motion visual review and listening pass; two-device LAN round; release decision. Work is uncommitted and not pushed.
 - Next action: manual two-peer Bunker round with `-- --development --preview-bunker`. Woods and Phase 06 not started.
+
+## Phase 05E.3 Hollow Woods handoff (2026-12-25)
+
+- Added original forest art and audio, canopy layer, five region identities, field objective presentation, mist and leaves. No `gameplay/` or `networking/` changes. Forest remains gated. Details: [PHASE_05E3_REPORT.md](PHASE_05E3_REPORT.md).
+- Evidence: all Godot suites including the new forest suite (844) and 11 Python tests pass; one 4-player localhost forest smoke passed all checks and reached `PARTIAL_ESCAPE`.
+- **Git blocker:** external automation committed and pushed `2366619` to `origin/phase-05e-environments`; the two local push guards are gone from `.git/config`. `master` is still `4b7d0de`. Owner decision needed.
+- Open: manual visual review and listening pass for Bunker and Woods; two-device LAN round; release decisions.
+- Next action: settle the Git automation, then manual two-peer preview rounds. Phase 05E.4 and Phase 06 not started.

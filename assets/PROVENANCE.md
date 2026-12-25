@@ -43,3 +43,12 @@ Project-authored procedural originals under the project license; Python stdlib o
 | --- | --- |
 | `assets/bunker/bunker_atlas.png`, `bunker_regions.png`, `bunker_landmarks.png` | `tools/generate_bunker_assets.py` |
 | `assets/audio/ambience/bunker_vent.wav`, `bunker_blackout.wav`; `assets/audio/sfx/bunker_transformer.wav`, `bunker_door.wav`, `bunker_radio.wav`, `step_bunker_concrete_0..2.wav`, `step_bunker_plate_0..1.wav` | `tools/generate_bunker_audio.py` |
+
+## Phase 05E.3 Hollow Woods assets (2026-12-25)
+
+Project-authored procedural originals under the project license; Python stdlib only, no external pixels, recordings or samples.
+
+| Asset paths | Generator |
+| --- | --- |
+| `assets/woods/woods_atlas.png`, `woods_regions.png`, `woods_landmarks.png`, `woods_canopy.png` | `tools/generate_woods_assets.py` |
+| `assets/audio/ambience/woods_wind.wav`, `woods_blackout.wav`; `assets/audio/sfx/woods_generator.wav`, `woods_gate.wav`, `woods_signal.wav`, `step_woods_soil_0..2.wav`, `step_woods_gravel_0..1.wav`, `step_woods_timber_0..1.wav` | `tools/generate_woods_audio.py` |
