@@ -184,9 +184,20 @@ func select_environment(id: int) -> bool:
 	if not hosting or not complete_mode or arena_mode or round_state.phase != RoundState.Phase.LOBBY \
 			or not _environment_available(id):
 		return false
-	_selected_environment = id
-	changed.emit()
+	if _selected_environment != id:
+		_selected_environment = id
+		# Lobby only and on change: the choice itself, never any asset or geometry.
+		_broadcast_control(["environment", id])
+		changed.emit()
 	return true
+
+# Guests mirror the host's lobby choice. World init stays authoritative.
+func _accept_environment(message: Array) -> void:
+	if (not admitted or not complete_mode or round_state.phase != RoundState.Phase.LOBBY
+			or message.size() != 2 or not message[1] is int or Environments.profile(message[1]) == null):
+		return
+	_selected_environment = message[1]
+	changed.emit()
 
 func _environment_available(id: int) -> bool:
 	return id == Environments.DEFAULT or (complete_mode and Environments.allows(id, allow_environment_previews))
@@ -423,6 +434,8 @@ func _accept_world(message: Array) -> void:
 	if not error.is_empty():
 		world = null
 		status = error
+	else:
+		_selected_environment = int(world.config.theme)
 	_send_control(1, ["map_ready", round_state.id, ack_digest if error.is_empty() else "", error])
 	changed.emit()
 
@@ -830,6 +843,8 @@ func _handle_control_message(sender: int, message: Array) -> void:
 				_send_control(sender, _roster_message())
 		elif not arena_mode and roster.has(sender) and message[0] == "map_ready":
 			_accept_map_ack(sender, message, Time.get_ticks_msec())
+	elif message[0] is String and message[0] == "environment":
+		_accept_environment(message)
 	elif complete_mode and message[0] in ["complete_state", "complete_delta"]:
 		_receive_complete_control(message)
 	elif hunter_mode and message[0] in ["hunter_state", "hunter_event"]:
@@ -876,6 +891,9 @@ func _admit(id: int, message: Array) -> void:
 	_pending.erase(id)
 	roster[id] = message[2]
 	_publish_roster()
+	# The default needs no message, so Facility lobbies send what they always did.
+	if _selected_environment != Environments.DEFAULT:
+		_send_control(id, ["environment", _selected_environment])
 
 func _admission_error(message: Array) -> String:
 	if message.size() != 3 or message[0] != "hello" or message[1] != _wire_version():

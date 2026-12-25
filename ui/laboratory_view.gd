@@ -25,6 +25,7 @@ class OverlayLayer extends Node2D:
 				owner_view._draw_details(self)
 
 var _map: Maze
+var _environment := Maze.Environments.DEFAULT
 var _profile := Presentation.profile(Maze.Environments.DEFAULT)
 var _revision := -1
 var _signal_round: SignalRound
@@ -101,6 +102,10 @@ func _apply_profile() -> void:
 	_floor_layer.clear()
 	_wall_layer.clear()
 	_clear_canopy()
+	_decals.clear()
+	_props.clear()
+	_ao_edges.clear()
+	_pipes.clear()
 	_tint_mesh = null
 	sectors = null
 	_detail_layer.visible = _has_art
@@ -148,8 +153,9 @@ func _build_tileset() -> void:
 func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> void:
 	var door_val := signal_round.door_value if signal_round != null else -1
 	var map_changed := (_map != map)
-	var old_environment: int = _map.config.theme if _map != null else Maze.Environments.DEFAULT
 	var new_environment: int = map.config.theme if map != null else Maze.Environments.DEFAULT
+	var old_environment := _environment
+	_environment = new_environment
 	var rev_changed := (_revision != revision or _last_door_value != door_val)
 	if not map_changed and not rev_changed and _signal_round == signal_round:
 		return

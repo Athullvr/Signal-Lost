@@ -439,6 +439,13 @@ def shared(c, t):
 
 
 # ---------------------------------------------------------------- landmarks
+def beacons(t, colour, strength):
+    """Corner state lamps stay visible while a player stands on the pad."""
+    for x, y in ((4, 4), (43, 4), (4, 43), (43, 43)):
+        disc(t, x, y, 4.2, BLACK)
+        disc(t, x, y, 2.8, colour, strength)
+
+
 def console(state):  # terminal: ready, working, paused, complete
     t = tile()
     box(t, 6, 5, 36, 34, OLIVE)
@@ -459,6 +466,7 @@ def console(state):  # terminal: ready, working, paused, complete
         disc(t, x, 31, 2.6, BLACK)
         disc(t, x, 31, 1.6, colour)
     hazard(t, 8, 35, 40, 38)
+    beacons(t, colour, 1.0 if state else 0.55)
     return t
 
 
@@ -475,6 +483,7 @@ def station(state):  # relay: ready, working, fast, paused, complete
     for i in range((0, 2, 4, 1, 4)[state]):
         fill(t, 12 + i * 7, 33, 17 + i * 7, 37, colour)
     line(t, 24, 0, 24, 8, BLACK, 1.0, 3)
+    beacons(t, colour, 1.0 if state else 0.55)
     return t
 
 

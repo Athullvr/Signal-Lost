@@ -177,6 +177,9 @@ func _select_bank(environment: int) -> void:
 	_bank = Presentation.profile(environment)
 	_ambience_hum.stop()
 	_ambience_drone.stop()
+	for voice in _spatial_pool:
+		voice.stop()
+		voice.stream = null
 	for clip: String in [_bank.door_clip, _bank.complete_clip]:
 		if not _streams.has(clip):
 			_streams[clip] = _load_wav("res://assets/audio/sfx/%s.wav" % clip)
@@ -328,6 +331,8 @@ func reset_state() -> void:
 	_nav = null
 	_nav_map = null
 	_nav_rev = -1
+	_woods = null
+	_woods_map = null
 	stop_all()
 	_stop_outcome()
 

@@ -72,7 +72,9 @@ static func _fringe(map: Maze, door: int, result: Array[Dictionary]) -> void:
 				var size := 18.0 + float((h >> (4 + k * 6)) % 11)
 				var along := float((h >> (9 + k * 7)) % 40) - 20.0
 				var edge := map.center(cell) + Vector2(step) * (Maze.CELL_SIZE * 0.5 + size * 0.42 - FRINGE_REACH)
-				result.append({"point": edge + Vector2(step.y, step.x) * along, "frame": 4 + (h >> (11 + k)) % 3,
+				# An occasional stone breaks up the run of identical shrubs.
+				result.append({"point": edge + Vector2(step.y, step.x) * along,
+					"frame": 7 if (h >> (15 + k)) % 9 == 0 else 4 + (h >> (11 + k)) % 3,
 					"size": size, "turn": (h >> 14) % 2})
 
 func _draw() -> void:

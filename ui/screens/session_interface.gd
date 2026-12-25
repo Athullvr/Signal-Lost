@@ -5,6 +5,7 @@ const Environments = preload("res://gameplay/environment_registry.gd")
 const Session = preload("res://networking/session.gd")
 const Hud = preload("res://ui/screens/round_hud.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
+const EnvironmentSelect = preload("res://ui/screens/environment_select.gd")
 const BACKDROP := "res://assets/ui/lab-backdrop.png"
 const PREFS := "user://display.cfg"
 
@@ -37,6 +38,8 @@ var _join_status: Label
 var _lan_address: LineEdit
 var _lobby_status: Label
 var _lobby_environment: Label
+var environment_select: EnvironmentSelect
+var _lobby_columns: GridContainer
 var _roster: VBoxContainer
 var _roster_scroll: ScrollContainer
 var _crew_count: Label
@@ -248,9 +251,28 @@ static func _lan_ip(bind: String = "") -> String:
 	return ""
 
 func _build_lobby() -> void:
-	var body := _page("lobby", 490)
+	var page := _page("lobby", 380)
+	# Two columns when the window is wide enough, otherwise cards sit underneath.
+	_lobby_columns = GridContainer.new()
+	_lobby_columns.add_theme_constant_override("h_separation", 26)
+	_lobby_columns.add_theme_constant_override("v_separation", 14)
+	page.add_child(_lobby_columns)
+	var body := VBoxContainer.new()
+	body.custom_minimum_size.x = 380
+	body.add_theme_constant_override("separation", 10)
+	_lobby_columns.add_child(body)
+	environment_select = EnvironmentSelect.new()
+	environment_select.picked.connect(func(id: int):
+		if audio != null:
+			audio.play_ui("ui_click")
+		session.select_environment(id)
+		refresh())
+	_lobby_columns.add_child(environment_select)
+	var fit := func(): _lobby_columns.columns = 2 if size.x >= 820.0 else 1
+	resized.connect(fit)
+	fit.call()
 	_lobby_environment = _text(body, "", 13, Industrial.AMBER, true)
-	_text(body, "Session Lobby", 47, Industrial.IVORY, true)
+	_text(body, "Session Lobby", 40, Industrial.IVORY, true)
 	_text(body, "Recover signal fragments. Rescue captured crew and reach extraction.", 16, Industrial.MUTED)
 	_crew_count = _text(body, "", 17, Industrial.GREEN, true)
 	_rule(body)
@@ -476,9 +498,12 @@ func refresh() -> void:
 		hud.update_readout(Time.get_ticks_msec())
 
 func _update_lobby(minimum: int) -> void:
-	_lobby_environment.text = Environments.profile(session.environment_id()).title.to_upper() if session.hosting else "ENVIRONMENT CONFIRMED ON START"
+	_lobby_environment.text = Environments.profile(session.environment_id()).title.to_upper()
+	environment_select.show_state(session.environment_id(), session.hosting, session.allow_environment_previews)
 	_crew_count.text = "%02d / 10 CREW   ·   %d–10 players%s" % [session.roster.size(), minimum, "  (development)" if session.development else ""]
-	_lobby_status.text = session.status if session.hosting else "Connected to host"
+	_lobby_status.text = session.status if session.hosting else "Connected to host · the host chooses the environment"
+	if not session.hosting and not Environments.allows(session.environment_id(), session.allow_environment_previews):
+		_lobby_status.text = "The host chose a preview this build has not enabled. Restart with --development."
 	var address := endpoint
 	if session.hosting and address.is_empty():
 		address = _lan_ip()

@@ -237,7 +237,7 @@ func _draw_mist(source: Vector2, salt: int) -> void:
 	for i in range(3):
 		var drift := Vector2(sin(_time * 0.17 + salt + i * 2.1) * 26.0, cos(_time * 0.11 + i * 1.7 + salt) * 10.0)
 		var size := Vector2(78.0 + i * 14.0, 40.0 + i * 8.0)
-		draw_texture_rect(_puff, Rect2(source + drift - size * 0.5, size), false, Color(0.72, 0.80, 0.76, 0.17))
+		draw_texture_rect(_puff, Rect2(source + drift - size * 0.5, size), false, Color(0.72, 0.80, 0.76, 0.26))
 
 func _draw_leaves() -> void:
 	var origin := _viewer - Vector2.ONE * DUST_BOX * 0.5
