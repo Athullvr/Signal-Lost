@@ -25,6 +25,7 @@ var _world_phase := -1
 var _second_started := false
 var _hunter_marks := {}
 var _hunter_checkpoints := {}
+var _complete_checkpoints := {}
 var _hunter_nav: Navigation
 var _hunter_start_direction := Vector2.ZERO
 var _rescue_tick := 0
@@ -77,7 +78,8 @@ func _ready() -> void:
 		if ok:
 			print("ARENA ready port=", _config.port)
 	else:
-		ok = session.join_game("Bench %d" % _slot, "127.0.0.1", int(_config.port))
+		var guest_port := int(_config.guest_ports[_slot - 1]) if _config.has("guest_ports") else int(_config.port)
+		ok = session.join_game("Bench %d" % _slot, "127.0.0.1", guest_port)
 	if not ok:
 		_fail(session.status)
 	elif _host and environment != 0 and not session.select_environment(environment):
@@ -239,6 +241,11 @@ func _on_snapshot(tick: int) -> void:
 		_write_sample(tick)
 
 func _record_checkpoint(tick: int) -> void:
+	if session.complete_mode and session.signal_round != null:
+		_complete_checkpoints[str(tick)] = [
+			session.map_revision, session.world.digest(), session.signal_round.completed_mask,
+			session.signal_round.fragments, session.signal_round.exit_unlocked,
+		]
 	if session.hunter_mode:
 		if not session.valid_position(session.hunter_position):
 			_fail("invalid hunter pose")
@@ -296,6 +303,7 @@ func _write_sample(tick: int) -> void:
 		_sample["hunter_events"] = _hunter_marks
 	if session.complete_mode:
 		_sample["map_revision"] = session.map_revision
+		_sample["complete_checkpoints"] = _complete_checkpoints
 		_sample["fragments"] = session.signal_round.fragments if session.signal_round != null else 0
 		_sample["exit_unlocked"] = session.signal_round.exit_unlocked if session.signal_round != null else false
 		_sample["complete_watermark"] = session.hunter_watermark

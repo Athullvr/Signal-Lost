@@ -19,6 +19,10 @@ var mains: Array = [] # full presentation: host, one guest
 var peers: Array = [] # all four sessions, host first
 var failed := 0
 var graphical := DisplayServer.get_name() != "headless"
+var options := OS.get_cmdline_user_args()
+var compact := options.has("--compact-snapshots")
+var force_recovery := options.has("--force-recovery")
+var force_door_recovery := options.has("--force-door-recovery")
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -40,7 +44,7 @@ func _sleep(seconds: float) -> void:
 	await create_timer(seconds).timeout
 
 func _shot(label: String) -> void:
-	if not graphical:
+	if not graphical or options.has("--no-screenshots"):
 		return
 	await _sleep(0.6)
 	await RenderingServer.frame_post_draw
@@ -52,14 +56,16 @@ func _all(predicate: Callable) -> bool:
 	return peers.all(predicate)
 
 func _run() -> void:
-	DirAccess.make_dir_recursive_absolute(OUT)
+	if graphical and not options.has("--no-screenshots"):
+		DirAccess.make_dir_recursive_absolute(OUT)
 	auto_accept_quit = false
+	Engine.max_fps = 60
 	for index in range(4):
 		var holder := Node.new()
 		holder.name = "peer%d" % index
 		root.add_child(holder)
 		set_multiplayer(SceneMultiplayer.new(), holder.get_path())
-		if index < 2:
+		if graphical and index < 2:
 			var main := Main.instantiate()
 			main.name = "Main"
 			holder.add_child(main)
@@ -77,6 +83,7 @@ func _run() -> void:
 			session.allow_environment_previews = true
 			stub.add_child(session)
 			peers.append(session)
+		peers.back().compact_snapshots = compact
 	if graphical:
 		# Two app instances share this window; only the host may pace it, or the guest
 		# turns VSync back on and an unpresented window stalls both.
@@ -87,23 +94,30 @@ func _run() -> void:
 		mains[1]._interface.get_parent().visible = false
 	var host: Session = peers[0]
 	host.countdown_ms = 600
-	_check(host.host_game(NAMES[0], "127.0.0.1", 31961, false), "host opens a four-player lobby")
+	if not host.host_game(NAMES[0], "127.0.0.1", 31961, false):
+		_check(false, "host opens a four-player lobby")
+		quit(1)
+		return
+	_check(true, "host opens a four-player lobby (wire %d)" % host._wire_version())
 	for index in range(1, 4):
 		_check(peers[index].join_game(NAMES[index], "127.0.0.1", 31961), "join %d" % index)
 		await _wait(func(): return peers[index].admitted, 6, "admission %d" % index)
 	if not await _wait(func(): return host.can_start(), 6, "full roster"):
 		quit(1)
 		return
-	await _interface_checks()
+	if not options.has("--skip-interface"):
+		await _interface_checks()
 	for environment: int in [0, 1, 2, 0]:
 		await _round(environment)
+		if failed or force_door_recovery:
+			break
 	for session: Session in peers.slice(1):
 		session.leave()
 	host.leave()
-	await _sleep(0.3)
-	print("ENVIRONMENT ROUNDS failed=", failed)
 	for main in mains:
 		main._audio.shutdown()
+	await _sleep(0.3)
+	print("ENVIRONMENT ROUNDS failed=", failed)
 	quit(0 if failed == 0 else 1)
 
 func _interface_checks() -> void:
@@ -175,6 +189,27 @@ func _round(environment: int) -> void:
 	if not await _wait(func(): return _all(func(s): return s.playing), 6, tag + " active"):
 		return
 	var map: Maze = host.world
+	var recovery_guest: Session = peers[1]
+	var recovery_count := [0]
+	var count_checkpoint := func(kind: String):
+		if kind == "checkpoint":
+			recovery_count[0] += 1
+	# The isolated fault falsifies the client's local door precondition. The real
+	# reliable delta, gap detector, request, checkpoint and correction run normally.
+	if force_door_recovery:
+		if sr.door_cell < 0:
+			_check(false, tag + " requires an eligible shortcut for the door fault")
+			return
+		recovery_guest.complete_changed.connect(count_checkpoint)
+		recovery_guest.signal_round.door_value = 1 - recovery_guest.signal_round.door_value
+		var repaired := await _verify_recovery(host, recovery_guest, recovery_count, tag + " door")
+		if repaired:
+			var pending: bool = host._awaiting_door_ack.has(recovery_guest.local_id)
+			_check(not pending, tag + " checkpoint also clears pending door acknowledgment")
+			if pending:
+				await _wait(func(): return recovery_guest.peer == null or host.roster.size() < 4, 6, tag + " observes door ack timeout")
+				print("DOOR_ACK_TIMEOUT roster=", host.roster.size(), " guest_status=", recovery_guest.status)
+		return
 	_check(_all(func(s): return s.world != null and s.world.seed == 2026 and s.world.digest() == map.digest() \
 		and s.environment_id() == environment), tag + " seed, environment and digest agree")
 	var spawns := {}
@@ -205,7 +240,7 @@ func _round(environment: int) -> void:
 	_idle()
 	await _sleep(0.6)
 	_check(_all(func(s): return host.positions.keys().all(func(id): return s.positions.has(id) \
-		and s.positions[id].distance_to(host.positions[id]) < 0.01)), tag + " positions converge")
+		and s.positions[id].distance_to(host.positions[id]) <= (0.045 if compact else 0.01))), tag + " positions converge")
 
 	# Shortcut (timer driven) and blackout.
 	if sr.door_cell >= 0:
@@ -214,6 +249,18 @@ func _round(environment: int) -> void:
 			_check(_all(func(s): return s.world.digest() == host.world.digest()), tag + " shortcut digest agrees at revision %d" % host.map_revision)
 	else:
 		print("NOTE ", tag, " has no eligible shortcut on this seed")
+
+	if force_recovery:
+		# This fault invalidates only the client's durable ledger after the door
+		# commit. The next real lamp delta exposes the gap.
+		recovery_guest.complete_changed.connect(count_checkpoint)
+		recovery_guest.complete_ready = false
+		recovery_guest.flashlight = true
+		var repaired := await _verify_recovery(host, recovery_guest, recovery_count, tag + " ledger")
+		recovery_guest.complete_changed.disconnect(count_checkpoint)
+		if not repaired:
+			return
+		recovery_guest.flashlight = false
 
 	# Terminals and relay, each worked by its own player.
 	var crew: Array = host.positions.keys()
@@ -291,3 +338,17 @@ func _round(environment: int) -> void:
 		" objects=", Performance.get_monitor(Performance.OBJECT_COUNT),
 		" resources=", Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 		" video_mem=", Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
+
+func _verify_recovery(host: Session, guest: Session, observed: Array, label: String) -> bool:
+	var begin := Time.get_ticks_msec()
+	if not await _wait(func(): return guest.door_recovery_frozen, 5, label + " gap detected"):
+		return false
+	if not await _wait(func(): return observed[0] > 0 and not guest.door_recovery_frozen, 4, label + " checkpoint applied"):
+		return false
+	var same_map := guest.map_revision == host.map_revision and guest.world.digest() == host.world.digest()
+	_check(host._recovery_requests.has(guest.local_id) and same_map, label + " requested checkpoint restores revision and digest")
+	var tick_before := guest.tick
+	await _wait(func(): return guest.tick >= tick_before + 6 and guest.roster.size() == 4, 2, label + " snapshots resume")
+	print("RECOVERY ", label, " elapsed_ms=", Time.get_ticks_msec() - begin,
+		" revision=", guest.map_revision, " tick=", guest.tick)
+	return true

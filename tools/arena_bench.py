@@ -13,6 +13,7 @@ import time
 import uuid
 
 from smoke import ROOT, expect, launch, matches_engine
+from udp_fault_proxy import UdpFaultProxy
 
 sys.path.insert(0, str(ROOT))
 from benchmarks.metrics import summarize, throughput
@@ -152,7 +153,9 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     if args.world != "arena":
         config.update(countdown_ms=600, active_ms=round((args.warmup + args.duration + 4) * 1000))
     if args.world in ("hunter", "complete"):
-        config["active_ms"] += 24000
+        # Fault probes check short, bounded recovery windows rather than routine
+        # terminal-outcome timing. Preserve the standard workload's grace period.
+        config["active_ms"] += 8000 if getattr(args, "udp_fault", None) is not None else 24000
         config["hunter_rescue_ms"] = 900
     if args.world == "complete":
         config.update(terminal_seconds=2, relay_seconds=6, exit_hold_ms=400,
@@ -185,8 +188,18 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     if args.world != "arena":
         result["checks"].update(map_agreement="blocked", round_lifecycle="blocked")
     stage = "roster"
+    proxy = None
     try:
         with ExitStack() as stack:
+            fault_profile = getattr(args, "udp_fault", None)
+            if fault_profile is not None:
+                result["udp_fault"] = {"profile": fault_profile, "seed": args.seed,
+                                       "activation": "all active, then wall-clock warmup"}
+                proxy = stack.enter_context(UdpFaultProxy(
+                    args.port, players - 1, fault_profile, args.seed, args.warmup, args.duration))
+                config["guest_ports"] = proxy.ports
+                config_path.write_text(json.dumps(config, indent=2) + "\n")
+
             def start(slot):
                 shown = (slot == 0 and args.render_host) or (slot == 1 and args.render_guest)
                 display = [] if shown else ["--headless"]
@@ -204,6 +217,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
             (logs / "start").touch()
             wait_for(peers, lambda: all(f"ARENA started roster={players}\n" in text(logs, slot)
                                         for slot in peers), 8, "authoritative spawning")
+            if proxy is not None:
+                proxy.arm()
             result["checks"][stage] = "passed"
             stage = "movement_and_convergence"
             wait_for(peers, lambda: all((logs / f"peer-{slot}.json").exists() for slot in peers),
@@ -224,6 +239,11 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                             (a - b) ** 2 for a, b in zip(actual[1], expected[1])
                         ) > tolerance ** 2:
                             raise ValueError(f"hunter pose or durable state mismatch at tick {tick}")
+                    if args.world == "complete" and all("complete_checkpoints" in sample for sample in samples):
+                        ledger = samples[0]["complete_checkpoints"].get(tick)
+                        if ledger is None or any(sample["complete_checkpoints"].get(tick) != ledger
+                                                 for sample in samples[1:]):
+                            raise ValueError(f"map digest or objective state mismatch at tick {tick}")
                 marks = samples[0]["hunter_events"]
                 if any(sample["hunter_events"] != marks for sample in samples):
                     raise ValueError("hunter event sequence disagreement")
@@ -305,6 +325,10 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
         result["checks"][stage] = "failed"
         result["errors"].append(str(error))
     finally:
+        if proxy is not None:
+            result["udp_fault"].update(per_guest=proxy.stats, error=proxy.error)
+            if proxy.error is not None:
+                result["errors"].append("UDP relay: " + proxy.error)
         (logs / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         print(logs / "result.json", flush=True)
     return result
@@ -328,6 +352,8 @@ def main():
     parser.add_argument("--snapshot-hz", type=int, default=20)
     parser.add_argument("--enet-compression", action="store_true", help="range-code ENet datagrams on every peer")
     parser.add_argument("--compact-snapshots", action="store_true", help="complete-mode quantized snapshots")
+    parser.add_argument("--udp-fault", choices=("0", "1", "3", "5", "burst", "reorder"),
+                        help="loopback relay: seeded percent loss, 350 ms burst, or delayed downlink datagrams")
     parser.add_argument("--input-suppression", action="store_true", help="keepalive-rate unchanged input")
     parser.add_argument("--reference", action="store_true",
                         help="protocol 4 wire behaviour: no compression, compact snapshots or suppression")
@@ -338,6 +364,8 @@ def main():
     parser.add_argument("--environment", type=int, choices=(0, 1, 2), default=0,
                         help="1 = Bunker, 2 = Woods preview (complete world only)")
     args = parser.parse_args()
+    if args.udp_fault is not None and any(n < 2 for n in args.players):
+        parser.error("--udp-fault requires remote peers")
     if args.defer_extraction and args.world != "complete":
         parser.error("--defer-extraction requires --world complete")
     if args.environment and args.world != "complete":

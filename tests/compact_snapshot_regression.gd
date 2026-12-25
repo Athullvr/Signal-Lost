@@ -34,6 +34,15 @@ func _initialize() -> void:
 	_check(Protocol.expand_snapshot(data, 4, roster, 0).is_empty(), "other round rejected")
 	_check(Protocol.expand_snapshot(data.slice(1), 3, roster, 0).is_empty(), "truncated rejected")
 	_check(Protocol.expand_snapshot(data, 3, {1: "h"}, 0).is_empty(), "roster size mismatch rejected")
+	# Missing snapshots require no delta baseline. Apply the later full pose
+	# first and then replay the older datagram through the real decoder.
+	var resumed := Protocol.compact_snapshot(3, 5, 1212, 70001, Vector2(480.25, 96.5), positions, acks, anywhere)
+	var resumed_full := Protocol.read_round(Protocol.expand_snapshot(resumed, 3, roster, 70001), 3)
+	var resumed_body := resumed_full.slice(0, resumed_full.size() - Protocol.HUNTER_BYTES)
+	var resumed_state := Protocol.read_snapshot(resumed_body, 5, 1197, 1197, roster, anywhere)
+	_check(resumed_state.get("tick", 0) == 1212, "full snapshot resumes after missing updates")
+	_check(Protocol.read_snapshot(body, 5, 1212, 1212, roster, anywhere).is_empty(), "delayed older pose rejected")
+	_check(Protocol.read_snapshot(resumed_body, 5, 1212, 1212, roster, anywhere).is_empty(), "duplicate pose rejected")
 	# Actors pressed against walls must stay valid after quantization.
 	for environment in 3:
 		_wall_contact(environment)

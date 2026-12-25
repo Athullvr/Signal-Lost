@@ -31,10 +31,11 @@ def percentile(values, q):
     return sorted(values)[min(len(values) - 1, int(q * len(values)))] if values else None
 
 
-def run(variant, players, environment, port):
+def run(variant, players, environment, port, *, warmup=5, duration=30, extra=()):
     command = [sys.executable, "tools/arena_bench.py", "--world", "complete", "--defer-extraction",
                "--players", str(players), "--environment", str(environment), "--repeat", "1",
-               "--warmup", "5", "--duration", "30", "--seed", "2026", "--port", str(port), *VARIANTS[variant]]
+               "--warmup", str(warmup), "--duration", str(duration), "--seed", "2026", "--port", str(port),
+               *VARIANTS[variant], *extra]
     stop, samples = threading.Event(), {}
     sampler = threading.Thread(target=sample_peers, args=(stop, samples))
     sampler.start()
@@ -48,16 +49,23 @@ def run(variant, players, environment, port):
         return {"variant": variant, "errors": [done.stdout[-500:], done.stderr[-500:]]}
     row = summarize(paths[-1])
     row.update(variant=variant, command=" ".join(["python3", *command[1:]]))
+    row["exit_code"] = done.returncode
+    row["stderr"] = done.stderr[-2000:]
+    result = json.loads(Path(paths[-1]).read_text())
+    if "udp_fault" in result:
+        row["udp_fault"] = result["udp_fault"]
     if row["errors"]:
         return row
-    result = json.loads(Path(paths[-1]).read_text())
     raw = [json.loads(p.read_text()) for p in sorted(Path(paths[-1]).parent.glob("peer-*.json"))]
     host = next(s for s in raw if s["role"] == "host")
     guests = [s for s in raw if s["role"] == "client"]
     for key in ("ack_ms", "change_ack_ms"):
         values = [v for s in guests for v in s[key]]
         row[key] = {"count": len(values), "p50": percentile(values, .5), "p95": percentile(values, .95),
-                    "p99": percentile(values, .99)}
+                    "p99": percentile(values, .99), "max": max(values, default=None)}
+    row["unobserved_inputs"] = sum(s["unobserved_inputs"] for s in guests)
+    row["guest_recovery_requests"] = sum(
+        (s["complete"] or {}).get("recovery_requests", 0) for s in guests)
     row["snapshot_delivery"] = statistics.mean(s["snapshot_count"] / host["snapshot_count"] for s in guests)
     row["snapshot_app_bytes"] = result["peers"][1]["application_bytes_per_second"]["download"]
     row["recovery_requests"] = (result.get("complete_measurement") or {}).get("recovery_requests")
