@@ -16,6 +16,9 @@ uniform vec2 fixture_a;
 uniform vec2 fixture_b;
 uniform vec3 tint_a;
 uniform vec3 tint_b;
+uniform vec3 ambient_color = vec3(0.39, 0.44, 0.48);
+uniform vec3 blackout_color = vec3(0.21, 0.24, 0.27);
+uniform vec3 beam_color = vec3(1.60, 1.35, 0.99);
 varying vec2 world_point;
 
 void vertex() {
@@ -97,10 +100,10 @@ void fragment() {
 		COLOR.a *= float(!wall) * seen * smoothstep(0.0, 0.13, sight);
 		COLOR.rgb *= mix(0.70, 0.92, near_pool);
 	} else {
-		vec3 ambient = mix(vec3(0.39, 0.44, 0.48), vec3(0.21, 0.24, 0.27), blackout);
+		vec3 ambient = mix(ambient_color, blackout_color, blackout);
 		ambient *= mix(0.65, 1.0, 1.0 - smoothstep(60.0, 270.0, distance_px));
 		vec3 lit = vec3(0.46, 0.50, 0.51) * near_pool;
-		lit += vec3(1.60, 1.35, 0.99) * beam * charge_gain;
+		lit += beam_color * beam * charge_gain;
 		COLOR.rgb *= ambient + (lit + practical) * seen;
 	}
 }

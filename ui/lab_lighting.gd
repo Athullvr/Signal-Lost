@@ -1,5 +1,6 @@
 extends Node
 
+const Presentation = preload("res://ui/environment_presentation.gd")
 const Maze = preload("res://gameplay/maze.gd")
 const Sight = preload("res://gameplay/hunter_navigation.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
@@ -56,6 +57,10 @@ func set_map(map: Maze, revision: int, door_cell: int) -> void:
 		_blackout = 0.0
 		_fixture_cells.clear()
 		if map != null and world_material != null:
+			var profile := Presentation.profile(map.config.theme)
+			world_material.set_shader_parameter("ambient_color", profile.ambient)
+			world_material.set_shader_parameter("blackout_color", profile.emergency)
+			world_material.set_shader_parameter("beam_color", profile.beam)
 			_grid = Image.create_empty(map.width, map.height, false, Image.FORMAT_R8)
 			for i in range(map.tiles.size()):
 				var cell := map.coordinates(i)

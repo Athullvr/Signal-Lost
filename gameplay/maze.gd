@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Environments = preload("res://gameplay/environment_registry.gd")
 const Arena = preload("res://gameplay/arena.gd")
 const VERSION := 2
 const CELL_SIZE := 48
@@ -36,14 +37,9 @@ var hunters := PackedInt32Array()
 var hiding := PackedInt32Array()
 var exit_cell := -1
 
-static func defaults(players: int) -> Dictionary:
-	var band := 0 if players <= 5 else (1 if players <= 7 else 2)
-	return {
-		"players": players, "theme": 0,
-		"width": [23, 27, 31][band], "height": [17, 21, 25][band],
-		"loops": [9, 14, 20][band], "rooms": [4, 5, 6][band],
-		"objectives": [3, 4, 5][band],
-	}
+static func defaults(players: int, environment := Environments.DEFAULT) -> Dictionary:
+	var profile := Environments.profile(environment)
+	return profile.settings(players) if profile != null else {}
 
 static func valid_config(settings: Dictionary) -> bool:
 	if settings.size() != 7:
@@ -53,7 +49,12 @@ static func valid_config(settings: Dictionary) -> bool:
 			return false
 	var w: int = settings.width
 	var h: int = settings.height
-	return (settings.players >= 1 and settings.players <= 10 and settings.theme == 0
+	if settings.theme != Environments.DEFAULT:
+		# Preview profiles use canonical presets. Legacy facility configurations retain
+		# their original bounded flexibility.
+		var expected := defaults(settings.players, settings.theme)
+		return not expected.is_empty() and settings == expected
+	return (settings.players >= 1 and settings.players <= 10
 		and w >= 17 and w <= 39 and w % 2 == 1 and h >= 15 and h <= 31 and h % 2 == 1
 		and settings.loops >= 2 and settings.loops <= 40
 		and settings.rooms >= 2 and settings.rooms <= 9
@@ -68,15 +69,16 @@ static func generate(map_seed: int, version: int, settings: Dictionary) -> Varia
 	maze.width = settings.width
 	maze.height = settings.height
 	var random := SeedRandom.new(map_seed)
+	var profile := Environments.profile(settings.theme)
 	for retry in range(ATTEMPTS):
 		maze.attempt = retry
-		maze._carve(random)
+		maze._carve(random, profile)
 		maze._place(random)
 		if maze.valid_layout():
 			return maze
 	return null
 
-func _carve(random: SeedRandom) -> void:
+func _carve(random: SeedRandom, profile: Environments.Profile) -> void:
 	tiles.resize(width * height)
 	tiles.fill(0)
 	var stack: Array[Vector2i] = [Vector2i.ONE]
@@ -109,12 +111,21 @@ func _carve(random: SeedRandom) -> void:
 
 	# Rooms expand existing odd-cell anchors, keeping every carved room connected.
 	for _room in range(config.rooms):
-		var room_width := 3 + random.below(5)
-		var room_height := 3 + random.below(4)
+		var room_width := profile.room_min.x + random.below(profile.room_variants.x)
+		var room_height := profile.room_min.y + random.below(profile.room_variants.y)
 		var left := 1 + random.below(width - room_width - 1)
 		var top := 1 + random.below(height - room_height - 1)
 		for y in range(top, top + room_height):
 			for x in range(left, left + room_width):
+				if profile.shape == Environments.RoomShape.CLEARING:
+					# Integer elliptical mask. The shared backbone already passes
+					# through odd-cell anchors inside each clearing.
+					var dx := 2 * (x - left) - room_width + 1
+					var dy := 2 * (y - top) - room_height + 1
+					var width_sq := room_width * room_width
+					var height_sq := room_height * room_height
+					if dx * dx * height_sq + dy * dy * width_sq > width_sq * height_sq:
+						continue
 				tiles[index(Vector2i(x, y))] = 1
 
 func _place(random: SeedRandom) -> void:

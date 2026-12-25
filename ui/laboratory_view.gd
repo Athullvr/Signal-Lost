@@ -1,29 +1,15 @@
 extends Node2D
 
+const Presentation = preload("res://ui/environment_presentation.gd")
 const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 const LabLandmarks = preload("res://ui/lab_landmarks.gd")
 const Sectors = preload("res://ui/lab_sectors.gd")
 
-const ATLAS_PATH := "res://assets/lab/environment/lab_atlas.png"
 const TILE := 48
 const GUTTER := 4
 const PITCH := 56
 const COSMETIC_SALT := 0x51a70b
-const SECTOR_PATH := "res://assets/lab/environment/sector_props.png"
-const VOID_COLOR := Color("#080B0D")
-
-# Themes reserve stable IDs. A palette enables this renderer for a theme.
-const THEMES := {
-	0: {"name": "Abandoned research laboratory", "palette": {
-		"wall": Color("#26343a"), "floor": Color("#101c20"), "seam": Color("#19292d"),
-		"exit": Color("#8BC8A8"), "exit_locked": Color("#6e787a"),
-		"terminal": Color("#5ca9e6"), "relay": Color("#D8A45D"), "complete": Color("#8BC8A8"),
-		"door_closed": Color("#A33B37"), "door_open": Color("#8BC8A8"),
-	}},
-	1: {"name": "Underground bunker"},
-	2: {"name": "Dark forest"},
-}
 
 class OverlayLayer extends Node2D:
 	var owner_view: Node2D
@@ -36,6 +22,7 @@ class OverlayLayer extends Node2D:
 				owner_view._draw_details(self)
 
 var _map: Maze
+var _profile := Presentation.profile(Maze.Environments.DEFAULT)
 var _revision := -1
 var _signal_round: SignalRound
 var _atlas: Texture2D
@@ -58,14 +45,9 @@ var _last_door_value := -1
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if ResourceLoader.exists(ATLAS_PATH):
-		_atlas = load(ATLAS_PATH)
-	if _atlas == null:
-		return
-	_sector_atlas = load(SECTOR_PATH)
-	_build_tileset()
 	_floor_layer = TileMapLayer.new()
-	_floor_layer.tile_set = _tileset
+	_floor_layer.collision_enabled = false
+	_floor_layer.navigation_enabled = false
 	_floor_layer.z_index = 1
 	add_child(_floor_layer)
 	_detail_layer = OverlayLayer.new()
@@ -73,7 +55,8 @@ func _ready() -> void:
 	_detail_layer.z_index = 2
 	add_child(_detail_layer)
 	_wall_layer = TileMapLayer.new()
-	_wall_layer.tile_set = _tileset
+	_wall_layer.collision_enabled = false
+	_wall_layer.navigation_enabled = false
 	_wall_layer.z_index = 3
 	add_child(_wall_layer)
 	_marker_layer = OverlayLayer.new()
@@ -84,8 +67,8 @@ func _ready() -> void:
 	_landmarks = LabLandmarks.new()
 	_landmarks.z_index = 4
 	add_child(_landmarks)
-	_has_art = true
-	if _map != null:
+	_apply_profile()
+	if _map != null and _has_art:
 		_rebuild_full_layers()
 		_landmarks.update_state(_map, _signal_round)
 		_detail_layer.queue_redraw()
@@ -93,13 +76,41 @@ func _ready() -> void:
 		queue_redraw()
 
 func apply_lighting(world: ShaderMaterial, markers: ShaderMaterial) -> void:
-	if _has_art:
+	if _floor_layer != null:
 		_floor_layer.material = world
 		_detail_layer.material = world
 		_wall_layer.material = world
 		_marker_layer.material = markers
 		if _landmarks != null:
 			_landmarks.apply_material(markers)
+
+func _apply_profile() -> void:
+	if _floor_layer == null:
+		return
+	_atlas = _load_texture(_profile.atlas)
+	_sector_atlas = _load_texture(_profile.region_atlas)
+	_has_art = _atlas != null
+	_floor_layer.clear()
+	_wall_layer.clear()
+	_tint_mesh = null
+	sectors = null
+	_detail_layer.visible = _has_art
+	_marker_layer.visible = true
+	_landmarks.set_sheet(_profile.landmarks)
+	if _has_art:
+		_build_tileset()
+		_floor_layer.tile_set = _tileset
+		_wall_layer.tile_set = _tileset
+	else:
+		_landmarks.update_state(null, null)
+		_tileset = null
+		_floor_layer.tile_set = null
+		_wall_layer.tile_set = null
+
+func _load_texture(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	return load(path) as Texture2D
 
 func _build_tileset() -> void:
 	_tileset = TileSet.new()
@@ -120,6 +131,8 @@ func _build_tileset() -> void:
 func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> void:
 	var door_val := signal_round.door_value if signal_round != null else -1
 	var map_changed := (_map != map)
+	var old_environment: int = _map.config.theme if _map != null else Maze.Environments.DEFAULT
+	var new_environment: int = map.config.theme if map != null else Maze.Environments.DEFAULT
 	var rev_changed := (_revision != revision or _last_door_value != door_val)
 	if not map_changed and not rev_changed and _signal_round == signal_round:
 		return
@@ -127,7 +140,12 @@ func show_map(map: Maze, revision := 0, signal_round: SignalRound = null) -> voi
 	_revision = revision
 	_signal_round = signal_round
 	_last_door_value = door_val
+	if old_environment != new_environment:
+		_profile = Presentation.profile(new_environment)
+		_apply_profile()
 	if not _has_art:
+		if _marker_layer != null:
+			_marker_layer.queue_redraw()
 		queue_redraw()
 		return
 	if _map == null:
@@ -223,8 +241,9 @@ func _rebuild_full_layers() -> void:
 	_decals.clear()
 	_props.clear()
 	_pipes.clear()
-	sectors = Sectors.build(_map, _signal_round)
-	_rebuild_tints()
+	sectors = Sectors.build(_map, _signal_round) if _profile.effects == &"facility" else null
+	if sectors != null:
+		_rebuild_tints()
 	for y in range(_map.height):
 		for x in range(_map.width):
 			var p := Vector2i(x, y)
@@ -299,9 +318,9 @@ func _draw() -> void:
 	if _map == null:
 		return
 	var map_px := Vector2(_map.width, _map.height) * Vector2.ONE * Maze.CELL_SIZE
-	draw_rect(Rect2(Vector2(-2048, -2048), map_px + Vector2(4096, 4096)), VOID_COLOR)
+	draw_rect(Rect2(Vector2(-2048, -2048), map_px + Vector2(4096, 4096)), _profile.void_color)
 	if not _has_art:
-		var palette: Dictionary = THEMES[_map.config.theme].palette
+		var palette: Dictionary = _profile.palette()
 		var unit := Vector2.ONE * Maze.CELL_SIZE
 		draw_rect(Rect2(Vector2.ZERO, map_px), palette.wall)
 		for cell in range(_map.tiles.size()):
@@ -309,7 +328,8 @@ func _draw() -> void:
 				var tile := Rect2(Vector2(_map.coordinates(cell)) * unit, unit)
 				draw_rect(tile, palette.floor)
 				draw_rect(tile, palette.seam, false, 1.0)
-		_draw_markers(self)
+		if _marker_layer == null:
+			_draw_markers(self)
 
 func _draw_details(canvas: CanvasItem) -> void:
 	if _map == null or not _has_art:
@@ -381,7 +401,7 @@ func _corner_tint(corner: Vector2i) -> Color:
 	return Color(sum.x / alpha, sum.y / alpha, sum.z / alpha, alpha / floors)
 
 func _draw_sectors(canvas: CanvasItem) -> void:
-	if _sector_atlas == null:
+	if _sector_atlas == null or sectors == null:
 		return
 	for prop: Dictionary in sectors.props:
 		var size: Vector2 = Vector2.ONE * Maze.CELL_SIZE * float(prop.scale)
@@ -402,7 +422,7 @@ func _draw_markers(canvas: CanvasItem) -> void:
 		return
 	if _landmarks != null and _landmarks.has_art():
 		return
-	var palette: Dictionary = THEMES[_map.config.theme].palette
+	var palette: Dictionary = _profile.palette()
 	var font := ThemeDB.fallback_font
 	var unit := Vector2.ONE * Maze.CELL_SIZE
 	if _signal_round != null:

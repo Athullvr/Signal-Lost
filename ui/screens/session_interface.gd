@@ -1,6 +1,7 @@
 extends Control
 
 const Industrial = preload("res://ui/screens/industrial_theme.gd")
+const Environments = preload("res://gameplay/environment_registry.gd")
 const Session = preload("res://networking/session.gd")
 const Hud = preload("res://ui/screens/round_hud.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
@@ -35,6 +36,7 @@ var _host_status: Label
 var _join_status: Label
 var _lan_address: LineEdit
 var _lobby_status: Label
+var _lobby_environment: Label
 var _roster: VBoxContainer
 var _roster_scroll: ScrollContainer
 var _crew_count: Label
@@ -247,7 +249,7 @@ static func _lan_ip(bind: String = "") -> String:
 
 func _build_lobby() -> void:
 	var body := _page("lobby", 490)
-	_text(body, "LABORATORY", 13, Industrial.AMBER, true)
+	_lobby_environment = _text(body, "", 13, Industrial.AMBER, true)
 	_text(body, "Session Lobby", 47, Industrial.IVORY, true)
 	_text(body, "Recover signal fragments. Rescue captured crew and reach extraction.", 16, Industrial.MUTED)
 	_crew_count = _text(body, "", 17, Industrial.GREEN, true)
@@ -474,6 +476,7 @@ func refresh() -> void:
 		hud.update_readout(Time.get_ticks_msec())
 
 func _update_lobby(minimum: int) -> void:
+	_lobby_environment.text = Environments.profile(session.environment_id()).title.to_upper() if session.hosting else "ENVIRONMENT CONFIRMED ON START"
 	_crew_count.text = "%02d / 10 CREW   ·   %d–10 players%s" % [session.roster.size(), minimum, "  (development)" if session.development else ""]
 	_lobby_status.text = session.status if session.hosting else "Connected to host"
 	var address := endpoint

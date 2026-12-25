@@ -7,6 +7,7 @@ signal remote_left(id: int)
 signal hunter_changed(kind: String, snapped: Array)
 signal complete_changed(kind: String)
 
+const Environments = preload("res://gameplay/environment_registry.gd")
 const Maze = preload("res://gameplay/maze.gd")
 const RoundState = preload("res://gameplay/round_state.gd")
 const Arena = preload("res://gameplay/arena.gd")
@@ -18,6 +19,9 @@ const SignalRound = preload("res://gameplay/signal_round.gd")
 var arena_mode := false
 var hunter_mode := false
 var complete_mode := false
+# Set only by local development fixtures. The production UI never opts in.
+var allow_environment_previews := false
+var _selected_environment := Environments.DEFAULT
 const Hunter = preload("res://gameplay/hunter_round.gd")
 var hunter: Hunter
 var hunter_ready := false
@@ -144,6 +148,7 @@ static func valid_name(value: String) -> bool:
 	return true
 
 func _reset() -> void:
+	_selected_environment = Environments.DEFAULT
 	round_state = RoundState.new()
 	_clear_round()
 	roster.clear()
@@ -171,6 +176,20 @@ func leave(reason := "Disconnected.", failed := false) -> void:
 func can_start() -> bool:
 	return hosting and not playing and round_state.phase == RoundState.Phase.LOBBY and _pending.is_empty() \
 		and roster.size() >= (1 if development else 4) and roster.size() <= Protocol.CAPACITY
+
+func environment_id() -> int:
+	return int(world.config.theme) if world != null else _selected_environment
+
+func select_environment(id: int) -> bool:
+	if not hosting or not complete_mode or arena_mode or round_state.phase != RoundState.Phase.LOBBY \
+			or not _environment_available(id):
+		return false
+	_selected_environment = id
+	changed.emit()
+	return true
+
+func _environment_available(id: int) -> bool:
+	return id == Environments.DEFAULT or (complete_mode and Environments.allows(id, allow_environment_previews))
 
 func start_game(map_seed: int = -1) -> bool:
 	if not can_start():
@@ -228,10 +247,13 @@ func _clear_round() -> void:
 	moves_enabled = true
 
 func _start_world(map_seed: int) -> bool:
-	var settings := Maze.defaults(roster.size())
+	if not _environment_available(_selected_environment):
+		_error("The selected environment is unavailable.")
+		return false
+	var settings := Maze.defaults(roster.size(), _selected_environment)
 	world = Maze.generate(map_seed, Maze.VERSION, settings)
 	if world == null:
-		_error("No valid laboratory layout was generated. Try starting again.")
+		_error("No valid environment layout was generated. Try starting again.")
 		return false
 	var id := round_state.id + 1
 	if not round_state.begin(id, Time.get_ticks_msec(), initialization_ms):
@@ -246,7 +268,7 @@ func _start_world(map_seed: int) -> bool:
 		_descriptor = SignalRound.build_descriptor(world)
 		if not SignalRound.validate_descriptor(world, _descriptor):
 			_clear_round()
-			_error("Laboratory descriptor validation failed. Try starting again.")
+			_error("Environment descriptor validation failed. Try starting again.")
 			return false
 		descriptor_digest = SignalRound.descriptor_digest(_descriptor, _map_digest)
 		world_msg.append(SignalRound.pack_descriptor(_descriptor))
@@ -261,7 +283,7 @@ func _start_world(map_seed: int) -> bool:
 			_awaiting_map[player] = true
 	world_msg[6] = assignments
 	_lock_roster(true)
-	status = "Verifying laboratory layout…"
+	status = "Verifying environment layout…"
 	_broadcast_control(world_msg)
 	changed.emit()
 	_try_countdown(Time.get_ticks_msec())
@@ -296,7 +318,7 @@ func _advance_round(now_ms: int) -> void:
 		RoundState.Phase.COUNTDOWN:
 			if signal_round != null:
 				signal_round.start_active(now_ms)
-			_host_phase(RoundState.Phase.ACTIVE, now_ms, active_ms, "Explore the laboratory.")
+			_host_phase(RoundState.Phase.ACTIVE, now_ms, active_ms, "Explore the facility and recover the signal.")
 			if playing:
 				_publish_roster()
 		RoundState.Phase.ACTIVE:
@@ -369,13 +391,18 @@ func _accept_world(message: Array) -> void:
 	if (not admitted or message.size() != expected_size or not message[1] is int
 			or not round_state.begin(message[1], Time.get_ticks_msec(), initialization_ms)):
 		return
-	status = "Reconstructing laboratory…"
-	if message[2] is int and message[3] is int and message[4] is Dictionary:
-		world = Maze.generate(message[3], message[2], message[4])
+	status = "Reconstructing environment…"
 	var error := ""
 	var ack_digest := ""
+	if message[2] is int and message[3] is int and message[4] is Dictionary:
+		var id: Variant = message[4].get("theme")
+		if id is int and not _environment_available(id):
+			error = "Unsupported environment. Confirm both players use a compatible build."
+		else:
+			world = Maze.generate(message[3], message[2], message[4])
 	if world == null:
-		error = "Invalid or incompatible map configuration."
+		if error.is_empty():
+			error = "Invalid or incompatible map configuration."
 	elif not message[5] is String or world.digest() != message[5]:
 		error = "Map digest mismatch."
 	elif not message[6] is Dictionary or not _apply_assignments(message[6]):
@@ -421,7 +448,7 @@ func _accept_map_ack(sender: int, message: Array, now_ms: int) -> void:
 		_return_round("Map verification timed out.", now_ms)
 	elif message[2] != expected_digest or message[3] != "":
 		var reason := "Peer failed map verification."
-		if message[3] in ["Invalid or incompatible map configuration.", "Invalid player spawn assignments.", "Map digest mismatch.", "Invalid laboratory descriptor."]:
+		if message[3] in ["Invalid or incompatible map configuration.", "Invalid player spawn assignments.", "Map digest mismatch.", "Invalid laboratory descriptor.", "Unsupported environment. Confirm both players use a compatible build."]:
 			reason = message[3]
 		_return_round(reason, now_ms)
 	else:
