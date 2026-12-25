@@ -57,6 +57,7 @@ var input_hz := 30
 var snapshot_hz := 20
 # Experiment switch: host and clients must match, or they cannot connect.
 var enet_compression := false
+var compact_snapshots := false # complete mode only; host and clients must match
 var peer: ENetMultiplayerPeer
 var hosting := false
 var admitted := false
@@ -656,6 +657,9 @@ func _server_tick() -> void:
 				data = Protocol.append_hunter(data, hunter_position, hunter_watermark)
 			if world != null:
 				data = Protocol.stamp_round(data, round_state.id)
+			if compact_snapshots and complete_mode:
+				data = Protocol.compact_snapshot(round_state.id, _revision, tick, hunter_watermark,
+					hunter_position, positions, acks, valid_position)
 			if rpc(&"_snapshot", data) == OK:
 				telemetry.account("upload", data.size() * (roster.size() - 1))
 				if hunter != null and telemetry.active:
@@ -699,6 +703,10 @@ func _snapshot(data: PackedByteArray) -> void:
 	if not playing:
 		return
 	telemetry.account("download", data.size())
+	if compact_snapshots and complete_mode:
+		data = Protocol.expand_snapshot(data, round_state.id, roster, hunter_watermark)
+		if data.is_empty():
+			return
 	_apply_snapshot(data)
 
 func _apply_snapshot(data: PackedByteArray) -> void:

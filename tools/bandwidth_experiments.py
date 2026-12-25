@@ -8,19 +8,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UDP_IPV4_HEADER = 28  # computed per datagram, not captured
-VARIANTS = {
-    "baseline": [],
-    "compression": ["--enet-compression"],
-    "input20": ["--input-hz", "20"],
-    "snapshot15": ["--snapshot-hz", "15"],
-    "compression+input20": ["--enet-compression", "--input-hz", "20"],
+SETS = {
+    "rates": {
+        "baseline": [],
+        "compression": ["--enet-compression"],
+        "input20": ["--input-hz", "20"],
+        "snapshot15": ["--snapshot-hz", "15"],
+        "compression+input20": ["--enet-compression", "--input-hz", "20"],
+    },
+    "compact": {
+        "compact": ["--compact-snapshots"],
+        "compact+compression": ["--compact-snapshots", "--enet-compression"],
+        "compact+compression+input20": ["--compact-snapshots", "--enet-compression", "--input-hz", "20"],
+    },
 }
+NAME = sys.argv[1] if len(sys.argv) > 1 else "rates"
+VARIANTS = SETS[NAME]
 
 rows = {}
 for index, (name, flags) in enumerate(VARIANTS.items()):
     done = subprocess.run(
         [sys.executable, "tools/arena_bench.py", "--world", "complete", "--players", "7", "--repeat", "3",
-         "--warmup", "5", "--duration", "30", "--seed", "2026", "--port", str(32200 + index * 10), *flags],
+         "--warmup", "5", "--duration", "30", "--seed", "2026", "--port", str(32200 + index * 10 + (100 if NAME == "compact" else 0)), *flags],
         cwd=ROOT, capture_output=True, text=True, timeout=600)
     trials = []
     for line in done.stdout.splitlines():
@@ -57,6 +66,6 @@ for index, (name, flags) in enumerate(VARIANTS.items()):
     else:
         print(name, "no passing trial", done.stdout[-600:], done.stderr[-600:], flush=True)
 
-out = ROOT / "benchmarks/results/phase06-bandwidth.json"
+out = ROOT / f"benchmarks/results/phase06-bandwidth-{NAME}.json"
 out.write_text(json.dumps(rows, indent=2) + "\n")
 print("wrote", out.relative_to(ROOT))

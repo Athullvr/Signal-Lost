@@ -35,7 +35,7 @@ def text(logs, slot):
     return path.read_text(errors="replace") if path.exists() else ""
 
 
-def compare_states(samples):
+def compare_states(samples, tolerance=0.001):
     """Compare decoded authoritative checkpoints at the same tick."""
     host = samples[0]
     expected = {str(sample["peer_id"]) for sample in samples}
@@ -59,7 +59,7 @@ def compare_states(samples):
             for player, position in authoritative.items():
                 x, y = actual[player]
                 maximum = max(maximum, ((x - position[0]) ** 2 + (y - position[1]) ** 2) ** 0.5)
-    if maximum > 0.001:
+    if maximum > tolerance:
         raise ValueError(f"authoritative state disagreement: {maximum:.6f} px")
     return {"matching_tick_count": len(common), "latest_tick": max(map(int, common)),
             "maximum_position_error_px": maximum}
@@ -143,6 +143,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                   seed=args.seed, workload=args.workload)
     if args.enet_compression:
         config["enet_compression"] = True
+    if args.compact_snapshots:
+        config["compact_snapshots"] = True
     if args.world != "arena":
         config.update(countdown_ms=600, active_ms=round((args.warmup + args.duration + 4) * 1000))
     if args.world in ("hunter", "complete"):
@@ -151,6 +153,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     if args.world == "complete":
         config.update(terminal_seconds=2, relay_seconds=6, exit_hold_ms=400,
                       door_open_ms=1500, door_close_ms=6000, blackout_duration_ms=1200)
+    if getattr(args, "defer_extraction", False):
+        config["defer_extraction"] = True
     config_path = logs / "config.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
     cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
@@ -161,7 +165,9 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
         "godot_version": version, "hardware": {"cpu": cpu, "visible_ram_kib": int(
             Path("/proc/meminfo").read_text().splitlines()[0].split()[1])},
         "operating_system": platform.platform(), "topology": "localhost", "player_count": players,
-        "workload": f"{args.world}-{args.workload}-v1", "config": config, "render_host": args.render_host,
+        "workload": ("complete-mixed-deferred-extraction-v2" if config.get("defer_extraction")
+                     else f"{args.world}-{args.workload}-v1"),
+        "config": config, "render_host": args.render_host,
         "full_presentation": getattr(args, "full_presentation", False),
         "environment": getattr(args, "environment", 0),
         "duration_seconds": None, "frequencies_hz": dict(
@@ -198,7 +204,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
             wait_for(peers, lambda: all((logs / f"peer-{slot}.json").exists() for slot in peers),
                      args.warmup + args.duration + (34 if args.world in ("hunter", "complete") else 12), "measurement and convergence checkpoints")
             samples = [json.loads((logs / f"peer-{slot}.json").read_text()) for slot in peers]
-            result["convergence"] = compare_states(samples)
+            # 1/32 px quantization bounds compact-snapshot error at about 0.044 px.
+            result["convergence"] = compare_states(samples, 0.045 if config.get("compact_snapshots") else 0.001)
             if args.world in ("hunter", "complete"):
                 common = set.intersection(*(set(sample["hunter_checkpoints"]) for sample in samples))
                 if not common:
@@ -307,17 +314,22 @@ def main():
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--world", choices=("arena", "procedural", "hunter", "complete"), default="arena")
+    parser.add_argument("--defer-extraction", action="store_true",
+                        help="complete v2: start extraction holds after measurement and convergence")
     parser.add_argument("--workload", choices=("mixed", "idle"), default="mixed")
     parser.add_argument("--simulation-hz", type=int, default=60)
     parser.add_argument("--input-hz", type=int, default=30)
     parser.add_argument("--snapshot-hz", type=int, default=20)
     parser.add_argument("--enet-compression", action="store_true", help="range-code ENet datagrams on every peer")
+    parser.add_argument("--compact-snapshots", action="store_true", help="complete-mode quantized snapshots")
     parser.add_argument("--render-host", action="store_true")
     parser.add_argument("--full-presentation", action="store_true",
                         help="rendered host also runs spatial audio and the production HUD")
     parser.add_argument("--environment", type=int, choices=(0, 1, 2), default=0,
                         help="1 = Bunker, 2 = Woods preview (complete world only)")
     args = parser.parse_args()
+    if args.defer_extraction and args.world != "complete":
+        parser.error("--defer-extraction requires --world complete")
     if args.environment and args.world != "complete":
         parser.error("--environment requires --world complete")
     os.environ["SIGNAL_ENVIRONMENT"] = str(args.environment)

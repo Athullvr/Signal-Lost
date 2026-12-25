@@ -60,6 +60,7 @@ func _ready() -> void:
 	session.input_hz = int(_config.input_hz)
 	session.snapshot_hz = int(_config.snapshot_hz)
 	session.enet_compression = bool(_config.get("enet_compression", false))
+	session.compact_snapshots = bool(_config.get("compact_snapshots", false))
 	Engine.physics_ticks_per_second = session.simulation_hz
 	# Opt-in preview environment; every peer must allow it.
 	var environment := OS.get_environment("SIGNAL_ENVIRONMENT").to_int()
@@ -159,7 +160,11 @@ func _on_changed() -> void:
 			session.telemetry.begin(session.peer)
 
 func _physics_process(_delta: float) -> void:
-	if not _started or _finished:
+	if not _started:
+		return
+	if _finished:
+		if _config.get("defer_extraction", false) and session.playing and session.round_state.id == 1:
+			_drive_complete_scenario()
 		return
 	if session.complete_mode:
 		_drive_complete_scenario()
@@ -436,7 +441,8 @@ func _drive_complete_scenario() -> void:
 		var gate := session.world.center(session.world.exit_cell)
 		var at: Vector2 = session.positions[session.local_id]
 		if at.distance_to(gate) <= 35.0:
-			session.interact = true
+			# Keep the extraction interaction out of the measurement and checkpoint windows.
+			session.interact = not _config.get("defer_extraction", false) or _finished
 			return
 		var goal := _hunter_nav.cell(gate)
 		if _hunter_nav.goal != goal:
