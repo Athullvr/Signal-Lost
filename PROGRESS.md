@@ -207,3 +207,14 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Evidence: delivery probe 56–64% to 100%; rendered host holds 60 ticks/s on an inactive workspace, covered and unfocused; post-fix 4/7/10 baselines; all suites pass. [Report](PHASE_06B_STABILITY_REPORT.md)
 - Open: physical Wi-Fi, hidden guest windows, minimize, latency. External automation committed and pushed `778c849`.
 - Next action: Phase 06C — guest window throttling and seven-player Wi-Fi, then repeat the bandwidth experiments against the post-fix baseline.
+
+## Phase 06C network efficiency handoff (2026-12-25)
+
+- Default wire is now range-coded ENet plus input suppression (protocol 5): 2,882 B/s ENet per client at 7 players against 4,249. Compact snapshots remain experimental. Unfocused guests disable VSync. [Report](PHASE_06C_NETWORK_EFFICIENCY_REPORT.md)
+- Open: physical Wi-Fi, compact latency outliers, guest with a sleeping display, loss behaviour, old-build rejection message.
+- Next action: Phase 06D, starting with a seven-player Wi-Fi comparison.
+
+## Phase 06D latency investigation handoff (2026-12-25)
+
+- The 06C latency metric discarded slow samples. Corrected, reference, default and compact all show P50 33 ms and P95 83 ms. Default unchanged (2,876 B/s); compact stays off. [Report](PHASE_06D_OPTIMIZATION_REPORT.md)
+- Next action: exercise compact through loss/recovery and the environment driver, explain the 83 ms tail, then physical Wi-Fi.

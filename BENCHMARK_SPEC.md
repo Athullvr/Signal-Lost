@@ -113,3 +113,11 @@ Use exact commands and the raw manifest in the diagnostic for reproduction. Star
 ## Post-fix baseline (Phase 06B)
 
 Compare optimizations only with complete v2 results taken after the ENet initialization fix, listed in [the Phase 06B report](PHASE_06B_STABILITY_REPORT.md). Report input delivery (accepted over submitted) with every bandwidth figure and reject a saving that comes from dropped or delayed traffic. Rendered hosts run with VSync off by default; `SIGNAL_HOST_VSYNC=on` reproduces the old behaviour for controls.
+
+## Wire configurations (Phase 06C)
+
+`arena_bench.py` now measures the production wire by default. Pass `--reference` for the protocol 4 behaviour used up to Phase 06B, and `--compact-snapshots` for the experimental format. Report input delivery, datagram rate and guest change-ack latency (`change_ack_ms`, guest clock only) with every bandwidth figure. [Results](PHASE_06C_NETWORK_EFFICIENCY_REPORT.md)
+
+## Input response metric (Phase 06D)
+
+`change_ack_ms` treats an acknowledgment as covering every earlier input. Earlier exact-match figures understate the tail and must not be compared with it. `tools/analyze_input_trace.py` splits each sample into host residence and transit without comparing process clocks.

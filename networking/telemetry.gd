@@ -73,20 +73,51 @@ func account(direction: String, size: int) -> void:
 var ack_ms: Array[float] = []
 var change_ack_ms: Array[float] = []
 var _pending_inputs := {}
+var unobserved_inputs := 0
 
 func input_sent(sequence: int, changed: bool) -> void:
 	_pending_inputs[sequence & 0xffff] = [Time.get_ticks_usec(), changed]
 
-func input_acked(sequence: int) -> void:
-	var key := sequence & 0xffff
-	if not _pending_inputs.has(key):
-		return
-	var row: Array = _pending_inputs[key]
-	var elapsed_ms := (Time.get_ticks_usec() - int(row[0])) / 1000.0
-	ack_ms.append(elapsed_ms)
-	if row[1]:
-		change_ack_ms.append(elapsed_ms)
-	_pending_inputs.erase(key)
+# An acknowledgment covers every earlier input: a late snapshot names a repeat or
+# keepalive rather than the changed input, and that sample must not be dropped.
+func input_acked(sequence: int, tick: int = 0) -> void:
+	var now := Time.get_ticks_usec()
+	for key: int in _pending_inputs.keys():
+		if ((sequence - key) & 0xffff) >= 0x8000:
+			continue
+		var row: Array = _pending_inputs[key]
+		_pending_inputs.erase(key)
+		var elapsed_ms := (now - int(row[0])) / 1000.0
+		if elapsed_ms > 1000.0:
+			unobserved_inputs += 1 # captured or escaped players are never acknowledged
+			continue
+		ack_ms.append(elapsed_ms)
+		if row[1]:
+			change_ack_ms.append(elapsed_ms)
+		input_trace.append([key, elapsed_ms, tick, row[1]])
+
+# Input lifecycle. Host rows use only host durations and host ticks; guest rows use
+# only guest durations and the tick carried by the snapshot. No clocks are compared.
+var host_trace: Array = [] # [peer, seq16, receive_to_apply_ms, apply_to_send_ms, send_tick]
+var input_trace: Array = [] # [seq16, submit_to_observe_ms, snapshot_tick, changed]
+var _received := {}
+var _applied := {}
+
+func host_received(id: int, sequence: int) -> void:
+	_received["%d:%d" % [id, sequence & 0xffff]] = Time.get_ticks_usec()
+
+func host_applied(id: int, sequence: int) -> void:
+	var key := "%d:%d" % [id, sequence & 0xffff]
+	if _received.has(key):
+		_applied[id] = [sequence & 0xffff, _received[key], Time.get_ticks_usec()]
+		_received.erase(key)
+
+func host_sent(tick: int) -> void:
+	var now := Time.get_ticks_usec()
+	for id: int in _applied:
+		var row: Array = _applied[id]
+		host_trace.append([id, row[0], (row[2] - row[1]) / 1000.0, (now - row[2]) / 1000.0, tick])
+	_applied.clear()
 
 func record_complete_event(kind: String, size: int) -> void:
 	if active:
@@ -126,6 +157,9 @@ func finish(peer: ENetMultiplayerPeer) -> Dictionary:
 		"snapshot_count": snapshot_count if transport_available else null,
 		"input_count": input_count if transport_available else null,
 		"ack_ms": ack_ms,
+		"host_trace": host_trace,
+		"input_trace": input_trace,
+		"unobserved_inputs": unobserved_inputs,
 		"change_ack_ms": change_ack_ms,
 		"reconciliation_count": null,
 		"reconciliation_magnitude_px": null,

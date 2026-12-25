@@ -37,6 +37,45 @@ func _due(session: Session, changes: Array) -> String:
 		out += "1" if session._input_due(changed) else "0"
 	return out
 
+# A guest that stops sending must not keep walking or sprinting on the host, and on
+# return must send its current intent rather than the one held before the stall.
+func _stalled_guest(host: Session) -> void:
+	var guest := _session("stall")
+	host.countdown_ms = 600
+	_check(host.host_game("Host", "127.0.0.1", 31981, true) and guest.join_game("Stall", "127.0.0.1", 31981), "stall pair")
+	await _until(func(): return guest.admitted and host.can_start())
+	_check(host.start_game(2026), "stall round starts")
+	await _until(func(): return host.playing and guest.playing)
+	host.hunter.grace_ticks = 1 << 30
+	var id := guest.local_id
+	var from: Vector2 = host.positions[id]
+	for step in host.world.DIRECTIONS:
+		if host.world.valid_position(from + Vector2(step) * 100.0):
+			guest.direction = Vector2(step)
+			break
+	guest.sprint = true
+	await create_timer(0.3).timeout
+	_check(host.positions[id].distance_to(from) > 10.0, "guest moves")
+	guest.set_physics_process(false) # no input leaves a stalled window
+	await create_timer(0.45).timeout
+	var stopped: Vector2 = host.positions[id]
+	await create_timer(0.3).timeout
+	_check(host.positions[id] == stopped, "stale intent expires, no stuck sprint")
+	guest.direction = Vector2.ZERO
+	guest.sprint = false
+	guest.set_physics_process(true)
+	await create_timer(0.4).timeout
+	_check(host.positions[id] == stopped, "returning guest replays nothing")
+	_check(not host._intents[id].sprint and host._intents[id].direction == Vector2.ZERO, "current intent after return")
+	guest.leave()
+	host.leave()
+	await create_timer(0.2).timeout
+
+func _until(condition: Callable) -> void:
+	var until := Time.get_ticks_msec() + 8000
+	while not condition.call() and Time.get_ticks_msec() < until:
+		await physics_frame
+
 func _run() -> void:
 	var host := _session("host")
 	_check(host.enet_compression and host.input_suppression and not host.compact_snapshots, "production defaults")
@@ -78,6 +117,8 @@ func _run() -> void:
 	_check(not Protocol.read_snapshot(body, 1, 10, 10, roster, anywhere).is_empty(), "full state applies after lost packets")
 	_check(Protocol.read_snapshot(body, 1, 500, 500, roster, anywhere).is_empty(), "stale packet rejected")
 	_check(Protocol.expand_snapshot(data + PackedByteArray([0]), 70000, roster, 0).is_empty(), "oversize rejected")
+
+	await _stalled_guest(host)
 
 	# A real uncompressed guest cannot join the production host.
 	var old := _session("old")

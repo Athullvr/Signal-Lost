@@ -4,6 +4,7 @@
     python3 tools/phase06c_experiments.py NAME PLAYERS ENVIRONMENT TRIALS VARIANT...
 """
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from acceptance_matrix import sample_peers
 from baseline_summary import summarize
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "benchmarks/results/phase-06c"
+OUT = ROOT / os.environ.get("EXPERIMENT_DIR", "benchmarks/results/phase-06c")
 VARIANTS = {
     "reference": ["--reference"],
     "compact": ["--reference", "--compact-snapshots"],
@@ -79,7 +80,8 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     rows = []
     for trial in range(trials):
-        for index, variant in enumerate(sys.argv[5:]):
+        order = list(enumerate(sys.argv[5:]))
+        for index, variant in (order if trial % 2 == 0 else order[::-1]):  # balance run order
             row = run(variant, players, environment, 32700 + 10 * trial + index + 100 * environment + players)
             row["trial"] = trial + 1
             rows.append(row)

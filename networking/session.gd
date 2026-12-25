@@ -510,7 +510,7 @@ func _process(_delta: float) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	if not admitted and now >= _join_deadline:
-		leave("Join timed out. Check the host IP, UDP port, and whether the lobby is open.", true)
+		leave("Join timed out. Check the host IP, UDP port, that the lobby is open and that both run the same game version.", true)
 		return
 	if hosting:
 		_advance_round(now)
@@ -614,6 +614,8 @@ func _server_tick() -> void:
 					positions[id] = Arena.move(positions[id], intent.direction, intent.sprint, 1.0 / simulation_hz)
 				else:
 					positions[id] = world.move(positions[id], intent.direction, intent.sprint, 1.0 / simulation_hz)
+				if telemetry.active and id != 1 and acks.get(id, 0) != intent.sequence:
+					telemetry.host_applied(id, intent.sequence)
 				acks[id] = intent.sequence
 				if hunter != null and intent.sprint:
 					hunter.sprint_step(id, positions[id], before.distance_to(positions[id]), tick)
@@ -700,6 +702,7 @@ func _server_tick() -> void:
 					telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES * (roster.size() - 1)
 				if telemetry.active:
 					telemetry.snapshot_count += 1
+					telemetry.host_sent(tick)
 		snapshot_received.emit(tick)
 	if started > 0:
 		telemetry.tick_ms.append((Time.get_ticks_usec() - started) / 1000.0)
@@ -729,8 +732,10 @@ func _accept_intent(id: int, data: PackedByteArray) -> bool:
 func _receive_input(data: PackedByteArray) -> void:
 	if hosting:
 		telemetry.account("download", data.size())
-		if _accept_intent(multiplayer.get_remote_sender_id(), data) and telemetry.active:
+		var sender := multiplayer.get_remote_sender_id()
+		if _accept_intent(sender, data) and telemetry.active:
 			telemetry.input_count += 1
+			telemetry.host_received(sender, _intents[sender].sequence)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 2)
 func _snapshot(data: PackedByteArray) -> void:
@@ -772,7 +777,7 @@ func _apply_snapshot(data: PackedByteArray) -> void:
 			telemetry.hunter_snapshot_bytes += Protocol.HUNTER_BYTES
 	if telemetry.active:
 		telemetry.snapshot_count += 1
-		telemetry.input_acked(int(acks.get(local_id, 0)))
+		telemetry.input_acked(int(acks.get(local_id, 0)), tick)
 	snapshot_received.emit(tick)
 
 func _retry_pose() -> void:
