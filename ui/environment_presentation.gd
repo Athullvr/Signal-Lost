@@ -26,6 +26,9 @@ class Profile extends RefCounted:
 	var practical := Vector3.ZERO
 	var blackout_near := Vector3(1.08, 0.12, 0.075)
 	var blackout_far := Vector3(0.80, 0.10, 0.065)
+	var canopy_atlas := ""
+	# How far (px) lamp light carries into blocked terrain: fade start, fade end.
+	var wall_fade := Vector2(2.0, 8.0)
 	var ambient := Vector3(0.39, 0.44, 0.48)
 	var emergency := Vector3(0.21, 0.24, 0.27)
 	var beam := Vector3(1.60, 1.35, 0.99)
@@ -85,18 +88,34 @@ static func profile(id: int) -> Profile:
 			view.blackout_near = Vector3(1.05, 0.55, 0.14)
 			view.blackout_far = Vector3(0.76, 0.38, 0.10)
 		Environments.Id.WOODS:
-			view.regions = ["Clearing", "Cabin", "Research Outpost", "Trail"]
+			view.regions = ["Woodland", "Cabin", "Field Station", "Rocks", "Checkpoint"]
 			view.floor_material = "Soil, gravel and timber"
 			view.primary_surface = &"woods_soil"
 			view.alternate_surface = &"woods_timber"
-			view.boundary_material = "Root banks, rock and dense vegetation"
-			view.objective_style = "Field instruments and outpost relays"
-			view.extraction_style = "Outdoor pickup marker"
-			view.wall = Color("#252f2b")
-			view.floor_color = Color("#151c18")
-			view.seam = Color("#202822")
-			view.ambient = Vector3(0.32, 0.39, 0.43)
-			view.emergency = Vector3(0.16, 0.22, 0.27)
+			view.boundary_material = "Undergrowth, crowns and rock"
+			view.objective_style = "Field radio and signal masts"
+			view.extraction_style = "Evacuation gate"
+			view.wall = Color("#1b2a1f")
+			view.floor_color = Color("#2d271f")
+			view.seam = Color("#383024")
+			view.ambient = Vector3(0.50, 0.60, 0.58)
+			view.emergency = Vector3(0.20, 0.26, 0.31)
+			view.beam = Vector3(1.55, 1.45, 1.18)
+			view.void_color = Color("#0c120f")
+			view.atlas = "res://assets/woods/woods_atlas.png"
+			view.region_atlas = "res://assets/woods/woods_regions.png"
+			view.landmarks = "res://assets/woods/woods_landmarks.png"
+			view.canopy_atlas = "res://assets/woods/woods_canopy.png"
+			view.wall_fade = Vector2(6.0, 30.0)
+			view.ambient_loop = "res://assets/audio/ambience/woods_wind.wav"
+			view.blackout_loop = "res://assets/audio/ambience/woods_blackout.wav"
+			view.interaction_loop = "res://assets/audio/sfx/woods_generator.wav"
+			view.steps = {&"woods_soil": 3, &"woods_gravel": 2, &"woods_timber": 2}
+			view.door_clip = "woods_gate"
+			view.complete_clip = "woods_signal"
+			view.effects = &"woods"
+			view.blackout_near = Vector3(0.95, 0.50, 0.14)
+			view.blackout_far = Vector3(0.62, 0.32, 0.10)
 		_:
 			return null
 	return view

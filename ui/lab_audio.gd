@@ -1,5 +1,6 @@
 extends Node
 
+const WoodsSectors = preload("res://ui/woods_sectors.gd")
 const Presentation = preload("res://ui/environment_presentation.gd")
 const Maze = preload("res://gameplay/maze.gd")
 const Hunter = preload("res://gameplay/hunter_round.gd")
@@ -24,6 +25,8 @@ var _enabled := false
 var _streams := {}
 var _environment := -1
 var _bank: Presentation.Profile
+var _woods: WoodsSectors
+var _woods_map: Maze
 var _rng := RandomNumberGenerator.new()
 
 var _listener: AudioListener2D
@@ -293,6 +296,12 @@ func _footstep_clip(map: Maze, pos: Vector2) -> String:
 	if _bank == null:
 		return ""
 	var surface := _bank.alternate_surface if is_metal_tile(map, pos) else _bank.primary_surface
+	if _bank.effects == &"woods":
+		# Same material query that paints the floor.
+		if _woods_map != map:
+			_woods_map = map
+			_woods = WoodsSectors.build_woods(map)
+		surface = _woods.surface(map, map.index(Vector2i((pos / Maze.CELL_SIZE).floor())))
 	var variants: int = _bank.steps.get(surface, 0)
 	return "step_%s_%d" % [surface, _rng.randi_range(0, variants - 1)] if variants > 0 else ""
 

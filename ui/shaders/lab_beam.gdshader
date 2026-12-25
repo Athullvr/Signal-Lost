@@ -18,6 +18,7 @@ uniform vec3 tint_a;
 uniform vec3 tint_b;
 uniform vec3 ambient_color = vec3(0.39, 0.44, 0.48);
 uniform vec3 blackout_color = vec3(0.21, 0.24, 0.27);
+uniform vec2 wall_fade = vec2(2.0, 8.0);
 uniform vec3 beam_color = vec3(1.60, 1.35, 0.99);
 varying vec2 world_point;
 
@@ -62,7 +63,7 @@ float exposure(vec2 point, float distance_px, bool wall) {
 		}
 		if (!is_floor(cell)) {
 			if (wall && all(equal(cell, target))) {
-				return 1.0 - smoothstep(2.0, 8.0, (1.0 - crossing) * distance_px);
+				return 1.0 - smoothstep(wall_fade.x, wall_fade.y, (1.0 - crossing) * distance_px);
 			}
 			return 0.0;
 		}

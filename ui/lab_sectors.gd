@@ -27,6 +27,7 @@ var props: Array[Dictionary] = [] # {cell, col, row, turn, scale}
 var vents: Array[Vector2] = []
 var sparks: Array[Vector2] = []
 var indicators: Array[Dictionary] = [] # {point, color, phase}
+var mist: Array[Vector2] = [] # outdoor ground mist sources
 var room_cells := {}
 # Identity tables; other environments' layouts replace them.
 var names: Array = NAMES

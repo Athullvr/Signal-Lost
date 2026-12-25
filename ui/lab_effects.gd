@@ -8,12 +8,14 @@ const Maze = preload("res://gameplay/maze.gd")
 const SignalRound = preload("res://gameplay/signal_round.gd")
 const Sectors = preload("res://ui/lab_sectors.gd")
 const Hunter = preload("res://gameplay/hunter_round.gd")
+const WoodsSectors = preload("res://ui/woods_sectors.gd")
 
 const DUST_COUNT := 160
 const DUST_BOX := 448.0
 const PUFFS := 7
 const EMITTER_RANGE := 300.0
 const MAX_PULSES := 12
+const LEAVES := 26
 const SPARK_COLOR := Color(1.0, 0.82, 0.48)
 
 var _layout: Sectors
@@ -192,6 +194,11 @@ func _draw() -> void:
 	if _layout != null:
 		if not _low:
 			_draw_dust()
+			for i in range(_layout.mist.size()):
+				if _near(_layout.mist[i]):
+					_draw_mist(_layout.mist[i], i)
+			if _layout is WoodsSectors:
+				_draw_leaves()
 			for i in range(_layout.vents.size()):
 				if _near(_layout.vents[i]):
 					_draw_steam(_layout.vents[i], i)
@@ -224,6 +231,22 @@ func _draw_dust() -> void:
 		var point := origin + (_dust[i] + drift - origin).posmod(DUST_BOX)
 		var size := 1.5 + float(i % 3) * 0.6
 		draw_rect(Rect2(point, Vector2(size, size)), Color(0.93, 0.94, 0.86, 0.48 + float(i % 4) * 0.1))
+
+# Low, slow banks hugging the ground; visible only where light reaches.
+func _draw_mist(source: Vector2, salt: int) -> void:
+	for i in range(3):
+		var drift := Vector2(sin(_time * 0.17 + salt + i * 2.1) * 26.0, cos(_time * 0.11 + i * 1.7 + salt) * 10.0)
+		var size := Vector2(78.0 + i * 14.0, 40.0 + i * 8.0)
+		draw_texture_rect(_puff, Rect2(source + drift - size * 0.5, size), false, Color(0.72, 0.80, 0.76, 0.17))
+
+func _draw_leaves() -> void:
+	var origin := _viewer - Vector2.ONE * DUST_BOX * 0.5
+	for i in range(LEAVES):
+		var drift := Vector2(11.0 + float(i % 5) * 3.0, 6.0 + float(i % 3) * 2.0) * _time
+		drift.x += sin(_time * 1.3 + float(i) * 2.0) * 9.0
+		var point := origin + (_dust[i * 5] + drift - origin).posmod(DUST_BOX)
+		var axis := Vector2.from_angle(_time * (0.8 + float(i % 4) * 0.3) + float(i)) * 3.0
+		draw_line(point - axis, point + axis, Color(0.62, 0.47, 0.24, 0.9), 2.4)
 
 func _draw_steam(source: Vector2, salt: int) -> void:
 	for i in range(PUFFS):

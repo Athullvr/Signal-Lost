@@ -64,6 +64,7 @@ func set_map(map: Maze, revision: int, door_cell: int) -> void:
 			world_material.set_shader_parameter("ambient_color", profile.ambient)
 			world_material.set_shader_parameter("blackout_color", profile.emergency)
 			world_material.set_shader_parameter("beam_color", profile.beam)
+			world_material.set_shader_parameter("wall_fade", profile.wall_fade)
 			_grid = Image.create_empty(map.width, map.height, false, Image.FORMAT_R8)
 			for i in range(map.tiles.size()):
 				var cell := map.coordinates(i)
