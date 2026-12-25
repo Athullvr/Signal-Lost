@@ -9,6 +9,7 @@ const SignalRound = preload("res://gameplay/signal_round.gd")
 const WoodsSectors = preload("res://ui/woods_sectors.gd")
 const FRAME := 64
 const BORDER := 5
+const FRINGE_REACH := 6.0
 
 var _sheet: Texture2D
 var _map: Maze
@@ -46,12 +47,33 @@ static func plan(map: Maze, door: int) -> Array[Dictionary]:
 			var jitter := Vector2(h % 9 - 4, (h >> 5) % 9 - 4)
 			var point := (Vector2(p) + Vector2(0.5, 0.5)) * Maze.CELL_SIZE + jitter
 			if near_path:
-				var frame: int = [0, 1, 2, 3, 4, 5, 6, 4, 1, 7][(h >> 9) % 10]
-				result.append({"point": point, "frame": frame, "size": 64.0, "turn": (h >> 13) % 4})
+				var frame: int = 7 if (h >> 9) % 19 == 0 else (h >> 9) % 7
+				result.append({"point": point, "frame": frame, "size": 58.0 + float((h >> 21) % 11), "turn": (h >> 13) % 4})
 			elif (x + y) % 2 == 0 or (h >> 17) % 3 == 0:
 				# Deep forest: big overlapping crowns well away from any path.
 				result.append({"point": point, "frame": (h >> 9) % 4, "size": 88.0, "turn": (h >> 13) % 4})
+	_fringe(map, door, result)
 	return result
+
+# Small shrubs straddling each path edge break the straight cell boundary. They
+# reach at most FRINGE_REACH px onto the floor.
+static func _fringe(map: Maze, door: int, result: Array[Dictionary]) -> void:
+	for cell in range(map.tiles.size()):
+		if map.tiles[cell] != 1 or cell == door:
+			continue
+		var p := map.coordinates(cell)
+		for i in range(4):
+			var step: Vector2i = Maze.DIRECTIONS[i]
+			var next := p + step
+			if map.floor_at(next) or map.index(next) == door:
+				continue
+			var h := _hash(map.seed + 7, cell, i)
+			for k in range(1 + h % 2):
+				var size := 18.0 + float((h >> (4 + k * 6)) % 11)
+				var along := float((h >> (9 + k * 7)) % 40) - 20.0
+				var edge := map.center(cell) + Vector2(step) * (Maze.CELL_SIZE * 0.5 + size * 0.42 - FRINGE_REACH)
+				result.append({"point": edge + Vector2(step.y, step.x) * along, "frame": 4 + (h >> (11 + k)) % 3,
+					"size": size, "turn": (h >> 14) % 2})
 
 func _draw() -> void:
 	if _map == null or _sheet == null:

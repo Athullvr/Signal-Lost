@@ -317,6 +317,8 @@ func _refresh_door_region(door_cell: int) -> void:
 
 func _rebuild_ao_edges() -> void:
 	_ao_edges.clear()
+	if _profile.effects == &"woods":
+		return # straight shadow bands would redraw the grid
 	for y in range(_map.height):
 		for x in range(_map.width):
 			var p := Vector2i(x, y)

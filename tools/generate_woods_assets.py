@@ -103,8 +103,8 @@ def gravel(variant):
     t = ground(variant, SOIL_D, SOIL)
     for _ in range(34):
         x, y = rng.randint(3, 44), rng.randint(3, 44)
-        disc(t, x, y + 1, rng.uniform(1.0, 2.4), BLACK, 0.35, 0)
-        disc(t, x, y, rng.uniform(0.8, 2.0), STONE, 0.7)
+        disc(t, x, y + 1, rng.uniform(0.8, 2.0), BLACK, 0.25, 0)
+        disc(t, x, y, rng.uniform(0.6, 1.6), shade(STONE, -20), 0.55)
     return t
 
 
@@ -359,7 +359,7 @@ def station(c, t):
         prev = (0, 20)
         for x in range(6, 54, 6):
             cur = (x, 24 + int(math.sin(x * 0.19) * 9))
-            line(t, *prev, *cur, BLACK, 0.95, 2.6)
+            line(t, *prev, *cur, BLACK, 0.55, 1.4)
             prev = cur
     else:  # tripod instrument
         for x, y in ((12, 38), (36, 38), (24, 8)):
@@ -413,8 +413,8 @@ def checkpoint(c, t):
         slab(t, 27, 24, 12, 14, (58, 70, 84))
         line(t, 13, 14, 19, 14, PALE)
     else:  # torn tape
-        line(t, 3, 30, 20, 24, AMBER, 0.85, 2.5)
-        line(t, 27, 22, 45, 28, AMBER, 0.85, 2.5)
+        line(t, 3, 30, 20, 24, shade(AMBER, -70), 0.6, 1.6)
+        line(t, 27, 22, 45, 28, shade(AMBER, -70), 0.6, 1.6)
 
 
 def composition(c, t):
@@ -436,9 +436,12 @@ def composition(c, t):
         for i in range(8):
             rock(t, 24 + 14 * math.cos(i * 0.785), 24 + 13 * math.sin(i * 0.785), rng.uniform(3, 5))
         disc(t, 24, 24, 8, BLACK, 0.5)
-    elif c == 4:  # faded assembly cross
-        line(t, 14, 14, 34, 34, PALE, 0.28, 4)
-        line(t, 34, 14, 14, 34, PALE, 0.28, 4)
+    elif c == 4:  # trampled earth with old tyre ruts
+        for _ in range(16):
+            disc(t, 24 + rng.gauss(0, 7), 24 + rng.gauss(0, 7), rng.uniform(3, 6), SOIL_D, 0.3)
+        for y in (17, 31):
+            for x in range(5, 43, 3):
+                line(t, x, y + math.sin(x * 0.2) * 2, x + 1, y + 3 + math.sin(x * 0.2) * 2, BLACK, 0.3, 1.4)
 
 
 # ---------------------------------------------------------------- landmarks
@@ -545,11 +548,11 @@ def crown(seed, frame):
 
     if frame == 7:  # boulder
         dot(34, 36, 23, BLACK, 0.45)
-        for rad, off, c in ((23, 0, shade(STONE, -48)), (18, -3, shade(STONE, -30)), (10, -7, shade(STONE, -12))):
+        for rad, off, c in ((21, 0, shade(STONE, -66)), (15, -3, shade(STONE, -52)), (7, -7, shade(STONE, -34))):
             for _ in range(5):
                 dot(32 + off + r.randint(-4, 4), 32 + off + r.randint(-4, 4), rad * 0.75, c, 0.9)
-        for _ in range(18):
-            dot(32 + r.gauss(4, 8), 32 + r.gauss(4, 8), r.uniform(1, 3), MOSS, 0.7)
+        for _ in range(70):
+            dot(32 + r.gauss(1, 9), 32 + r.gauss(2, 9), r.uniform(1, 3.5), r.choice((MOSS, VEG, BLACK)), 0.6)
         return img
     tone = [VEG, shade(VEG, -10), (36, 58, 48), (52, 62, 38), VEG, shade(VEG, -8), (60, 66, 40)][frame]
     spread = 27 if frame < 4 else 22
