@@ -93,6 +93,7 @@ func _attach_presentation(development: bool) -> void:
 	_interface.audio = _audio
 	_interface.development = development
 	canvas.add_child(_interface)
+	_interface.host_pacing_changed.connect(_apply_host_pacing)
 
 func _connect_audio() -> void:
 	session.complete_changed.connect(func(kind: String):

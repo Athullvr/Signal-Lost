@@ -52,6 +52,7 @@ var _result_rows: VBoxContainer
 var _result_wait: Label
 var _prefs := ConfigFile.new()
 var background_hosting := true
+signal host_pacing_changed
 
 func _ready() -> void:
 	theme = Industrial.build()
@@ -365,7 +366,7 @@ func _build_settings() -> void:
 	background.toggled.connect(func(enabled: bool):
 		background_hosting = enabled
 		_save_preference("background_hosting", enabled)
-		session.changed.emit())
+		host_pacing_changed.emit())
 	body.add_child(background)
 	_rule(body)
 	var master_val := float(_prefs.get_value("audio", "master", 0.85))

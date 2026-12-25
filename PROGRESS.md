@@ -200,3 +200,10 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 
 - Added off-by-default ENet compression and compact snapshot switches. At 7 players on localhost, both together gave 1,979 B/s ENet per client against 4,291 baseline (about 3,556 B/s estimated IP). Not adopted; timing metrics were contaminated by a concurrent session. [Experiments](PHASE_06_BANDWIDTH_EXPERIMENTS.md)
 - Next action: fix the server channel argument from Phase 06A, then repeat on a quiet machine with recovery and latency checks before enabling either.
+
+## Phase 06B stability handoff (2026-12-25)
+
+- Fixed the ENet server initialization (no channel argument, `channel_limit(5)`) and the hidden-host stall (VSync off while hosting, with a setting). No packet or gameplay changes.
+- Evidence: delivery probe 56–64% to 100%; rendered host holds 60 ticks/s on an inactive workspace, covered and unfocused; post-fix 4/7/10 baselines; all suites pass. [Report](PHASE_06B_STABILITY_REPORT.md)
+- Open: physical Wi-Fi, hidden guest windows, minimize, latency. External automation committed and pushed `778c849`.
+- Next action: Phase 06C — guest window throttling and seven-player Wi-Fi, then repeat the bandwidth experiments against the post-fix baseline.
