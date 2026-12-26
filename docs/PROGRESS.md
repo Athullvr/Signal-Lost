@@ -286,3 +286,9 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Confirmed the GitHub discrepancy directly. The default `master` has no root README. The development branch has the earlier README and documentation consolidation. The current showcase and hygiene edits are local and unstaged.
 - Published the product presentation to the working tree, indexed historical evidence, and isolated local-only material. Checked the existing v0.9.0 checksums, Markdown targets, Godot startup, Python tests, and MCP status. Graphical recording remains deferred because neither display driver was available.
 - Feature development is frozen. Next, run Phase 07B with the [remote multiplayer guide](REMOTE_MULTIPLAYER_TAILSCALE.md), then Phase 07C with the [offline LAN guide](LAN_TEST_GUIDE.md) and seven simultaneous players. Keep lossless v5 as the production default. [Closure report](reports/phase-08/PHASE_08D1_CLOSURE_REPORT.md).
+
+## Phase 07A.2 single-machine audit · stopped at user request
+
+- Completed all nine matched rendered-host trials at 6, 7 and 10 players. The seven-player v4/v5/v7 comparison was 4,249.5 / 2,811.5 / 1,551.8 B/s of combined ENet traffic per remote client on localhost.
+- One seven-player v7 run reached 480.016 seconds with 1,458.6 ENet B/s per remote client, no unexpected disconnects, and an agreed Time Expired outcome. The six-player full-round pair and seven-player v5 endurance remain incomplete. The active retry and queued work were stopped.
+- Retain v5 and use the v0.9.0 packages for Phase 07B human remote testing, followed by Phase 07C physical offline Wi-Fi. [Network endurance audit](reports/phase-07/PHASE_07A2_NETWORK_ENDURANCE_AUDIT.md).
