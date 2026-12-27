@@ -42,9 +42,12 @@ func _run() -> void:
 	session.hosting = true
 	session.admitted = true
 	session.local_id = 1
-	session.roster = {1: "Host", 2: "Night Shift Operator"}
+	session.roster = {1: "Host"}
 	ui.refresh()
-	_check(ui.screen == "lobby" and ui.start_button.disabled and "2 more" in ui._start_hint.text, "production minimum explained")
+	_check(ui.screen == "lobby" and ui.start_button.disabled and "1 more" in ui._start_hint.text, "production minimum explained")
+	session.roster[2] = "Night Shift Operator"
+	ui.refresh()
+	_check(not ui.start_button.disabled, "host can start with one guest")
 	session.development = true
 	session.roster.erase(2)
 	ui.refresh()

@@ -578,7 +578,7 @@ func _build_how_to_play() -> void:
 	_focus.howtoplay = top_back
 	_rule(body)
 	_text(body, "Objective & Rounds (8:00 Limit)", 16, Industrial.AMBER, true)
-	_text(body, "Restore required signal fragments (3 for 4 players, 4 for 7, 5 for 10) across terminals and relays, then reach the extraction bulkhead.\n• Terminals (6 s): Hold E to repair.   ·   Cooperative Relay: 18 s solo on one pad, or 6 s with two crew on both pads.\n• Outcomes: All Escaped (Victory), Partial Escape, No Survivors (Defeat), or Time Expired.", 14)
+	_text(body, "Restore required signal fragments (3 for 2–5 players, 4 for 6–7, 5 for 8–10) across terminals and relays, then reach the extraction bulkhead.\n• Terminals (6 s): Hold E to repair.   ·   Cooperative Relay: 18 s solo on one pad, or 6 s with two crew on both pads.\n• Outcomes: All Escaped (Victory), Partial Escape, No Survivors (Defeat), or Time Expired.", 14)
 	_text(body, "Controls, Flashlight & Threats", 16, Industrial.AMBER, true)
 	_controls_manual = _text(body, "• Move: WASD / Arrows   ·   Sprint: Hold Shift (emits noise heard by the Hunter outside sanctuary).\n• Flashlight: Press F (120 s battery; warning at 15 s). Two 10 s facility blackouts dim lights and shift ambience.\n• Hunter & Rescue: Patrols, investigates noise, and pursues on sight. Captured crew have 45 s for a held 3 s E rescue.\n• Dynamic Shortcut: Safety-checked shutter opens at 75 s and closes at 210 s without blocking players, objectives, or exit.", 14)
 	_text(body, "Hosting & Joining (LAN Wi-Fi / Tailscale)", 16, Industrial.AMBER, true)
@@ -790,7 +790,7 @@ func refresh() -> void:
 	start_button.visible = session.hosting
 	start_button.disabled = not session.can_start()
 	_start_hint.visible = session.hosting and start_button.disabled
-	var minimum := 1 if session.development else 4
+	var minimum := session.minimum_players()
 	_start_hint.text = "Need %d more to start." % maxi(0, minimum - session.roster.size()) if session.roster.size() < minimum else "Waiting for connections to finish."
 	_init_status.text = session.status
 	if next == "lobby":

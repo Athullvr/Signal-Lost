@@ -6,7 +6,7 @@
 
 **v0.9.0 Cross-Platform Preview · Windows / Linux / Android**
 
-Signal Lost is a top-down cooperative survival horror game for **4–10 players**, with Solo Practice for learning the controls and objectives. Explore a shifting maze, recover enough signal fragments to unlock extraction, and decide how far to go back for someone the Hunter caught. The preview is packaged for all three platforms, with device and network acceptance still in progress.
+Signal Lost is a top-down cooperative survival horror game for **2–10 players** in current source builds, with **4–7 recommended** and Solo Practice for learning the controls and objectives. The published v0.9.0 packages require four players for multiplayer. Explore a shifting maze, recover enough signal fragments to unlock extraction, and decide how far to go back for someone the Hunter caught. The preview is packaged for all three platforms, with device and network acceptance still in progress.
 
 ## Game vision
 

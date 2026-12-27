@@ -17,6 +17,8 @@
 - **Expedition Menu:** Tap **Menu** (top right)
 - Opening any menu, losing OS focus, or being captured resets active touch inputs and sends a stop intent cleanly.
 
+Current source builds allow **2–10 total players**, including the host. **4–7 are recommended.** Two- and three-player crews use the three-fragment rules and Hunter difficulty of the smallest existing band. A relay supports one operator, and a captured player needs an active teammate to rescue them. Downloadable v0.9.0 packages require four players for standard multiplayer.
+
 ## How a Round Works (8:00 Limit)
 
 1. **Collect Required Signal Fragments:**

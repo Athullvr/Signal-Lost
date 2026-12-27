@@ -5,11 +5,14 @@ OutFile "${OUTPUT_EXE}"
 InstallDir "$LOCALAPPDATA\Programs\Signal Lost"
 InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\SignalLost" "InstallLocation"
 SetCompressor /SOLID lzma
-VIProductVersion "0.9.0.0"
+!ifndef VERSION
+  !define VERSION "0.9.1"
+!endif
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Signal Lost"
-VIAddVersionKey "ProductVersion" "0.9.0"
-VIAddVersionKey "FileDescription" "Signal Lost Cross-Platform Preview Setup"
-VIAddVersionKey "FileVersion" "0.9.0"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileDescription" "Signal Lost Cross-Platform Playtest Update Setup"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" ""
 
 !include "MUI2.nsh"
@@ -51,7 +54,7 @@ Section "Signal Lost (required)"
   CreateShortcut "$SMPROGRAMS\Signal Lost\Signal Lost.lnk" "$INSTDIR\signal-lost.exe" "" "$INSTDIR\Signal Lost.ico"
   CreateShortcut "$SMPROGRAMS\Signal Lost\Uninstall Signal Lost.lnk" "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Signal Lost"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "0.9.0"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Signal Lost.ico"

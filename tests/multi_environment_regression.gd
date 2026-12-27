@@ -46,6 +46,7 @@ func _run() -> void:
 	_check(ResourceLoader.exists(Presentation.profile(Environments.Id.WOODS).atlas, "Texture2D")
 		and Environments.profile(Environments.Id.WOODS).released, "Woods bank present and released")
 	_test_generation()
+	_test_small_rosters()
 	_test_wire()
 	var scene := Main.instantiate()
 	root.add_child(scene)
@@ -81,6 +82,22 @@ func _test_generation() -> void:
 			var lab: Maze = Maze.generate(2026, Maze.VERSION, Maze.defaults(players))
 			_check(probe != null and probe.tiles != lab.tiles and probe.digest() != lab.digest(), "layout differs from Facility")
 		print("PREVIEW id=%d layouts=340 doors=%d single_pad_relays=%d" % [id, doors, single_relays])
+
+func _test_small_rosters() -> void:
+	for players: int in [2, 3]:
+		for id: int in [Environments.Id.FACILITY, Environments.Id.BUNKER, Environments.Id.WOODS]:
+			for seed: int in [0, 9, 42, 2026, Maze.MAX_SEED]:
+				var label := "environment %d, %d players, seed %d" % [id, players, seed]
+				var config := Maze.defaults(players, id)
+				var map: Maze = Maze.generate(seed, Maze.VERSION, config)
+				var repeat: Maze = Maze.generate(seed, Maze.VERSION, config)
+				_check(map != null and repeat != null and map.valid_layout() and map.spawns.size() == players
+					and map.digest() == repeat.digest(), "deterministic small session: " + label)
+				if map == null:
+					continue
+				var descriptor := SignalRound.build_descriptor(map)
+				_check(SignalRound.validate_descriptor(map, descriptor) and descriptor.required == 3
+					and descriptor.stations.back().is_relay, "three fragments and cooperative relay: " + label)
 
 func _fixture(hosting: bool, preview: bool) -> LocalSession:
 	var node := LocalSession.new()

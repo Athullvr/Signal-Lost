@@ -21,13 +21,17 @@ func _test_capacity() -> void:
 	var session := Session.new()
 	session.hosting = true
 	session.roster = {1: "Host"}
-	_check(not session.can_start(), "normal lobby has four-player minimum")
+	_check(not session.can_start(), "normal lobby cannot start with only the host")
 	_check("already in use" in session._admission_error(["hello", Protocol.VERSION, "hOsT"]), "duplicate display names rejected")
 	_check(session._admission_error(["hello", Protocol.VERSION, "Crew"]).is_empty(), "valid lobby admission")
 	_check("Protocol mismatch" in session._admission_error(["hello", 0, "Crew"]), "protocol mismatch rejected")
 	session.development = true
 	_check(session.can_start(), "development accepts host-only lobby")
 	session.development = false
+	session.roster[2] = "Crew"
+	_check(session.can_start(), "host and one guest can start")
+	session.roster[3] = "Third"
+	_check(session.can_start(), "host and two guests can start")
 	for id in range(2, 11):
 		session.roster[id] = str(id)
 	_check(session.can_start(), "ten-player lobby can start")
