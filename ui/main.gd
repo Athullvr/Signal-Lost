@@ -97,8 +97,8 @@ func _ready() -> void:
 		preview = Session.Environments.Id.BUNKER
 	elif args.has("--preview-woods"):
 		preview = Session.Environments.Id.WOODS
-	if preview >= 0 and cli.development:
-		# The preview flags only preselect; the host can still choose another card.
+	if preview >= 0:
+		# CLI flags preselect an environment; the host can still choose another card.
 		var pending := {"apply": true}
 		session.changed.connect(func():
 			if not session.hosting:

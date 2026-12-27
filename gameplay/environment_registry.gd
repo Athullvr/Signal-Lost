@@ -45,11 +45,11 @@ static func profile(id: int) -> Profile:
 				[Vector2i(23, 17), Vector2i(27, 21), Vector2i(31, 25)], [9, 14, 20], [4, 5, 6],
 				Vector2i(3, 3), Vector2i(5, 4), RoomShape.RECTANGLE)
 		Id.BUNKER:
-			return Profile.new(id, "The Forgotten Bunker", "Reinforced service corridors and abandoned military chambers.", false,
+			return Profile.new(id, "The Forgotten Bunker", "Reinforced service corridors and abandoned military chambers.", true,
 				[Vector2i(27, 19), Vector2i(31, 23), Vector2i(35, 27)], [10, 16, 22], [4, 5, 6],
 				Vector2i(6, 4), Vector2i(4, 4), RoomShape.RECTANGLE)
 		Id.WOODS:
-			return Profile.new(id, "The Hollow Woods", "Winding trails, irregular clearings and abandoned research outposts.", false,
+			return Profile.new(id, "The Hollow Woods", "Winding trails, irregular clearings and abandoned research outposts.", true,
 				[Vector2i(27, 21), Vector2i(31, 23), Vector2i(35, 27)], [16, 22, 29], [4, 5, 6],
 				Vector2i(5, 5), Vector2i(5, 4), RoomShape.CLEARING)
 	return null

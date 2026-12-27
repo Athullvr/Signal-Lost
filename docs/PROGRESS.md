@@ -292,3 +292,9 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Completed all nine matched rendered-host trials at 6, 7 and 10 players. The seven-player v4/v5/v7 comparison was 4,249.5 / 2,811.5 / 1,551.8 B/s of combined ENet traffic per remote client on localhost.
 - One seven-player v7 run reached 480.016 seconds with 1,458.6 ENet B/s per remote client, no unexpected disconnects, and an agreed Time Expired outcome. The six-player full-round pair and seven-player v5 endurance remain incomplete. The active retry and queued work were stopped.
 - Retain v5 and use the v0.9.0 packages for Phase 07B human remote testing, followed by Phase 07C physical offline Wi-Fi. [Network endurance audit](reports/phase-07/PHASE_07A2_NETWORK_ENDURANCE_AUDIT.md).
+
+## v0.9.0 desktop installers · prepared for approval
+
+- Built an x86-64 AppImage and a per-user Windows Setup installer from the verified v0.9.0 ZIP payloads. AppImage uses the official icon and standard XDG launcher integration. NSIS 3.11 built the Windows installer with Start Menu integration, an optional desktop shortcut, and a per-user uninstall entry.
+- Installed the Linux launcher on Omarchy and opened a mapped Signal Lost window from the desktop entry. Verified Linux install and uninstall in a temporary home with spaces in its path. Both installer checksums passed, and the extracted game binaries matched the original ZIP members byte-for-byte. Native Windows runtime remains pending.
+- The three additional assets are in `build/dist/` and await approval. Existing public downloads and the Android APK were preserved. The next action is to publish the new assets only after the owner approves them. [Desktop installation guide](DESKTOP_INSTALLATION.md).

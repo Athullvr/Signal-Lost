@@ -36,15 +36,15 @@ func _run() -> void:
 	settings = Maze.defaults(4)
 	settings.theme = 999
 	_check(not Maze.valid_config(settings), "invalid theme rejected")
-	_check(Environments.allows(Environments.Id.FACILITY) and not Environments.allows(Environments.Id.BUNKER)
-		and Environments.allows(Environments.Id.BUNKER, true), "profile release gate")
+	_check(Environments.allows(Environments.Id.FACILITY) and Environments.allows(Environments.Id.BUNKER)
+		and Environments.allows(Environments.Id.WOODS), "all three environments publicly enabled")
 	_check(Maze.generate(0, Maze.VERSION, Maze.defaults(4)).digest() ==
 		"c5a5639d76847700fdb40efa6a41fc6b917126614840f24d30660386c6ea2a14", "Facility frozen digest")
 	var facility := Presentation.profile(Environments.Id.FACILITY)
 	_check(ResourceLoader.exists(facility.atlas, "Texture2D") and ResourceLoader.exists(facility.landmarks, "Texture2D")
 		and ResourceLoader.exists(facility.ambient_loop, "AudioStream"), "Facility local presentation assets registered")
 	_check(ResourceLoader.exists(Presentation.profile(Environments.Id.WOODS).atlas, "Texture2D")
-		and not Environments.profile(Environments.Id.WOODS).released, "Woods bank present, still gated")
+		and Environments.profile(Environments.Id.WOODS).released, "Woods bank present and released")
 	_test_generation()
 	_test_wire()
 	var scene := Main.instantiate()
@@ -108,9 +108,15 @@ func _test_wire() -> void:
 			"environment reuses v4 world config slot")
 		print("INIT environment=%d players=4 serialized_bytes=%d" % [id, var_to_bytes(init).size()])
 		normal._accept_world(init)
-		_check((normal.world != null) == (id == Environments.DEFAULT), "unreleased environment rejected by normal guest")
-		if id != Environments.DEFAULT:
-			_check("Unsupported environment" in str(normal.messages[0][1][3]), "explicit unavailable environment reason")
+		_check(normal.world != null and normal.world.digest() == host.world.digest() and normal.environment_id() == id,
+			"normal guest reconstructs host-selected environment %d" % id)
+		var invalid := init.duplicate(true)
+		invalid[4]["theme"] = 999
+		var invalid_guest := _fixture(false, false)
+		invalid_guest._accept_world(invalid)
+		_check(invalid_guest.world == null and "Unsupported environment" in str(invalid_guest.messages[0][1][3]),
+			"invalid environment id rejected cleanly")
+		invalid_guest.free()
 		guest._accept_world(init)
 		_check(guest.world != null and guest.world.digest() == host.world.digest() and guest.environment_id() == id,
 			"guest reconstructs host-selected digest")

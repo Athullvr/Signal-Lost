@@ -47,7 +47,7 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 
 ## Platform support and installation
 
-The preview packages and SHA-256 manifest are in the development checkout’s local `build/dist/`. Public release downloads are pending. Use the matching package if you received an authorized copy from the project owner.
+Download the [v0.9.0 Cross-Platform Preview](https://github.com/Athullvr/Signal-Lost/releases/tag/v0.9.0) and its [SHA-256 manifest](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt). The Linux AppImage and Windows Setup installer are awaiting release approval. [Desktop installation and uninstall instructions](docs/DESKTOP_INSTALLATION.md).
 
 | Platform | File | Install and launch |
 | --- | --- | --- |

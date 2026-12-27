@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+appdir="$(cd -- "$(dirname -- "$0")" && pwd)"
+app_id=org.signallost.game
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}"
+installed="$HOME/.local/bin/$app_id.AppImage"
+entry="$data_dir/applications/$app_id.desktop"
+icon="$data_dir/icons/hicolor/256x256/apps/$app_id.png"
+
+case "${1:-}" in
+  --install-desktop)
+    : "${APPIMAGE:?Run this command from the AppImage}"
+    if [[ ! "$APPIMAGE" -ef "$installed" ]]; then
+      install -Dm755 -- "$APPIMAGE" "$installed"
+    fi
+    install -Dm644 -- "$appdir/$app_id.png" "$icon"
+    # Apply Exec quoting, then desktop-entry string escaping.
+    exec_path=$(printf '%s' "$installed" | sed -e 's/%/%%/g' -e 's/["$`\\]/\\&/g' -e 's/\\/\\\\/g')
+    mkdir -p -- "$(dirname -- "$entry")"
+    sed "s|^Exec=.*|Exec=\"$(printf '%s' "$exec_path" | sed 's/[\\&|]/\\&/g')\" --appimage-extract-and-run|" \
+      "$appdir/$app_id.desktop" > "$entry"
+    printf 'Signal Lost is installed. Search for it in your application launcher.\n'
+    ;;
+  --uninstall-desktop)
+    rm -f -- "$entry" "$icon" "$installed"
+    printf 'Signal Lost launcher and installed AppImage removed. Game settings were kept.\n'
+    ;;
+  *)
+    exec "$appdir/usr/bin/signal-lost" "$@"
+    ;;
+esac

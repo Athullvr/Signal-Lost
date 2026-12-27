@@ -58,8 +58,8 @@ func _test_assets() -> void:
 	_check(facility.atlas != view.atlas and facility.door_clip == "door_servo"
 		and facility.complete_clip == "fragment_complete" and facility.practical == Vector3.ZERO,
 		"Facility defaults unchanged")
-	_check(not Environments.profile(Environments.Id.BUNKER).released
-		and not Environments.allows(Environments.Id.BUNKER), "bunker still gated")
+	_check(Environments.profile(Environments.Id.BUNKER).released
+		and Environments.allows(Environments.Id.BUNKER), "bunker publicly available")
 
 func _test_placement() -> void:
 	var identities := {}

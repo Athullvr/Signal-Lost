@@ -59,8 +59,8 @@ func _test_assets() -> void:
 	for id: int in [Environments.Id.FACILITY, Environments.Id.BUNKER]:
 		var other := Presentation.profile(id)
 		_check(other.canopy_atlas.is_empty() and other.wall_fade == Vector2(2, 8), "other lighting unchanged %d" % id)
-	_check(not Environments.profile(Environments.Id.WOODS).released
-		and not Environments.allows(Environments.Id.WOODS), "forest still gated")
+	_check(Environments.profile(Environments.Id.WOODS).released
+		and Environments.allows(Environments.Id.WOODS), "woods publicly available")
 
 # Radius of each canopy frame's solid pixels (shadows excluded), in frame pixels.
 func _solid_radii() -> Array[float]:

@@ -70,7 +70,7 @@ func show_state(selected: int, host: bool, previews: bool) -> void:
 			Color("#332B20") if chosen else Color("#111617"), Industrial.AMBER if chosen else Industrial.EDGE, 4 if chosen else 2))
 		var note := "4–10 players"
 		if not released:
-			note += "  ·  preview" if available else "  ·  awaiting acceptance"
+			note += "  ·  unavailable" if not available else ""
 		if chosen:
 			note = "● SELECTED  ·  " + note
 		states[id].text = note
