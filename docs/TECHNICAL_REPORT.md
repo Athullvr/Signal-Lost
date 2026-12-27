@@ -19,8 +19,7 @@ Responsiveness, authoritative correctness, state convergence, and reliable event
 
 Players cooperate to repair signal terminals (`6 s`) and cooperative relay stations (`18 s` solo on one pad, `6 s` with two crew holding both pads simultaneously), collecting **3 / 4 / 5** signal fragments (for 4–5 / 6–7 / 8–10 players) within an 8-minute round before extracting (`1 s` hold at the unlocked bulkhead). A six-state **Hunter** creature patrols, investigates sprint (`strength 6`) and machinery (`strength 10`) noise, and pursues on line of sight. Captured teammates enter a `45 s` rescue window (`3 s` held `E` rescue). Two `10 s` scheduled blackouts dim facility lighting, and one safety-validated dynamic shortcut opens (`75 s`) and closes (`210 s`) while preserving reachability to active crew, captives, remaining objectives, and the exit.
 
-- **Released map:** *The Containment Facility* (production enabled).
-- **Development preview maps (`--development` gated):** *The Forgotten Bunker* and *The Hollow Woods* remain locked behind `allow_environment_previews` pending manual multi-player LAN acceptance.
+- **Selectable environments:** *The Containment Facility*, *The Forgotten Bunker*, and *The Hollow Woods* are all independently selectable in normal multiplayer lobbies (`2–10` players) and Solo Practice (`released = true` for all three in `v0.9.1`). Physical human Wi-Fi playtesting remains pending across all environments.
 
 ---
 

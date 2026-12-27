@@ -37,11 +37,11 @@ Note the IPv4 address on your active Wi-Fi interface (replace `192.0.2.10` in th
 All participating devices in a session **must pass matching wire flags**:
 
 ### Production Default — Lossless v5
-- **Host / Guest (normal play, Facility only, 4–10 players):**
+- **Host / Guest (normal play, any map, 2–10 players; 4–7 recommended):**
   ```sh
   godot --path ~/signal-lost -- --lan-telemetry
   ```
-- **2–3 peer LAN debugging (`--development` allows starting with 1–3 peers and unlocks Bunker/Woods selection):**
+- **Single-player lobby debugging (`--development` lowers lobby minimum to 1):**
   ```sh
   godot --path ~/signal-lost -- --development --lan-telemetry
   ```
@@ -51,7 +51,7 @@ All participating devices in a session **must pass matching wire flags**:
   ```sh
   godot --path ~/signal-lost -- --compact-snapshots --lan-telemetry
   ```
-  (Add `--development` to test with fewer than 4 players or select Bunker/Woods.)
+  (Add `--development` only if testing a 1-player lobby.)
 
 ### Uncompressed Reference — v4 (Baseline Comparison)
 - **Host & Every Guest:**
@@ -59,14 +59,14 @@ All participating devices in a session **must pass matching wire flags**:
   godot --path ~/signal-lost -- --reference --lan-telemetry
   ```
 
-### Pre-Selecting Preview Environments (`--development` required)
+### Pre-Selecting Environments via CLI
 - **Host preselecting Bunker:**
   ```sh
-  godot --path ~/signal-lost -- --development --compact-snapshots --preview-bunker --lan-telemetry
+  godot --path ~/signal-lost -- --compact-snapshots --preview-bunker --lan-telemetry
   ```
 - **Host preselecting Woods:**
   ```sh
-  godot --path ~/signal-lost -- --development --compact-snapshots --preview-woods --lan-telemetry
+  godot --path ~/signal-lost -- --compact-snapshots --preview-woods --lan-telemetry
   ```
 - **Optional low-lighting preset on weak GPUs:** append `--low-lighting` after `--`.
 
@@ -151,11 +151,11 @@ Run **blind** A/B comparisons between **v5** and **v7** without telling friends 
 | Alt-tab / unfocused window pacing | | |
 | Session restart & Return to Lobby cleanup | | |
 
-### Environment Acceptance (`--development` Preview Testing)
-Play a complete round to extraction and restart on each map:
-- [ ] **Facility** (production released) — full extraction & restart verified over LAN Wi-Fi
-- [ ] **Bunker** (`--development --preview-bunker`) — full extraction & restart verified; owner sign-off needed before setting `released = true`
-- [ ] **Woods** (`--development --preview-woods`) — full extraction & restart verified; owner sign-off needed before setting `released = true`
+### Environment Acceptance (Physical LAN Playtest)
+Play a complete round to extraction and restart on each publicly selectable map:
+- [ ] **Facility** — full extraction & restart verified over LAN Wi-Fi
+- [ ] **Bunker** — full extraction & restart verified over LAN Wi-Fi
+- [ ] **Woods** — full extraction & restart verified over LAN Wi-Fi
 
 ---
 

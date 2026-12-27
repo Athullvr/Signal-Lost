@@ -4,9 +4,9 @@
 
 *Darkness separates you. Survival brings you together.*
 
-**v0.9.0 Cross-Platform Preview · Windows / Linux / Android**
+**v0.9.1 Playtest Update · Windows / Linux / Android**
 
-Signal Lost is a top-down cooperative survival horror game for **2–10 players** in current source builds, with **4–7 recommended** and Solo Practice for learning the controls and objectives. The published v0.9.0 packages require four players for multiplayer. Explore a shifting maze, recover enough signal fragments to unlock extraction, and decide how far to go back for someone the Hunter caught. The preview is packaged for all three platforms, with device and network acceptance still in progress.
+Signal Lost is a top-down cooperative survival horror game for **2–10 players**, with **4–7 recommended** and Solo Practice for learning the controls, objectives, and all three environments. Explore a shifting maze, recover enough signal fragments to unlock extraction, and decide how far to go back for someone the Hunter caught. All three maps—**The Containment Facility**, **The Forgotten Bunker**, and **The Hollow Woods**—are independently selectable in normal multiplayer and Solo Practice. Native device and physical Wi-Fi acceptance remain in progress.
 
 ## Game vision
 
@@ -25,7 +25,7 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 | Containment Facility · desktop | Cooperative relay · staged development capture |
 | :---: | :---: |
 | ![Containment Facility expedition](docs/screenshots/phase-08c2-desktop/env_facility_1280x720.png) | ![Two staged crew members operating a relay](docs/screenshots/phase-05b4-screenshots/05-coop-relay.png) |
-| **Forgotten Bunker · development preview** | **Hollow Woods · development preview** |
+| **Forgotten Bunker · desktop** | **Hollow Woods · desktop** |
 | ![Forgotten Bunker gameplay](docs/screenshots/phase-08c2-desktop/env_bunker_1280x720.png) | ![Hollow Woods gameplay](docs/screenshots/phase-08c2-desktop/env_woods_1280x720.png) |
 
 [See the full gallery, including the Hunter, lobby, and Android-layout touch controls](docs/screenshots/README.md).
@@ -41,25 +41,27 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 
 | Environment | Availability |
 | --- | --- |
-| **Containment Facility** | The standard map. Research rooms and machinery corridors frame the route to an extraction bulkhead. |
-| **Forgotten Bunker** | Development preview. Fortified corridors, barracks, and heavy blast doors. |
-| **Hollow Woods** | Development preview. Winding woodland paths, isolated buildings, and an evacuation gate. |
+| **Containment Facility** | Selectable in normal multiplayer and Solo Practice. Research rooms and machinery corridors frame the route to an extraction bulkhead. |
+| **Forgotten Bunker** | Selectable in normal multiplayer and Solo Practice. Fortified corridors, barracks, and heavy blast doors. |
+| **Hollow Woods** | Selectable in normal multiplayer and Solo Practice. Winding woodland paths, isolated buildings, and an evacuation gate. |
 
 ## Platform support and installation
 
-Download the [v0.9.0 Cross-Platform Preview](https://github.com/Athullvr/Signal-Lost/releases/tag/v0.9.0) and its [SHA-256 manifest](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt). The Linux AppImage and Windows Setup installer are awaiting release approval. [Desktop installation and uninstall instructions](docs/DESKTOP_INSTALLATION.md).
+The **v0.9.1 Playtest Update** builds are staged in `build/dist/` with [SHA256SUMS-v0.9.1.txt](build/dist/SHA256SUMS-v0.9.1.txt) awaiting release approval (prior `v0.9.0` assets remain preserved alongside them). [Desktop installation and uninstall instructions](docs/DESKTOP_INSTALLATION.md).
 
 | Platform | File | Install and launch |
 | --- | --- | --- |
-| Windows x86-64 | `Signal-Lost-v0.9.0-Windows-x86_64.zip` | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
-| Linux x86-64 | `Signal-Lost-v0.9.0-Linux-x86_64.zip` | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
-| Android ARM64 | `Signal-Lost-v0.9.0-Android-arm64-debug.apk` | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](docs/ANDROID_MULTIPLAYER_GUIDE.md). |
+| Windows x86-64 Installer | `Signal-Lost-v0.9.1-Windows-x86_64-Setup.exe` | Run the per-user installer to add **SIGNAL LOST** to the Start Menu (with an optional Desktop shortcut) and Programs & Features uninstall entry. |
+| Windows x86-64 Portable | `Signal-Lost-v0.9.1-Windows-x86_64.zip` | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
+| Linux x86-64 AppImage | `Signal-Lost-v0.9.1-Linux-x86_64.AppImage` | `chmod +x` and run `--appimage-extract-and-run --install-desktop` to add launcher integration, or run it directly. |
+| Linux x86-64 Portable | `Signal-Lost-v0.9.1-Linux-x86_64.zip` | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
+| Android ARM64 | `Signal-Lost-v0.9.1-Android-arm64-debug.apk` | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](docs/ANDROID_MULTIPLAYER_GUIDE.md). |
 
 For source setup, see the [developer guide](docs/DEVELOPMENT.md).
 
 ## How to play
 
-Choose **Solo Practice** to learn the Facility. For a crew expedition, choose **Host Game**, create a lobby on UDP port `31853`, and share the host’s LAN address and port privately. Guests choose **Join Game** and enter those details.
+Choose **Solo Practice** to practice in any of the three maps. For a crew expedition, choose **Host Game**, create a lobby on UDP port `31853`, pick an environment, and share the host’s LAN address and port privately. Guests choose **Join Game** and enter those details.
 
 | Action | Desktop | Android |
 | --- | --- | --- |
@@ -107,8 +109,8 @@ The post-Android desktop v5 laboratory run measured **2,892.3 ENet B/s per remot
 
 - **v0.8.2 Desktop Preview** introduced standalone Linux and Windows packages.
 - **v0.9.0 Cross-Platform Preview** adds the Android ARM64 build and shared desktop and touch input.
-- **v0.9.1 planned** for multiplayer validation and fixes from device testing.
-- **v1.0.0 planned** as the first stable release after acceptance. Future environments and improvements remain exploratory.
+- **v0.9.1 Playtest Update** opens Containment Facility, Forgotten Bunker, and Hollow Woods in normal multiplayer and Solo Practice, lowers standard lobbies to 2–10 players, and adds desktop installers alongside portable archives.
+- **v1.0.0 planned** as the first stable release after physical Wi-Fi and human multiplayer validation.
 
 [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md).
 

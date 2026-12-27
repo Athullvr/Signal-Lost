@@ -17,7 +17,7 @@
 - **Expedition Menu:** Tap **Menu** (top right)
 - Opening any menu, losing OS focus, or being captured resets active touch inputs and sends a stop intent cleanly.
 
-Current source builds allow **2–10 total players**, including the host. **4–7 are recommended.** Two- and three-player crews use the three-fragment rules and Hunter difficulty of the smallest existing band. A relay supports one operator, and a captured player needs an active teammate to rescue them. Downloadable v0.9.0 packages require four players for standard multiplayer.
+Current builds allow **2–10 total players**, including the host. **4–7 are recommended.** Two- and three-player crews use the three-fragment rules and Hunter difficulty of the smallest existing band. A relay supports one operator, and a captured player needs an active teammate to rescue them.
 
 ## How a Round Works (8:00 Limit)
 
@@ -36,7 +36,7 @@ Current source builds allow **2–10 total players**, including the host. **4–
    - Remaining active teammates retain full control until all survivors extract (`Victory` / `Partial Escape`), no rescuable crew remain (`Defeat`), or the 8-minute clock expires (`Time Expired`).
 
 ## Solo Practice & Multiplayer Flow
-- **Solo Practice:** Select **Solo Practice** on the title screen to launch a 1-player local session on The Containment Facility without editing lobby limits.
+- **Solo Practice:** Select **Solo Practice** on the title screen to launch a 1-player local session and select any of the three maps without editing lobby limits.
 - **Host Game:** Choose **Host Game** → leave `0.0.0.0` (binds LAN Wi-Fi and optional virtual LAN interfaces like Tailscale) and UDP port `31853` → **Create Lobby** → click **Copy** beside the displayed address.
 - **Join Game:** Choose **Join Game** → enter the host's IPv4 address (`192.168.x.x` / `10.x.x.x` on LAN, or `100.x.y.z` on Tailscale) and UDP port `31853` → **Connect**.
-- **Development Maps (`--development`):** Unlocks lobby starts with 1–3 players and enables selecting **The Forgotten Bunker** and **The Hollow Woods** (preselect with `--preview-bunker` or `--preview-woods`).
+- **Preselection & Single-Player Lobby Flag:** Pass `--preview-bunker` or `--preview-woods` to preselect a map cleanly; `--development` lowers the multiplayer lobby minimum from `2` to `1`.
