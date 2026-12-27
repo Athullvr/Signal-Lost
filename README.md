@@ -12,7 +12,7 @@ Signal Lost is a top-down cooperative survival horror game for **2–10 players*
 
 Survival depends on cooperation, awareness, and trust. Every expedition puts the crew in unfamiliar territory with limited light and a threat that reacts to their movements. Exploration, resource management, and shared objectives pull the team forward. Rescuing a crewmate can send it back into danger.
 
-The long-term goal is atmospheric horror that friends can play across platforms, including over a local network without a dedicated server or internet connection. Future updates will use versioned releases and playtest feedback to guide new environments and gameplay improvements. [Read the game vision](docs/GAME_VISION.md).
+The long-term goal is atmospheric horror that friends can play across platforms, including over a local network without a dedicated server or internet connection. Future updates will use versioned releases and playtest feedback to guide new environments and gameplay improvements. [Read the game vision](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/GAME_VISION.md).
 
 - **Atmospheric horror** through darkness, environmental storytelling, spatial audio, and uncertainty.
 - **Cooperative survival** through shared objectives, capture, and rescue.
@@ -28,7 +28,7 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 | **Forgotten Bunker · desktop** | **Hollow Woods · desktop** |
 | ![Forgotten Bunker gameplay](docs/screenshots/phase-08c2-desktop/env_bunker_1280x720.png) | ![Hollow Woods gameplay](docs/screenshots/phase-08c2-desktop/env_woods_1280x720.png) |
 
-[See the full gallery, including the Hunter, lobby, and Android-layout touch controls](docs/screenshots/README.md).
+[See the full gallery, including the Hunter, lobby, and Android-layout touch controls](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/screenshots/README.md).
 
 ## Core gameplay
 
@@ -47,15 +47,15 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 
 ## Platform support and installation
 
-The v0.9.1 Playtest Update packages and both SHA-256 manifests are listed below and in the [desktop installation guide](docs/DESKTOP_INSTALLATION.md).
+Download the [v0.9.1 Playtest Update](https://github.com/Athullvr/Signal-Lost/releases/tag/v0.9.1). Verify packages with the [SHA-256 manifest](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/SHA256SUMS-v0.9.1.txt) or the [desktop installer manifest](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/SHA256SUMS-v0.9.1-native-installers.txt). [Desktop installation and uninstall instructions](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/DESKTOP_INSTALLATION.md).
 
 | Platform | File | Install and launch |
 | --- | --- | --- |
-| Windows x86-64 Installer | `Signal-Lost-v0.9.1-Windows-x86_64-Setup.exe` | Run the per-user installer to add **SIGNAL LOST** to the Start Menu (with an optional Desktop shortcut) and Programs & Features uninstall entry. |
-| Windows x86-64 Portable | `Signal-Lost-v0.9.1-Windows-x86_64.zip` | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
-| Linux x86-64 AppImage | `Signal-Lost-v0.9.1-Linux-x86_64.AppImage` | `chmod +x` and run `--appimage-extract-and-run --install-desktop` to add launcher integration, or run it directly. |
-| Linux x86-64 Portable | `Signal-Lost-v0.9.1-Linux-x86_64.zip` | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
-| Android ARM64 | `Signal-Lost-v0.9.1-Android-arm64-debug.apk` | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](docs/ANDROID_MULTIPLAYER_GUIDE.md). |
+| Windows x86-64 Installer | [`Signal-Lost-v0.9.1-Windows-x86_64-Setup.exe`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Windows-x86_64-Setup.exe) | Run the per-user installer to add **SIGNAL LOST** to the Start Menu (with an optional Desktop shortcut) and Programs & Features uninstall entry. |
+| Windows x86-64 Portable | [`Signal-Lost-v0.9.1-Windows-x86_64.zip`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Windows-x86_64.zip) | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
+| Linux x86-64 AppImage | [`Signal-Lost-v0.9.1-Linux-x86_64.AppImage`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Linux-x86_64.AppImage) | `chmod +x` and run `--appimage-extract-and-run --install-desktop` to add launcher integration, or run it directly. |
+| Linux x86-64 Portable | [`Signal-Lost-v0.9.1-Linux-x86_64.zip`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Linux-x86_64.zip) | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
+| Android ARM64 | [`Signal-Lost-v0.9.1-Android-arm64-debug.apk`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Android-arm64-debug.apk) | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/ANDROID_MULTIPLAYER_GUIDE.md). |
 
 For source setup, see the [developer guide](docs/DEVELOPMENT.md).
 
@@ -71,13 +71,13 @@ Choose **Solo Practice** to practice in any of the three maps. For a crew expedi
 | Flashlight | F | Tap **LAMP** |
 | Expedition menu | Esc | Tap **Menu** |
 
-[Read the full gameplay guide](docs/GAMEPLAY_GUIDE.md).
+[Read the full gameplay guide](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/GAMEPLAY_GUIDE.md).
 
 ## Multiplayer connectivity
 
 The game supports offline direct-IP play on a shared physical Wi-Fi LAN. One player runs an authoritative listen server and plays alongside the crew. Guests connect to that host over ENet UDP. Everyone must use matching wire protocol and generator versions. Use the default settings and the same preview version for ordinary sessions.
 
-Tailscale is an optional, externally managed connection for remote groups. Ordinary LAN play has no Tailscale, internet, or cloud service dependency. [Physical LAN guide](docs/LAN_TEST_GUIDE.md) · [Optional remote setup](docs/REMOTE_MULTIPLAYER_TAILSCALE.md).
+Tailscale is an optional, externally managed connection for remote groups. Ordinary LAN play has no Tailscale, internet, or cloud service dependency. [Physical LAN guide](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/LAN_TEST_GUIDE.md) · [Optional remote setup](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/REMOTE_MULTIPLAYER_TAILSCALE.md).
 
 ## Engineering architecture
 
@@ -91,7 +91,7 @@ flowchart LR
     Guests --> Local["Deterministic map and local presentation"]
 ```
 
-All peers generate the base map from the same seed, configuration, and generator version. Desktop and touch feed shared input. Production v5 suppresses unchanged input between keepalives and uses ENet range coding. Experimental v7 adds compact fixed-point snapshot serialization. Reliable gameplay events and checkpoint recovery keep durable state synchronized separately from replaceable poses. Matched pre- and post-Android comparisons protect desktop rendering. [System architecture](docs/ARCHITECTURE.md) · [Networking](docs/NETWORKING.md).
+All peers generate the base map from the same seed, configuration, and generator version. Desktop and touch feed shared input. Production v5 suppresses unchanged input between keepalives and uses ENet range coding. Experimental v7 adds compact fixed-point snapshot serialization. Reliable gameplay events and checkpoint recovery keep durable state synchronized separately from replaceable poses. Matched pre- and post-Android comparisons protect desktop rendering. [System architecture](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/ARCHITECTURE.md) · [Networking](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/NETWORKING.md).
 
 ## Performance benchmarks
 
@@ -103,7 +103,7 @@ Phase 06F matched **seven-player localhost laboratory** workload, including a pa
 | Lossless v5 | 2,898.9 | Production default |
 | Compact v7 | 1,549.5 | Experimental candidate, 63.5% below v4 |
 
-The post-Android desktop v5 laboratory run measured **2,892.3 ENet B/s per remote client** and **0.0 px** convergence error at seven players. Matched desktop menus were pixel-identical after the viewport fix. The three environment comparisons showed small frame differences from particles. Physical Wi-Fi traffic and airtime remain unmeasured. [Results and limitations](docs/BENCHMARK_RESULTS.md) · [Methodology](docs/BENCHMARK_SPEC.md) · [Visual parity report](docs/reports/phase-08/PHASE_08C2_CLOSURE_REPORT.md).
+The post-Android desktop v5 laboratory run measured **2,892.3 ENet B/s per remote client** and **0.0 px** convergence error at seven players. Matched desktop menus were pixel-identical after the viewport fix. The three environment comparisons showed small frame differences from particles. Physical Wi-Fi traffic and airtime remain unmeasured. [Results and limitations](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/BENCHMARK_RESULTS.md) · [Methodology](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/BENCHMARK_SPEC.md) · [Visual parity report](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/reports/phase-08/PHASE_08C2_CLOSURE_REPORT.md).
 
 ## Version history and roadmap
 
@@ -112,22 +112,22 @@ The post-Android desktop v5 laboratory run measured **2,892.3 ENet B/s per remot
 - **v0.9.1 Playtest Update** opens Containment Facility, Forgotten Bunker, and Hollow Woods in normal multiplayer and Solo Practice, lowers standard lobbies to 2–10 players, and adds desktop installers alongside portable archives.
 - **v1.0.0 planned** as the first stable release after physical Wi-Fi and human multiplayer validation.
 
-[Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md).
+[Changelog](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/CHANGELOG.md) · [Roadmap](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/ROADMAP.md).
 
 ## Developers and contributors
 
-Developer and playtester credits will be listed separately as names and roles are verified and approved. [Contributor and credit guidance](docs/CONTRIBUTING.md).
+Developer and playtester credits will be listed separately as names and roles are verified and approved. [Contributor and credit guidance](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/CONTRIBUTING.md).
 
 ## Validation status and documentation
 
 | Area | Current evidence |
 | --- | --- |
-| Linux | Standalone runtime verified |
+| Linux | Two exported instances started a normal two-player expedition. Omarchy launcher verified. |
 | Windows | Export verified. Native runtime pending |
 | Android | APK export and debug signature verified. Physical runtime pending |
 | Desktop presentation | Visual parity verified under matched conditions |
 | Multiplayer laboratory | Localhost validation complete, including seven simultaneous peers |
-| Remote Tailscale multiplayer | Pending |
+| Human multiplayer and remote Tailscale | Pending |
 | Physical offline Wi-Fi | Pending, including the seven-player acceptance run |
 
-[Documentation index](docs/README.md) · [Technical report](docs/TECHNICAL_REPORT.md) · [Historical reports](docs/reports/README.md).
+[Documentation index](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/README.md) · [Technical report](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/TECHNICAL_REPORT.md) · [Historical reports](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/reports/README.md).
