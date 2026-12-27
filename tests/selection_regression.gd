@@ -111,6 +111,7 @@ func _run() -> void:
 	for id: int in panel.states:
 		var text: String = panel.states[id].text.to_lower()
 		_check("preview" not in text and "awaiting" not in text and "unavailable" not in text, "no preview/unavailable label on card %d" % id)
+		_check("2–10 players · 4–7 recommended" in text, "small-session range on card %d" % id)
 	panel.show_state(Environments.Id.WOODS, false, false)
 	_check(panel.cards[2].button_pressed and panel.cards[0].disabled and panel.cards[1].disabled and panel.cards[2].disabled, "guest cards are read-only")
 	panel.show_state(Environments.Id.BUNKER, true, false)

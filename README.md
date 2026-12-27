@@ -47,7 +47,7 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 
 ## Platform support and installation
 
-The **v0.9.1 Playtest Update** builds are staged in `build/dist/` with [SHA256SUMS-v0.9.1.txt](build/dist/SHA256SUMS-v0.9.1.txt) awaiting release approval (prior `v0.9.0` assets remain preserved alongside them). [Desktop installation and uninstall instructions](docs/DESKTOP_INSTALLATION.md).
+The v0.9.1 Playtest Update packages and both SHA-256 manifests are listed below and in the [desktop installation guide](docs/DESKTOP_INSTALLATION.md).
 
 | Platform | File | Install and launch |
 | --- | --- | --- |

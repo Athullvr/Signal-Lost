@@ -65,7 +65,7 @@ LAUNCHING:
     --compact-snapshots   Enable Compact v7 snapshots (all peers must pass it)
     --reference           Use Reference v4 uncompressed protocol
     --lan-telemetry       Save round network telemetry to writable user://lan-telemetry/
-    --development         Allow 1-3 player starts & unlock Bunker/Woods previews
+    --development         Allow host-only starts for development
 
 CONTROLS:
   WASD / Arrows   Move
@@ -76,7 +76,7 @@ CONTROLS:
 
 MODES:
   Solo Practice   Click "Solo Practice" on main menu for instant 1-player exploration.
-  Host Game       Keep listen address 0.0.0.0 and UDP port 31853, click Create Lobby, then Copy address.
+  Host Game       Start with 2–10 total players (4–7 recommended). Keep listen address 0.0.0.0 and UDP port 31853, click Create Lobby, then Copy address.
   Join Game       Enter Host LAN IPv4 (192.168.x.x / 10.x.x.x) or Tailscale IPv4 (100.x.y.z), port 31853.
 
 All multiplayer uses direct peer-to-peer ENet UDP on port 31853 with zero internet or cloud dependency.
