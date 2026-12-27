@@ -8,8 +8,8 @@ Play **SIGNAL LOST** on Android phones (`arm64-v8a`) alongside Linux and Windows
 
 ## 1. Installing the Android APK (`Signal-Lost-v0.9.1-Android-arm64-debug.apk`)
 
-- **Built APK (`arm64-v8a`, `minSdk 24`, `targetSdk 36`, `versionCode 91`):** `build/dist/Signal-Lost-v0.9.1-Android-arm64-debug.apk` (`30,068,302 B`, v2/v3 debug-signed; checksums in `build/dist/SHA256SUMS-v0.9.1.txt`; rebuildable safely via `bash tools/build_android_apk.sh`).
-- **SHA-256:** `6c1829dccaa1fdabe9e8da23ffa06fc1c6d3da9bc6ad7803658860a6def7ec22`
+- **Built APK (`arm64-v8a`, `minSdk 24`, `targetSdk 36`, `versionCode 91`):** `build/dist/Signal-Lost-v0.9.1-Android-arm64-debug.apk` (`30,043,223 B`, v2/v3 debug-signed; checksums in `build/dist/SHA256SUMS-v0.9.1.txt`; rebuildable safely via `bash tools/build_android_apk.sh`).
+- **SHA-256:** `4e8669555107594b62fda6afb7db025805b846f584e9332e79dd21e964ddb141`
 - No root access, Godot install, Python, or Node.js is needed on your phone.
 
 ### Option A: USB Installation via ADB (Recommended)
