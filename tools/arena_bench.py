@@ -162,6 +162,13 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                       door_open_ms=1500, door_close_ms=6000, blackout_duration_ms=1200)
     if getattr(args, "defer_extraction", False):
         config["defer_extraction"] = True
+    if getattr(args, "measure_through_expiry", False):
+        config.update(active_ms=480000, measure_through_expiry=True,
+                      keep_host_alive=getattr(args, "keep_host_alive", False))
+    if getattr(args, "audit_intervals", False):
+        config["audit_intervals"] = True
+    if getattr(args, "movement_probe", False):
+        config["movement_probe"] = True
     config_path = logs / "config.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n")
     cpu = next((line.partition(":")[2].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
@@ -196,14 +203,16 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
                 result["udp_fault"] = {"profile": fault_profile, "seed": args.seed,
                                        "activation": "all active, then wall-clock warmup"}
                 proxy = stack.enter_context(UdpFaultProxy(
-                    args.port, players - 1, fault_profile, args.seed, args.warmup, args.duration))
+                    args.port, players - 1, fault_profile, args.seed, args.warmup, args.duration,
+                    track_session=getattr(args, "track_proxy_session", False)))
                 config["guest_ports"] = proxy.ports
                 config_path.write_text(json.dumps(config, indent=2) + "\n")
 
             def start(slot):
                 shown = (slot == 0 and args.render_host) or (slot == 1 and args.render_guest)
                 display = [] if shown else ["--headless"]
-                command = [engine, *display, "--path", str(ROOT), "--log-file",
+                project_path = [] if getattr(args, "exported", False) else ["--path", str(ROOT)]
+                command = [engine, *display, *project_path, "--log-file",
                            str(logs / f"peer-{slot}.engine.log"), "--",
                            f"{args.world}-bench", str(config_path), str(slot), str(logs)]
                 return launch(stack, command, logs, f"peer-{slot}")
@@ -217,6 +226,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
             (logs / "start").touch()
             wait_for(peers, lambda: all(f"ARENA started roster={players}\n" in text(logs, slot)
                                         for slot in peers), 8, "authoritative spawning")
+            if config.get("keep_host_alive") and "AUDIT extended host immunity" not in text(logs, 0):
+                raise ValueError("staged endurance host protection marker missing")
             if proxy is not None:
                 proxy.arm()
             result["checks"][stage] = "passed"
@@ -327,6 +338,8 @@ def run_once(args, engine, version, revision, dirty, players, repeat):
     finally:
         if proxy is not None:
             result["udp_fault"].update(per_guest=proxy.stats, error=proxy.error)
+            if proxy.session_stats is not None:
+                result["udp_fault"]["whole_run_per_guest"] = proxy.session_stats
             if proxy.error is not None:
                 result["errors"].append("UDP relay: " + proxy.error)
         (logs / "result.json").write_text(json.dumps(result, indent=2) + "\n")

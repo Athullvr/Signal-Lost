@@ -209,9 +209,12 @@ func leave(reason := "Disconnected.", failed := false) -> void:
 	changed.emit()
 	session_ended.emit(reason)
 
+func minimum_players() -> int:
+	return 1 if development else 2
+
 func can_start() -> bool:
 	return hosting and not playing and round_state.phase == RoundState.Phase.LOBBY and _pending.is_empty() \
-		and roster.size() >= (1 if development else 4) and roster.size() <= Protocol.CAPACITY
+		and roster.size() >= minimum_players() and roster.size() <= Protocol.CAPACITY
 
 func environment_id() -> int:
 	return int(world.config.theme) if world != null else _selected_environment

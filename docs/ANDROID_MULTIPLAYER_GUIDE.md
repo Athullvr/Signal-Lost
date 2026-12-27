@@ -6,10 +6,10 @@ Play **SIGNAL LOST** on Android phones (`arm64-v8a`) alongside Linux and Windows
 
 ---
 
-## 1. Installing the Android APK (`Signal-Lost-v0.9.0-Android-arm64-debug.apk`)
+## 1. Installing the Android APK (`Signal-Lost-v0.9.1-Android-arm64-debug.apk`)
 
-- **Built APK (`arm64-v8a`, `minSdk 24`, `targetSdk 36`, `versionCode 90`):** `build/dist/Signal-Lost-v0.9.0-Android-arm64-debug.apk` (`30,064,206 B`, v2/v3 debug-signed; checksums in `build/dist/SHA256SUMS-v0.9.0.txt`; rebuildable safely via `bash tools/build_android_apk.sh`).
-- **SHA-256:** `6e5350c5b791d9ad4a0af8e29c244e699cf2653ec01fc3457f150ace5febb001`
+- **Built APK (`arm64-v8a`, `minSdk 24`, `targetSdk 36`, `versionCode 91`):** `build/dist/Signal-Lost-v0.9.1-Android-arm64-debug.apk` (`30,068,302 B`, v2/v3 debug-signed; checksums in `build/dist/SHA256SUMS-v0.9.1.txt`; rebuildable safely via `bash tools/build_android_apk.sh`).
+- **SHA-256:** `6c1829dccaa1fdabe9e8da23ffa06fc1c6d3da9bc6ad7803658860a6def7ec22`
 - No root access, Godot install, Python, or Node.js is needed on your phone.
 
 ### Option A: USB Installation via ADB (Recommended)
@@ -17,11 +17,11 @@ Play **SIGNAL LOST** on Android phones (`arm64-v8a`) alongside Linux and Windows
 2. Connect the phone over USB and accept the debugging prompt.
 3. Install from the development host:
    ```sh
-   ~/Android/Sdk/platform-tools/adb install -r build/dist/Signal-Lost-v0.9.0-Android-arm64-debug.apk
+   ~/Android/Sdk/platform-tools/adb install -r build/dist/Signal-Lost-v0.9.1-Android-arm64-debug.apk
    ```
 
 ### Option B: Direct APK Sideloading
-1. Copy `build/dist/Signal-Lost-v0.9.0-Android-arm64-debug.apk` to the phone (USB storage or local transfer).
+1. Copy `build/dist/Signal-Lost-v0.9.1-Android-arm64-debug.apk` to the phone (USB storage or local transfer).
 2. Tap the `.apk` file in your Android file manager and allow **Install unknown apps** for that file manager when prompted.
 
 ---
@@ -45,8 +45,8 @@ Because the current local hardware setup has **one Linux laptop** and **multiple
    ```
    Locate your Wi-Fi adapter (e.g. `wlp0s20f3` → `192.168.x.x`).
 2. **Start the Linux Host:**
-   - Standard 4–10 player session: extract `Signal-Lost-v0.9.0-Linux-x86_64.zip` and run `./signal-lost.x86_64 -- --lan-telemetry`.
-   - Testing with 2–3 total devices: run `./signal-lost.x86_64 -- --development --lan-telemetry` (allows starting a lobby with `< 4` players; note this also exposes dev preview cards on the host).
+   - Standard 2–10 player session (recommended 4–7): extract `Signal-Lost-v0.9.1-Linux-x86_64.zip` (or run the AppImage) and launch `./signal-lost.x86_64 -- --lan-telemetry`.
+   - Testing solo in a multiplayer lobby (`1` player minimum): run `./signal-lost.x86_64 -- --development --lan-telemetry`.
    - Choose **Host Game** → leave listen address `0.0.0.0` and UDP port `31853` → **Create Lobby**.
 3. **Join from Each Android Phone:**
    - Launch **SIGNAL LOST** (landscape orientation).

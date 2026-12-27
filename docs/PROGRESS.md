@@ -286,3 +286,39 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Confirmed the GitHub discrepancy directly. The default `master` has no root README. The development branch has the earlier README and documentation consolidation. The current showcase and hygiene edits are local and unstaged.
 - Published the product presentation to the working tree, indexed historical evidence, and isolated local-only material. Checked the existing v0.9.0 checksums, Markdown targets, Godot startup, Python tests, and MCP status. Graphical recording remains deferred because neither display driver was available.
 - Feature development is frozen. Next, run Phase 07B with the [remote multiplayer guide](REMOTE_MULTIPLAYER_TAILSCALE.md), then Phase 07C with the [offline LAN guide](LAN_TEST_GUIDE.md) and seven simultaneous players. Keep lossless v5 as the production default. [Closure report](reports/phase-08/PHASE_08D1_CLOSURE_REPORT.md).
+
+## Phase 07A.2 single-machine audit · stopped at user request
+
+- Completed all nine matched rendered-host trials at 6, 7 and 10 players. The seven-player v4/v5/v7 comparison was 4,249.5 / 2,811.5 / 1,551.8 B/s of combined ENet traffic per remote client on localhost.
+- One seven-player v7 run reached 480.016 seconds with 1,458.6 ENet B/s per remote client, no unexpected disconnects, and an agreed Time Expired outcome. The six-player full-round pair and seven-player v5 endurance remain incomplete. The active retry and queued work were stopped.
+- Retain v5 and use the v0.9.0 packages for Phase 07B human remote testing, followed by Phase 07C physical offline Wi-Fi. [Network endurance audit](reports/phase-07/PHASE_07A2_NETWORK_ENDURANCE_AUDIT.md).
+
+## v0.9.0 desktop installers · prepared for approval
+
+- Built an x86-64 AppImage and a per-user Windows Setup installer from the verified v0.9.0 ZIP payloads. AppImage uses the official icon and standard XDG launcher integration. NSIS 3.11 built the Windows installer with Start Menu integration, an optional desktop shortcut, and a per-user uninstall entry.
+- Installed the Linux launcher on Omarchy and opened a mapped Signal Lost window from the desktop entry. Verified Linux install and uninstall in a temporary home with spaces in its path. Both installer checksums passed, and the extracted game binaries matched the original ZIP members byte-for-byte. Native Windows runtime remains pending.
+- The three additional assets are in `build/dist/` and await approval. Existing public downloads and the Android APK were preserved. The next action is to publish the new assets only after the owner approves them. [Desktop installation guide](DESKTOP_INSTALLATION.md).
+
+## Two- and three-player multiplayer · source validation
+
+- Lowered the standard lobby minimum to two total players and kept the development and Solo Practice minimum at one. Recommend 4–7 players. The change uses the existing smallest map, objective and Hunter difficulty band and leaves the wire protocol, tick rates and transport defaults intact.
+- Tested 100 deterministic seeds per roster size and environment across Facility, Bunker and Woods. All 600 layouts had reachable objectives and extraction, three fragments and a two-pad relay. Standard two- and three-player ENet lobbies completed staged rounds on all three maps with matching digests, movement and collision convergence, shortcut synchronization, capture and rescue in both host and guest roles, extraction and agreed Victory. The fixture staged positions and Hunter encounters. Natural human difficulty and physical desktop/Android multiplayer remain unvalidated. The Android shared-input regression passed and ADB found no attached device.
+- Existing v0.9.0 ZIPs, APK and desktop installers passed checksum checks. They still use the four-player standard minimum. Evidence is retained locally under `benchmarks/results/small-session/`. Keep the pending installer publication separate from this source change.
+
+## v0.9.1 Playtest Update · public all-map release prepared for approval (2026-12-27)
+
+- **Public availability of all three maps (`gameplay/environment_registry.gd`, `ui/screens/environment_select.gd`, `ui/main.gd`):** Enabled `released = true` for **The Containment Facility**, **The Forgotten Bunker**, and **The Hollow Woods**, removed `preview` / `awaiting acceptance` gating labels from map selection cards, and allowed `--preview-bunker` / `--preview-woods` preselection in normal play without requiring `--development`. No sequential progression or unlock rules exist; any map is independently selectable by hosts in normal multiplayer (`2–10` players) and Solo Practice (`1` player).
+- **Updated release packaging (`0.9.1`, Android `versionCode 91`):** Built all five distribution artifacts under `build/dist/` while preserving existing `v0.9.0` assets intact:
+  - `Signal-Lost-v0.9.1-Windows-x86_64-Setup.exe` (`29,021,805 B`, NSIS `setup` payload inspected with `7z`) & `Signal-Lost-v0.9.1-Windows-x86_64.zip` (`39,409,926 B`)
+  - `Signal-Lost-v0.9.1-Linux-x86_64.AppImage` (`28,047,864 B`, verified isolated `--install-desktop`, `desktop-file-validate`, headless boot, and `--uninstall-desktop`) & `Signal-Lost-v0.9.1-Linux-x86_64.zip` (`29,850,746 B`)
+  - `Signal-Lost-v0.9.1-Android-arm64-debug.apk` (`30,068,302 B`, `versionCode=91`, `apksigner` v2/v3 verified)
+  - Updated checksum manifests (`SHA256SUMS-v0.9.1.txt`, `SHA256SUMS-v0.9.1-native-installers.txt`) and `tools/build_native_installers.sh` / `tools/packaging/windows.nsi`.
+- **Verification:** Ran all 17 Godot regression suites, 12/12 Python unit tests, 4-peer ENet environment-switching rounds (`Facility → Bunker → Woods → Facility`, `--force-recovery`) on both Lossless `v5` and Compact `v7`, and standalone exported `build/linux/v0.9.1/stage/signal-lost.x86_64` 4-peer ENet rounds (`v5`) across all three environments (`0.0 px` convergence error, all 7 checks passed on each map). Kept **Lossless v5** as default and **Compact v7** experimental; `McpBridge` absent from `project.godot`; Markdown relative link check passed (`0` broken).
+- **Pending & approval gate:** Physical multi-device 802.11 Wi-Fi validation, human multiplayer playtesting across all three maps, native Windows execution, and physical Android device runs remain pending. Packages await explicit user approval before committing, pushing, or publishing releases.
+
+## v0.9.1 publication verification
+
+- Corrected all map cards to show 2–10 players and recommend 4–7. Re-exported all platforms and archived the earlier v0.9.1 candidates. Removed development test workloads from the public export presets while retaining the source benchmark entry point.
+- Enumerated and ran all 18 on-disk Godot regression suites and 12 Python tests. All passed. The earlier 17-suite summary does not enumerate its run, so the omitted suite cannot be identified from that record. The current run includes the small-roster generation and lobby checks, actor/landmark coverage, and Android shared-input coverage.
+- Both final exported Linux instances joined a standard two-player expedition on loopback through the graphical UI without development flags. The host alone was blocked. Both peers reached the active round. The installed v0.9.1 AppImage launched graphically through the Omarchy application entry.
+- The desktop PCKs and Android export contain identical session, map selection, and main entry bytecode. Both native installers contain the audited desktop payloads. APK signature, checksums, and distribution exclusions were verified. Evidence remains under the ignored `benchmarks/results/v0.9.1-release/` directory. Physical Wi-Fi, human multiplayer, native Windows runtime, and physical Android validation remain pending.

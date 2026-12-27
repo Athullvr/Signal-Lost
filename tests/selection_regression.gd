@@ -82,23 +82,40 @@ func _run() -> void:
 	host.free()
 	guest.free()
 
-	# Production gates.
+	# Normal production & Solo Practice availability across all three maps.
 	var production := _fixture(true, false)
-	_check(production.select_environment(Environments.Id.FACILITY), "Facility available in production")
-	for id: int in [Environments.Id.BUNKER, Environments.Id.WOODS]:
-		_check(not production.select_environment(id) and not Environments.profile(id).released, "gated %d" % id)
+	var normal_guest := _fixture(false, false)
+	for id: int in [Environments.Id.FACILITY, Environments.Id.BUNKER, Environments.Id.WOODS]:
+		_check(Environments.profile(id).released and Environments.allows(id), "released %d" % id)
+		production.messages.clear()
+		_check(production.select_environment(id), "available in normal mode %d" % id)
+		if id != Environments.DEFAULT:
+			normal_guest._handle_control_message(1, production.messages[0][1])
+		else:
+			normal_guest._selected_environment = Environments.DEFAULT
+		_check(normal_guest.environment_id() == id, "normal client receives %d" % id)
+	# Solo Practice (1 player, development=false) can also pick any environment.
+	production.development = true
+	production.roster = {1: "Solo"}
+	for id: int in [Environments.Id.FACILITY, Environments.Id.BUNKER, Environments.Id.WOODS]:
+		_check(production.select_environment(id), "Solo Practice can pick %d" % id)
+	normal_guest.free()
 	production.free()
 
 	var main := Main.instantiate()
 	root.add_child(main)
 	var panel = main._interface.environment_select
-	_check(panel.cards.size() == 3 and not main.session.allow_environment_previews, "three cards, previews closed")
+	_check(panel.cards.size() == 3, "three map cards present")
 	panel.show_state(Environments.DEFAULT, true, false)
-	_check(not panel.cards[0].disabled and panel.cards[1].disabled and panel.cards[2].disabled, "production cards")
-	panel.show_state(Environments.Id.WOODS, false, true)
-	_check(panel.cards[2].button_pressed and panel.cards[0].disabled and panel.cards[2].disabled, "guest cards are read-only")
-	panel.show_state(Environments.Id.BUNKER, true, true)
-	_check(panel.cards[1].button_pressed and not panel.cards[2].disabled, "development host can pick any")
+	_check(not panel.cards[0].disabled and not panel.cards[1].disabled and not panel.cards[2].disabled, "all three cards selectable in normal play")
+	for id: int in panel.states:
+		var text: String = panel.states[id].text.to_lower()
+		_check("preview" not in text and "awaiting" not in text and "unavailable" not in text, "no preview/unavailable label on card %d" % id)
+		_check("2–10 players · 4–7 recommended" in text, "small-session range on card %d" % id)
+	panel.show_state(Environments.Id.WOODS, false, false)
+	_check(panel.cards[2].button_pressed and panel.cards[0].disabled and panel.cards[1].disabled and panel.cards[2].disabled, "guest cards are read-only")
+	panel.show_state(Environments.Id.BUNKER, true, false)
+	_check(panel.cards[1].button_pressed and not panel.cards[2].disabled, "host can pick Bunker or Woods cleanly")
 	_check(not main._audio.has_audio() and main._view._laboratory._atlas == null, "headless stays isolated")
 	main.free()
 	print("SELECTION passed=%d failed=%d" % [_passed, _failed])

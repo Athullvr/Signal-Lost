@@ -1,6 +1,23 @@
 # Changelog
 
-All notable changes in **SIGNAL LOST** cross-platform previews are documented below. Product versions (`v0.8.2`, `v0.9.0`) identify release packages and APK `versionName`/`versionCode`; ENet wire protocols (`v4` reference, `v5` lossless default, `v7` compact candidate) remain unchanged.
+All notable changes in **SIGNAL LOST** cross-platform previews are documented below. Product versions (`v0.8.2`, `v0.9.0`, `v0.9.1`) identify release packages and APK `versionName`/`versionCode`; ENet wire protocols (`v4` reference, `v5` lossless default, `v7` compact candidate) remain unchanged.
+
+---
+
+## [0.9.1] — Playtest Update (2026-12-27)
+
+### Changed
+- **All Three Environments Publicly Selectable (`gameplay/environment_registry.gd`, `ui/screens/environment_select.gd`, `ui/main.gd`):** Enabled **The Containment Facility**, **The Forgotten Bunker**, and **The Hollow Woods** for independent selection in normal multiplayer (`2–10` players) and Solo Practice, removing `preview` / `awaiting acceptance` gating labels while preserving each map's assets, procedural generation, audio, and authoritative gameplay. Preselection flags (`--preview-bunker`, `--preview-woods`) also work outside `--development`.
+- **Smaller Crew Lobby Support (`2–10` Players):** Packaged builds now include the lowered two-player standard lobby minimum alongside Solo Practice (`1` player) and `--development` (`1` player minimum).
+- **Desktop Native Installers + Cross-Platform Distribution (`build/dist/`):** Added `Signal-Lost-v0.9.1-Windows-x86_64-Setup.exe` (`29,021,805 B`), `Signal-Lost-v0.9.1-Linux-x86_64.AppImage` (`28,047,864 B` with `--install-desktop` / `--uninstall-desktop` XDG launcher integration), `Signal-Lost-v0.9.1-Windows-x86_64.zip` (`39,409,926 B`), `Signal-Lost-v0.9.1-Linux-x86_64.zip` (`29,850,746 B`), and `Signal-Lost-v0.9.1-Android-arm64-debug.apk` (`30,068,302 B`, `versionCode 91`), verified with `SHA256SUMS-v0.9.1.txt` while preserving existing `v0.9.0` assets intact.
+
+### Fixed
+- **Release Tooling Versioning (`tools/build_native_installers.sh`, `tools/packaging/windows.nsi`):** Parameterized native installer builds from `project.godot` `config/version` and appended installer SHA-256 digests cleanly to the version's manifest.
+
+### Known Limitations & Pending Validation
+- **Physical multi-device 802.11 Wi-Fi & human playtesting:** Field playtesting across independent physical devices, including the 7-player Wi-Fi run and human evaluation of all three maps, remains pending.
+- **Windows & Android physical hardware execution:** Windows x86_64 NSIS installer and ZIP payloads and Android `arm64-v8a` APK manifest/signatures (`apksigner` v2/v3, `aapt2`) are verified, while native Windows execution and physical Android device runs remain pending.
+- **Protocol default:** **Lossless v5** remains default; **Compact v7** remains the experimental candidate.
 
 ---
 

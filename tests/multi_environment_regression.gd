@@ -36,16 +36,17 @@ func _run() -> void:
 	settings = Maze.defaults(4)
 	settings.theme = 999
 	_check(not Maze.valid_config(settings), "invalid theme rejected")
-	_check(Environments.allows(Environments.Id.FACILITY) and not Environments.allows(Environments.Id.BUNKER)
-		and Environments.allows(Environments.Id.BUNKER, true), "profile release gate")
+	_check(Environments.allows(Environments.Id.FACILITY) and Environments.allows(Environments.Id.BUNKER)
+		and Environments.allows(Environments.Id.WOODS), "all three environments publicly enabled")
 	_check(Maze.generate(0, Maze.VERSION, Maze.defaults(4)).digest() ==
 		"c5a5639d76847700fdb40efa6a41fc6b917126614840f24d30660386c6ea2a14", "Facility frozen digest")
 	var facility := Presentation.profile(Environments.Id.FACILITY)
 	_check(ResourceLoader.exists(facility.atlas, "Texture2D") and ResourceLoader.exists(facility.landmarks, "Texture2D")
 		and ResourceLoader.exists(facility.ambient_loop, "AudioStream"), "Facility local presentation assets registered")
 	_check(ResourceLoader.exists(Presentation.profile(Environments.Id.WOODS).atlas, "Texture2D")
-		and not Environments.profile(Environments.Id.WOODS).released, "Woods bank present, still gated")
+		and Environments.profile(Environments.Id.WOODS).released, "Woods bank present and released")
 	_test_generation()
+	_test_small_rosters()
 	_test_wire()
 	var scene := Main.instantiate()
 	root.add_child(scene)
@@ -82,6 +83,22 @@ func _test_generation() -> void:
 			_check(probe != null and probe.tiles != lab.tiles and probe.digest() != lab.digest(), "layout differs from Facility")
 		print("PREVIEW id=%d layouts=340 doors=%d single_pad_relays=%d" % [id, doors, single_relays])
 
+func _test_small_rosters() -> void:
+	for players: int in [2, 3]:
+		for id: int in [Environments.Id.FACILITY, Environments.Id.BUNKER, Environments.Id.WOODS]:
+			for seed: int in [0, 9, 42, 2026, Maze.MAX_SEED]:
+				var label := "environment %d, %d players, seed %d" % [id, players, seed]
+				var config := Maze.defaults(players, id)
+				var map: Maze = Maze.generate(seed, Maze.VERSION, config)
+				var repeat: Maze = Maze.generate(seed, Maze.VERSION, config)
+				_check(map != null and repeat != null and map.valid_layout() and map.spawns.size() == players
+					and map.digest() == repeat.digest(), "deterministic small session: " + label)
+				if map == null:
+					continue
+				var descriptor := SignalRound.build_descriptor(map)
+				_check(SignalRound.validate_descriptor(map, descriptor) and descriptor.required == 3
+					and descriptor.stations.back().is_relay, "three fragments and cooperative relay: " + label)
+
 func _fixture(hosting: bool, preview: bool) -> LocalSession:
 	var node := LocalSession.new()
 	node.complete_mode = true
@@ -108,9 +125,15 @@ func _test_wire() -> void:
 			"environment reuses v4 world config slot")
 		print("INIT environment=%d players=4 serialized_bytes=%d" % [id, var_to_bytes(init).size()])
 		normal._accept_world(init)
-		_check((normal.world != null) == (id == Environments.DEFAULT), "unreleased environment rejected by normal guest")
-		if id != Environments.DEFAULT:
-			_check("Unsupported environment" in str(normal.messages[0][1][3]), "explicit unavailable environment reason")
+		_check(normal.world != null and normal.world.digest() == host.world.digest() and normal.environment_id() == id,
+			"normal guest reconstructs host-selected environment %d" % id)
+		var invalid := init.duplicate(true)
+		invalid[4]["theme"] = 999
+		var invalid_guest := _fixture(false, false)
+		invalid_guest._accept_world(invalid)
+		_check(invalid_guest.world == null and "Unsupported environment" in str(invalid_guest.messages[0][1][3]),
+			"invalid environment id rejected cleanly")
+		invalid_guest.free()
 		guest._accept_world(init)
 		_check(guest.world != null and guest.world.digest() == host.world.digest() and guest.environment_id() == id,
 			"guest reconstructs host-selected digest")

@@ -68,9 +68,9 @@ func show_state(selected: int, host: bool, previews: bool) -> void:
 		card.modulate = Color.WHITE if chosen or (host and available) else Color(1, 1, 1, 0.55)
 		card.add_theme_stylebox_override("disabled", Industrial.panel(
 			Color("#332B20") if chosen else Color("#111617"), Industrial.AMBER if chosen else Industrial.EDGE, 4 if chosen else 2))
-		var note := "4–10 players"
+		var note := "2–10 players · 4–7 recommended"
 		if not released:
-			note += "  ·  preview" if available else "  ·  awaiting acceptance"
+			note += "  ·  unavailable" if not available else ""
 		if chosen:
 			note = "● SELECTED  ·  " + note
 		states[id].text = note

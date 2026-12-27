@@ -10,7 +10,7 @@ from contextlib import ExitStack
 
 
 class UdpFaultProxy:
-    def __init__(self, host_port, guests, profile, seed, warmup, duration):
+    def __init__(self, host_port, guests, profile, seed, warmup, duration, *, track_session=False):
         self.host = ("127.0.0.1", host_port)
         self.profile = profile
         self.warmup = warmup
@@ -24,6 +24,7 @@ class UdpFaultProxy:
         self.ports = []
         self.stats = []
         self.error = None
+        self.session_stats = [] if track_session else None
         try:
             for slot in range(1, guests + 1):
                 peer = self.stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_DGRAM))
@@ -35,8 +36,12 @@ class UdpFaultProxy:
                     for way in ("up", "down")
                 }
                 self.stats.append(counters)
+                session = None
+                if self.session_stats is not None:
+                    session = {way: {"datagrams": 0, "bytes": 0} for way in counters}
+                    self.session_stats.append(session)
                 self.selector.register(peer, selectors.EVENT_READ, {
-                    "guest": None, "counters": counters,
+                    "guest": None, "counters": counters, "session": session,
                     "rng": {way: random.Random(seed + 2 * slot + index)
                             for index, way in enumerate(("up", "down"))},
                 })
@@ -84,6 +89,10 @@ class UdpFaultProxy:
             way, dest = "up", self.host
         if dest is None:
             return
+        if link["session"] is not None:
+            session = link["session"][way]
+            session["datagrams"] += 1
+            session["bytes"] += len(data)
         elapsed = time.monotonic() - self.started if self.started is not None else -1
         if 0 <= elapsed < self.duration:
             counters = link["counters"][way]

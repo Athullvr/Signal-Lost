@@ -2,7 +2,7 @@ extends Node
 
 const Session = preload("res://networking/session.gd")
 const ArenaView = preload("res://ui/arena_view.gd")
-const Workload = preload("res://tests/arena_workload.gd")
+const BENCHMARK_SCRIPT := "res://tests/arena_workload.gd"
 
 @onready var session: Session = $Session
 
@@ -51,7 +51,12 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_apply_host_pacing)
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty() and args[0] in ["arena-bench", "procedural-bench", "hunter-bench", "complete-bench"]:
-		var workload := Workload.new()
+		if not ResourceLoader.exists(BENCHMARK_SCRIPT, "GDScript"):
+			printerr("Benchmark workloads require the source project.")
+			get_tree().quit(1)
+			return
+		var script := load(BENCHMARK_SCRIPT) as GDScript
+		var workload: Node = script.new()
 		workload.session = session
 		workload.arguments = args
 		if DisplayServer.get_name() != "headless":
@@ -97,8 +102,8 @@ func _ready() -> void:
 		preview = Session.Environments.Id.BUNKER
 	elif args.has("--preview-woods"):
 		preview = Session.Environments.Id.WOODS
-	if preview >= 0 and cli.development:
-		# The preview flags only preselect; the host can still choose another card.
+	if preview >= 0:
+		# CLI flags preselect an environment; the host can still choose another card.
 		var pending := {"apply": true}
 		session.changed.connect(func():
 			if not session.hosting:

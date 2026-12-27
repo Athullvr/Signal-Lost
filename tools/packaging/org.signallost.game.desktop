@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Signal Lost
+Comment=Cooperative survival horror
+Exec=signal-lost
+Icon=org.signallost.game
+Terminal=false
+Categories=Game;ActionGame;

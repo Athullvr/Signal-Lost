@@ -42,7 +42,7 @@ Sprint footsteps, machinery, and selected interactions emit host-side noise with
 
 All themes use the same seeded, versioned grid rules. Place distinct starts, tasks, holding points, and extraction on reachable cells. Mark candidate dynamic doors and route switches at generation time. Before committing a change, check authoritative positions and a trial grid for paths from every active player to the remaining task interaction cells, relevant captive holding points, and extraction. Reject occupied closures and any mutation that removes required routes. Only the host commits revisions.
 
-Choose difficulty at round start from the locked roster. Start with three, four, and five tasks for 4–5, 6–7, and 8–10 players respectively. Increase hunter hearing and shorten the minimum time between blackout opportunities modestly across those bands. Keep rescue timings constant initially. Validate that the eight-minute clock allows realistic completion at each band.
+Choose difficulty at round start from the locked roster. Start with three, four, and five tasks for 2–5, 6–7, and 8–10 players respectively. Increase hunter hearing and shorten the minimum time between blackout opportunities modestly across those bands. Keep rescue timings constant initially. Validate that the eight-minute clock allows realistic completion at each band.
 
 Phase 04A makes the laboratory playable with placeholder geometry. A three-second countdown precedes the eight-minute exploration round. Expiry ends the round and the host can return the connected roster to the lobby. The marked exit and generated objective, hiding and hunter sites are placement candidates for later gameplay. The bunker and forest have reserved presentation entries.
 

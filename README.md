@@ -57,7 +57,7 @@ Download the [v0.9.1 Playtest Update](https://github.com/Athullvr/Signal-Lost/re
 | Linux x86-64 Portable | [`Signal-Lost-v0.9.1-Linux-x86_64.zip`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Linux-x86_64.zip) | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
 | Android ARM64 | [`Signal-Lost-v0.9.1-Android-arm64-debug.apk`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.1/Signal-Lost-v0.9.1-Android-arm64-debug.apk) | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/ANDROID_MULTIPLAYER_GUIDE.md). |
 
-For source setup, see the [developer guide](https://github.com/Athullvr/Signal-Lost/blob/v0.9.1/docs/DEVELOPMENT.md).
+For source setup, see the [developer guide](docs/DEVELOPMENT.md).
 
 ## How to play
 
