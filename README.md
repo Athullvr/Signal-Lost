@@ -47,13 +47,13 @@ The long-term goal is atmospheric horror that friends can play across platforms,
 
 ## Platform support and installation
 
-The preview packages and SHA-256 manifest are in the development checkout’s local `build/dist/`. Public release downloads are pending. Use the matching package if you received an authorized copy from the project owner.
+Download the [v0.9.0 Cross-Platform Preview](https://github.com/Athullvr/Signal-Lost/releases/tag/v0.9.0) and the original [SHA-256 manifest](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.0/SHA256SUMS-v0.9.0.txt). The manifest also lists the desktop binaries inside the ZIPs.
 
 | Platform | File | Install and launch |
 | --- | --- | --- |
-| Windows x86-64 | `Signal-Lost-v0.9.0-Windows-x86_64.zip` | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
-| Linux x86-64 | `Signal-Lost-v0.9.0-Linux-x86_64.zip` | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
-| Android ARM64 | `Signal-Lost-v0.9.0-Android-arm64-debug.apk` | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](docs/ANDROID_MULTIPLAYER_GUIDE.md). |
+| Windows x86-64 | [`Signal-Lost-v0.9.0-Windows-x86_64.zip`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.0/Signal-Lost-v0.9.0-Windows-x86_64.zip) | Extract the whole ZIP. Keep `signal-lost.exe` and `signal-lost.pck` together and launch the EXE. |
+| Linux x86-64 | [`Signal-Lost-v0.9.0-Linux-x86_64.zip`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.0/Signal-Lost-v0.9.0-Linux-x86_64.zip) | Extract the ZIP, then run `./signal-lost.x86_64` from the extracted directory. |
+| Android ARM64 | [`Signal-Lost-v0.9.0-Android-arm64-debug.apk`](https://github.com/Athullvr/Signal-Lost/releases/download/v0.9.0/Signal-Lost-v0.9.0-Android-arm64-debug.apk) | Sideload the debug-signed APK using `adb install -r <apk>` or allow installation from the trusted app opening the APK. [Android setup and testing guide](docs/ANDROID_MULTIPLAYER_GUIDE.md). |
 
 For source setup, see the [developer guide](docs/DEVELOPMENT.md).
 
