@@ -189,9 +189,24 @@ static func redact_text(raw: String) -> String:
 	var re_win := RegEx.new()
 	re_win.compile("[A-Za-z]:\\\\Users\\\\[^\\\\\\s]+")
 	out = re_win.sub(out, "C:\\\\Users\\\\<user>", true)
-	# Redact IPv4 literals unless explicitly requested via include_endpoint.
+	# Redact SL1- connection codes (which encode IP + port).
+	var re_sl := RegEx.new()
+	re_sl.compile("(?i)\\bSL\\d+-[A-Z0-9-]+\\b")
+	out = re_sl.sub(out, "<code-redacted>", true)
+	# Redact credentials/tokens (Bearer, tskey-, password=, token=).
+	var re_tok := RegEx.new()
+	re_tok.compile("(?i)(Bearer\\s+[A-Za-z0-9._-]+|tskey-[A-Za-z0-9-]+|(?:password|token|secret|auth|key)\\s*[:=]\\s*\\S+)")
+	out = re_tok.sub(out, "<secret-redacted>", true)
+	# Redact bracketed IPv6[:port] and unbracketed IPv6 literals.
+	var re_v6b := RegEx.new()
+	re_v6b.compile("\\[[0-9A-Fa-f:]+\\](?::\\d{1,5})?")
+	out = re_v6b.sub(out, "<ip-redacted>", true)
+	var re_v6 := RegEx.new()
+	re_v6.compile("(?<![A-Za-z0-9:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?::\\d{1,5})?(?![A-Za-z0-9:])")
+	out = re_v6.sub(out, "<ip-redacted>", true)
+	# Redact IPv4[:port] literals unless explicitly requested via include_endpoint.
 	var re_ip := RegEx.new()
-	re_ip.compile("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
+	re_ip.compile("\\b(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\\b")
 	out = re_ip.sub(out, "<ip-redacted>", true)
 	return out
 

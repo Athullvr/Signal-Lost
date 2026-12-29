@@ -66,6 +66,20 @@ func _test_taxonomy_guidance_and_redaction() -> void:
 	var report_with_ep := ConnectionDiagnostics.format_report(raw_diag, "0.9.1", 5, {}, true, "192.168.1.44:31853")
 	_check("Optional Endpoint: 192.168.1.44:31853" in report_with_ep, "optional endpoint included only when requested")
 
+	# Phase 11C follow-up: IPv6, SL1 codes, and tokens/credentials redaction
+	var priv_diag := ConnectionDiagnostics.build(
+		ConnectionDiagnostics.Stage.FAILED,
+		ConnectionDiagnostics.Category.TRANSPORT_INIT_FAILED,
+		"Failed [2001:db8::1]:31853 and fe80::1 via SL1-AEA4-BKAB-JJ6H-QRUG token=abc123 tskey-auth-xyz",
+		false,
+		150,
+		"Bearer my_secret_jwt password=hunter2"
+	)
+	var priv_report := ConnectionDiagnostics.format_report(priv_diag, "0.9.1", 5)
+	_check(not ("2001:db8" in priv_report) and not ("fe80::1" in priv_report), "IPv6 addresses redacted")
+	_check(not ("SL1-AEA4" in priv_report), "SL1 connection codes redacted")
+	_check(not ("abc123" in priv_report) and not ("tskey-auth-xyz" in priv_report) and not ("my_secret_jwt" in priv_report) and not ("hunter2" in priv_report), "credentials and tokens redacted")
+
 func _test_failure_paths_retries_and_ipv6() -> void:
 	var h1_node := Node.new()
 	h1_node.name = "Host1"
