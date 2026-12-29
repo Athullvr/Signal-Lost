@@ -50,7 +50,7 @@ Because the current local hardware setup has **one Linux laptop** and **multiple
    - Choose **Host Game** → leave listen address `0.0.0.0` and UDP port `31853` → **Create Lobby**.
 3. **Join from Each Android Phone:**
    - Launch **SIGNAL LOST** (landscape orientation).
-   - Tap **Join Game**: same-subnet lobbies appear automatically under **Nearby Expeditions** (allow `UDP 31854` on the host alongside `UDP 31853`). Tap **Join**, or paste the host's `IP:port` or `SL1-` connection code under **Manual Connection** if L2 broadcasts are filtered.
+   - Tap **Join Game**: same-subnet lobbies appear automatically under **Nearby Expeditions** (allow `UDP 31854` on the host alongside `UDP 31853`). Tap **Join**, or paste the host's `IP:port` or `SL1-` connection code under **Manual Connection** if L2 broadcasts are filtered. If a connection fails, tap **Troubleshooting Details** or **Copy Diagnostics** for redacted stage/category details.
    - *(Optional long-distance play)* Install Tailscale on Android and enter the host's Tailscale `100.x.y.z:31853` or virtual LAN `SL1-` code under **Manual Connection** (`REMOTE_MULTIPLAYER_TAILSCALE.md`).
 
 ### Protocol Compatibility (`v5` Default vs `v7` Matched Candidate)

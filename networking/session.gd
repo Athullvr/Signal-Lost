@@ -16,6 +16,7 @@ const Protocol = preload("res://networking/protocol.gd")
 const Telemetry = preload("res://networking/telemetry.gd")
 const LanDiscovery = preload("res://networking/lan_discovery.gd")
 const Endpoint = preload("res://networking/endpoint.gd")
+const ConnectionDiagnostics = preload("res://networking/connection_diagnostics.gd")
 # RPC channels 1-3 (input, snapshot, control) plus SceneMultiplayer's two system channels.
 const GAME_CHANNELS := 3
 const ENET_CHANNELS := GAME_CHANNELS + 2
@@ -90,6 +91,14 @@ var discovery_enabled := false
 var discovery: LanDiscovery = LanDiscovery.new()
 var _host_port := 31853
 var _host_loopback := false
+var connection_stage := ConnectionDiagnostics.Stage.IDLE
+var last_diagnostic := {}
+var _connect_started_ms := 0
+var _host_bind_address := ""
+var _host_bind_ok := false
+var _join_is_tailscale := false
+var _last_iface_poll_ms := 0
+var _iface_snapshot := PackedStringArray()
 
 var _map_digest := ""
 var _awaiting_map := {}
@@ -108,9 +117,30 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_connected)
 	multiplayer.connection_failed.connect(func():
 		if peer != null:
-			leave("Connection failed. Check the address, port, and whether the lobby is open or full.", true))
+			var elapsed := Time.get_ticks_msec() - _connect_started_ms if _connect_started_ms > 0 else 0
+			last_diagnostic = ConnectionDiagnostics.build(
+				ConnectionDiagnostics.Stage.FAILED,
+				ConnectionDiagnostics.Category.TRANSPORT_INIT_FAILED,
+				"Connection failed before lobby handshake completed.",
+				false,
+				elapsed,
+				"enet_connection_failed",
+				"",
+				_join_is_tailscale
+			)
+			connection_stage = ConnectionDiagnostics.Stage.FAILED
+			leave("Connection failed before lobby handshake completed.", true))
 	multiplayer.server_disconnected.connect(func():
 		if peer != null:
+			last_diagnostic = ConnectionDiagnostics.build(
+				ConnectionDiagnostics.Stage.FAILED,
+				ConnectionDiagnostics.Category.UNEXPECTED_DISCONNECT,
+				"Host disconnected.",
+				true,
+				0,
+				"server_disconnected"
+			)
+			connection_stage = ConnectionDiagnostics.Stage.FAILED
 			leave("Host disconnected.", true))
 	multiplayer.peer_connected.connect(_peer_connected)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
@@ -128,7 +158,18 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 	# inbound bandwidth (5 B/s), not as a channel limit. channel_limit() sets the limit.
 	var error := next.create_server(port, Protocol.CAPACITY - 1)
 	if error != OK:
-		_error("Cannot host on %s:%d (%s). Check the bind address or choose a free port." % [bind_address, port, error_string(error)])
+		var msg := "Cannot host on %s:%d (%s). Check the bind address or choose a free port." % [bind_address, port, error_string(error)]
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		_host_bind_ok = false
+		last_diagnostic = ConnectionDiagnostics.build(
+			ConnectionDiagnostics.Stage.FAILED,
+			ConnectionDiagnostics.Category.HOST_BIND_FAILED,
+			msg,
+			true,
+			0,
+			"create_server -> %s" % error_string(error)
+		)
+		_error(msg)
 		return false
 	next.host.channel_limit(ENET_CHANNELS)
 	_reset()
@@ -140,36 +181,79 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 	local_id = 1
 	roster[1] = player_name.strip_edges()
 	_host_port = port
+	_host_bind_address = bind_address
+	_host_bind_ok = true
 	_host_loopback = bind_address.begins_with("127.") or bind_address == "::1"
+	_iface_snapshot = IP.get_local_addresses()
+	connection_stage = ConnectionDiagnostics.Stage.CONNECTED
+	last_diagnostic = {}
 	status = "Hosting on UDP port %d." % port
 	peer = next
 	multiplayer.multiplayer_peer = peer
 	if discovery_enabled and not allow_small and not _host_loopback:
 		discovery.enabled = true
-		discovery.start_host(_discovery_metadata())
+		if not discovery.start_host(_discovery_metadata()) and not discovery.host_error().is_empty():
+			last_diagnostic = ConnectionDiagnostics.build(
+				ConnectionDiagnostics.Stage.CONNECTED,
+				ConnectionDiagnostics.Category.DISCOVERY_BIND_FAILED,
+				discovery.host_error(),
+				true,
+				0,
+				"discovery_bind(%d)" % discovery.discovery_port
+			)
 	changed.emit()
 	return true
 
 func join_endpoint(player_name: String, raw_endpoint: String, default_port := 31853, separate_port := -1) -> bool:
+	connection_stage = ConnectionDiagnostics.Stage.VALIDATING_ENDPOINT
 	var parsed := Endpoint.parse(raw_endpoint, default_port, separate_port)
 	if not parsed.ok:
-		_error(str(parsed.error))
+		var err := str(parsed.error)
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		last_diagnostic = ConnectionDiagnostics.build(
+			ConnectionDiagnostics.Stage.FAILED,
+			ConnectionDiagnostics.classify_parser_error(err),
+			err,
+			true,
+			0,
+			"endpoint_parse"
+		)
+		_error(err)
 		return false
 	return join_game(player_name, str(parsed.ip), int(parsed.port))
 
 func join_game(player_name: String, address: String, port: int) -> bool:
-	if peer != null or not _valid_settings(player_name, address, port):
+	if peer != null:
+		return false
+	connection_stage = ConnectionDiagnostics.Stage.VALIDATING_ENDPOINT
+	if not _valid_settings(player_name, address, port):
 		return false
 	discovery.stop_scan()
 	var next := ENetMultiplayerPeer.new()
+	var started_ms := Time.get_ticks_msec()
 	var error := next.create_client(address, port, GAME_CHANNELS)
 	if error != OK:
-		_error("Cannot connect to %s:%d (%s)." % [address, port, error_string(error)])
+		var msg := "Cannot connect to %s:%d (%s)." % [address, port, error_string(error)]
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		last_diagnostic = ConnectionDiagnostics.build(
+			ConnectionDiagnostics.Stage.FAILED,
+			ConnectionDiagnostics.Category.TRANSPORT_INIT_FAILED,
+			msg,
+			true,
+			Time.get_ticks_msec() - started_ms,
+			"create_client -> %s" % error_string(error)
+		)
+		_error(msg)
 		return false
 	if enet_compression and complete_mode:
 		next.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	_reset()
 	_name = player_name.strip_edges()
+	_connect_started_ms = started_ms
+	_join_is_tailscale = address.begins_with("100.")
+	_iface_snapshot = IP.get_local_addresses()
+	connection_stage = ConnectionDiagnostics.Stage.CONNECTING_TRANSPORT
+	last_diagnostic = {}
 	status = "Connecting to %s:%d…" % [address, port]
 	_join_deadline = Time.get_ticks_msec() + 6000
 	peer = next
@@ -189,13 +273,22 @@ func _valid_settings(player_name: String, address: String, port: int) -> bool:
 	var clean_name := player_name.strip_edges()
 	var clean_addr := address.strip_edges()
 	if not valid_name(clean_name):
-		_error("Enter a 1–24 character player name, an IP address, and a port from 1 to 65535.")
+		var msg := "Enter a 1–24 character player name, an IP address, and a port from 1 to 65535."
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		last_diagnostic = ConnectionDiagnostics.build(ConnectionDiagnostics.Stage.FAILED, ConnectionDiagnostics.Category.INVALID_ENDPOINT, msg, true)
+		_error(msg)
 		return false
 	if not clean_addr.is_valid_ip_address():
-		_error("Enter a valid host IP address (IPv4/IPv6, e.g. 192.168.1.24) and UDP port 1 to 65535.")
+		var msg := "Enter a valid host IP address (IPv4/IPv6, e.g. 192.168.1.24) and UDP port 1 to 65535."
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		last_diagnostic = ConnectionDiagnostics.build(ConnectionDiagnostics.Stage.FAILED, ConnectionDiagnostics.Category.INVALID_ENDPOINT, msg, true)
+		_error(msg)
 		return false
 	if port < 1 or port > 65535:
-		_error("Enter a 1–24 character name, an IP address, and a UDP port from 1 to 65535.")
+		var msg := "Enter a 1–24 character name, an IP address, and a UDP port from 1 to 65535."
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		last_diagnostic = ConnectionDiagnostics.build(ConnectionDiagnostics.Stage.FAILED, ConnectionDiagnostics.Category.INVALID_ENDPOINT, msg, true)
+		_error(msg)
 		return false
 	return true
 
@@ -219,10 +312,24 @@ func _reset() -> void:
 	local_id = 0
 	_revision = 0
 	_join_deadline = 0
+	_host_bind_ok = false
+	_host_bind_address = ""
 
 func leave(reason := "Disconnected.", failed := false) -> void:
 	if failed:
 		telemetry.errors.append(reason)
+	elif reason == "Connection canceled.":
+		connection_stage = ConnectionDiagnostics.Stage.CANCELLED
+		last_diagnostic = ConnectionDiagnostics.build(
+			ConnectionDiagnostics.Stage.CANCELLED,
+			ConnectionDiagnostics.Category.USER_CANCELLED,
+			reason,
+			true,
+			Time.get_ticks_msec() - _connect_started_ms if _connect_started_ms > 0 else 0
+		)
+	else:
+		connection_stage = ConnectionDiagnostics.Stage.IDLE
+		last_diagnostic = {}
 	discovery.shutdown()
 	var old := peer
 	peer = null
@@ -230,6 +337,7 @@ func leave(reason := "Disconnected.", failed := false) -> void:
 		multiplayer.multiplayer_peer = null
 		old.close()
 	_reset()
+	_connect_started_ms = 0
 	status = reason
 	changed.emit()
 	session_ended.emit(reason)
@@ -561,8 +669,34 @@ func _process(_delta: float) -> void:
 	if peer == null:
 		return
 	if not admitted and now >= _join_deadline:
+		var elapsed := now - _connect_started_ms if _connect_started_ms > 0 else 6000
+		last_diagnostic = ConnectionDiagnostics.build(
+			ConnectionDiagnostics.Stage.FAILED,
+			ConnectionDiagnostics.Category.CONNECTION_TIMEOUT,
+			"Join timed out — no reply from host within 6 s.",
+			false,
+			elapsed,
+			"join_deadline_expired",
+			"",
+			_join_is_tailscale
+		)
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
 		leave("Join timed out — no reply from host. Confirm the host IP, UDP port, lobby state, or firewall rules.", true)
 		return
+	if now - _last_iface_poll_ms >= 2000 and (hosting or not admitted):
+		_last_iface_poll_ms = now
+		var current_ifaces := IP.get_local_addresses()
+		if not _iface_snapshot.is_empty() and current_ifaces != _iface_snapshot:
+			_iface_snapshot = current_ifaces
+			last_diagnostic = ConnectionDiagnostics.build(
+				connection_stage,
+				ConnectionDiagnostics.Category.INTERFACE_CHANGED,
+				"Local network interfaces changed.",
+				true,
+				0,
+				"ip_list_changed"
+			)
+			changed.emit()
 	if hosting:
 		_advance_round(now)
 		for id in _pending.keys():
@@ -884,7 +1018,13 @@ func _wire_version() -> int:
 
 func _connected() -> void:
 	local_id = multiplayer.get_unique_id()
+	connection_stage = ConnectionDiagnostics.Stage.NEGOTIATING_COMPATIBILITY
+	status = "Negotiating compatibility…"
+	changed.emit()
 	_send_control(1, ["hello", _wire_version(), _name])
+	connection_stage = ConnectionDiagnostics.Stage.WAITING_ADMISSION
+	status = "Waiting for lobby admission…"
+	changed.emit()
 
 func _peer_connected(id: int) -> void:
 	if hosting:
@@ -980,7 +1120,17 @@ func _handle_control_message(sender: int, message: Array) -> void:
 	elif not arena_mode and message[0] == "phase":
 		_accept_phase(message)
 	elif message[0] == "reject" and message.size() == 2:
-		leave(str(message[1]), true)
+		var reason := str(message[1])
+		connection_stage = ConnectionDiagnostics.Stage.FAILED
+		last_diagnostic = ConnectionDiagnostics.build(
+			ConnectionDiagnostics.Stage.FAILED,
+			ConnectionDiagnostics.classify_rejection(reason),
+			reason,
+			true,
+			Time.get_ticks_msec() - _connect_started_ms if _connect_started_ms > 0 else 0,
+			"host_reject"
+		)
+		leave(reason, true)
 	elif message[0] == "state" and message.size() == 9 and int(message[1]) > _revision:
 		_revision = message[1]
 		if arena_mode:
@@ -993,9 +1143,12 @@ func _handle_control_message(sender: int, message: Array) -> void:
 		input_hz = message[8]
 		Engine.physics_ticks_per_second = simulation_hz
 		admitted = roster.has(local_id)
+		if admitted:
+			connection_stage = ConnectionDiagnostics.Stage.CONNECTED
+			last_diagnostic = {}
 		if arena_mode:
 			status = "Arena running." if playing else "Joined lobby."
-		elif status.begins_with("Connecting"):
+		elif status.begins_with("Connecting") or status.begins_with("Negotiating") or status.begins_with("Waiting"):
 			status = "Joined lobby."
 		changed.emit()
 		if not _pending_complete_checkpoint.is_empty():
@@ -1269,3 +1422,25 @@ func _discovery_metadata() -> Dictionary:
 		"capacity": Protocol.CAPACITY,
 		"state": state,
 	}
+
+func host_diagnostics() -> Dictionary:
+	return {
+		"port": _host_port,
+		"bind_address": _host_bind_address,
+		"bind_ok": _host_bind_ok,
+		"loopback": _host_loopback,
+		"discovery_active": discovery.host_active(),
+		"discovery_error": discovery.host_error(),
+		"lobby_state": "In Round" if (playing or round_state.phase != RoundState.Phase.LOBBY) else ("Full" if roster.size() >= Protocol.CAPACITY else "Open"),
+	}
+
+func export_diagnostics(include_endpoint := false, optional_endpoint := "") -> String:
+	var diag := last_diagnostic if not last_diagnostic.is_empty() else ConnectionDiagnostics.build(
+		connection_stage,
+		ConnectionDiagnostics.Category.NONE,
+		status,
+		true
+	)
+	var ver := str(ProjectSettings.get_setting("application/config/version", "0.9.1"))
+	var h_info := host_diagnostics() if hosting else {}
+	return ConnectionDiagnostics.format_report(diag, ver, _wire_version(), h_info, include_endpoint, optional_endpoint)

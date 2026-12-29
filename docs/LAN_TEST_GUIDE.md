@@ -157,6 +157,7 @@ Run **blind** A/B comparisons between **v5** and **v7** without telling friends 
 3. Start a normal multiplayer lobby on the host (`Host Game` -> `Create Lobby`; not Solo Practice). The lobby displays **Copy Address** (`IP:31853`), **Copy Code** (`SL1-...`), and **Copy Virtual Code** if a virtual LAN (`100.64.0.0/10`) interface is active.
 4. Open `Join Game` on the Android or Windows guest and confirm the host appears under **Nearby Expeditions** within `<= 2 s` with accurate host name, map, and player count.
 5. Test joining both via one-click **Nearby Expeditions** and by pasting the `SL1-` connection code or `IP:port` under **Manual Connection**. Note: manual IP / `SL1-` codes help if an AP filters L2 broadcasts while allowing unicast; full AP client isolation blocks all peer-to-peer Wi-Fi traffic.
+6. If any join or host step fails, open **Troubleshooting Details** or click **Copy Diagnostics** (which redacts IPs and user paths by default) and attach the output with your `lan-*.json` telemetry.
 
 ### Environment Acceptance (Physical LAN Playtest)
 Play a complete round to extraction and restart on each publicly selectable map:

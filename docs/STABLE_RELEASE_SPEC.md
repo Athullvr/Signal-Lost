@@ -17,8 +17,8 @@ This specification defines the mandatory, measurable acceptance gates for promot
 
 ### Gate A — Connectivity & Onboarding (Phase 11)
 - [ ] **Automatic LAN Discovery:** Same-subnet hosts appear automatically in the Join browser within `<= 2.0 s` without manual IP entry.
-- [ ] **Endpoint & Code Entry:** Join screen accepts `IPv4`, `[IPv6]`, `IP:port`, and shareable room/connection codes with clear inline validation.
-- [ ] **Firewall & Socket Diagnostics:** Host lobby detects local bind failures and surfaces actionable OS/firewall port (`UDP 31853`) guidance; Join timeout distinguishes unreachable hosts, protocol mismatches, full lobbies, and active rounds.
+- [x] **Endpoint & Code Entry (`Phase 11B`):** Join screen accepts `IPv4`, `[IPv6]`, `IP:port`, and shareable `SL1-` connection codes with inline validation (`40/40` checks).
+- [x] **Firewall & Socket Diagnostics (`Phase 11C`, Linux/localhost verified; Windows/Android hardware pending):** Host lobby reports actual socket bind/discovery state and supported methods; Join lifecycle surfaces progress, Retry/Cancel, redacted **Copy Diagnostics**, and contextual Linux/Windows/Android/Tailscale guidance (`33/33` checks).
 - [ ] **Zero-Cost Remote Option:** UPnP port mapping (when supported by router) and/or documented zero-cost Tailscale workflow verified across external networks.
 
 ### Gate B — Networking & Reliability (Phase 12)

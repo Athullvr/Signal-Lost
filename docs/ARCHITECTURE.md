@@ -27,6 +27,7 @@ Begin with discrete intent and full compact snapshots. Use one replaceable packe
 | Recovery | Reliable ordered | Rate-limited full durable state, current map overlay, and the event, map, and host-tick watermarks for that state |
 | LAN discovery (`UDP 31854`) | Unreliable request / unicast reply | Independent `LanDiscovery` (`SLDR`/`SLDA`, RFC1918/local-only, global + per-IP rate limit) client probe + host lobby metadata (disabled in headless benchmarks and Solo Practice) |
 | Endpoint & connection codes | Local UI / `Endpoint` helper | Offline parser for `IPv4`, `IPv4:port`, `[IPv6]:port`, Tailscale, and reversible `SL1-` Base32 + CRC-16 codes (no network traffic, NAT traversal, or auth) |
+| Connection diagnostics | `ConnectionDiagnostics` + `Session` | Structured connection stages (`Validating` -> `Connected`/`Failed`/`Cancelled`), 14-category taxonomy, confirmed vs uncertain timeout separation, Linux/Windows/Android/Tailscale guidance, and privacy-redacted local clipboard export |
 
 Stamp critical client commands with per-peer IDs and current round ID. Apply authoritative events once using a round-scoped monotonic event sequence. Use stable entity and task IDs. Reject stale rounds, invalid senders, unsupported versions, out-of-range values, and malformed or oversized payloads. Rate-limit commands and recovery requests. Keep frequently replaced packets small and measure actual packet size and packet rate.
 

@@ -10,6 +10,7 @@ const TouchControls = preload("res://ui/screens/touch_controls.gd")
 const PlayerInput = preload("res://ui/player_input.gd")
 const LanDiscovery = preload("res://networking/lan_discovery.gd")
 const Endpoint = preload("res://networking/endpoint.gd")
+const ConnectionDiagnostics = preload("res://networking/connection_diagnostics.gd")
 const BACKDROP := "res://assets/ui/lab-backdrop.png"
 const PREFS := "user://display.cfg"
 
@@ -48,6 +49,19 @@ var _host_submit: Button
 var _join_submit: Button
 var _host_status: Label
 var _join_status: Label
+var _join_progress: Label
+var _join_diag_panel: VBoxContainer
+var _join_retry_btn: Button
+var _join_cancel_btn: Button
+var _join_details_btn: Button
+var _join_details_label: Label
+var _join_diag_copy_hint: Label
+var _host_diag_panel: VBoxContainer
+var _host_details_btn: Button
+var _host_details_label: Label
+var _host_diag_summary: Label
+var _lobby_details_btn: Button
+var _lobby_details_label: Label
 var _discovery_status: Label
 var _discovery_list: VBoxContainer
 var _join_refresh: Button
@@ -419,7 +433,33 @@ func _build_connection(host: bool) -> void:
 	port_field.max_length = 5
 	port_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	var notice := _text(body, "", 15, Industrial.AMBER)
+	var progress: Label = null
+	if not host:
+		progress = _text(body, "", 13, Industrial.GREEN)
+		progress.visible = false
+		_join_progress = progress
 	var submit := _button(body, "Create Lobby" if host else "Connect", func(): _submit(host))
+	if not host:
+		var act_row := HBoxContainer.new()
+		act_row.add_theme_constant_override("separation", 8)
+		_join_retry_btn = Button.new()
+		_join_retry_btn.text = "Retry"
+		_join_retry_btn.custom_minimum_size = Vector2(96, 36)
+		_join_retry_btn.visible = false
+		_join_retry_btn.pressed.connect(func(): _submit(false))
+		act_row.add_child(_join_retry_btn)
+		_join_cancel_btn = Button.new()
+		_join_cancel_btn.text = "Cancel"
+		_join_cancel_btn.custom_minimum_size = Vector2(96, 36)
+		_join_cancel_btn.visible = false
+		_join_cancel_btn.pressed.connect(func():
+			if session.peer != null and not session.admitted:
+				session.leave("Connection canceled."))
+		act_row.add_child(_join_cancel_btn)
+		body.add_child(act_row)
+		_join_diag_panel = _build_diag_panel(body, false)
+	else:
+		_host_diag_panel = _build_diag_panel(body, true)
 	_button(body, "Back / Cancel", _back)
 	_focus[key] = name_field
 	port_field.text_submitted.connect(func(_value): _submit(host))
@@ -474,14 +514,14 @@ func _submit(host: bool) -> void:
 			session.join_game(_join_name.text, _join_ip.text.strip_edges(), port)
 			return
 		var parsed := Endpoint.parse(_join_ip.text, port, port if _join_port_edited else -1)
-		if not parsed.ok:
-			session._error(str(parsed.error))
-			return
-		endpoint = str(parsed.ip)
-		port = int(parsed.port)
-		_join_port.text = str(port)
-		_join_port_edited = false
-		session.join_game(_join_name.text, endpoint, port)
+		if parsed.ok:
+			endpoint = str(parsed.ip)
+			port = int(parsed.port)
+			_join_port.text = str(port)
+			_join_port_edited = false
+			session.join_game(_join_name.text, endpoint, port)
+		else:
+			session.join_endpoint(_join_name.text, _join_ip.text, port, port if _join_port_edited else -1)
 
 static func is_tailscale_ip(ip: String) -> bool:
 	var parts := ip.split(".")
@@ -609,6 +649,28 @@ func _build_lobby() -> void:
 	_protocol_badge.mouse_filter = Control.MOUSE_FILTER_PASS
 	_protocol_badge.gui_input.connect(_on_protocol_badge_input)
 	_lobby_status = _text(body, "", 14, Industrial.MUTED)
+	_host_diag_summary = _text(body, "", 12, Industrial.MUTED)
+	_host_diag_summary.visible = false
+	var lobby_diag_row := HBoxContainer.new()
+	lobby_diag_row.add_theme_constant_override("separation", 8)
+	var lobby_copy_diag := Button.new()
+	lobby_copy_diag.text = "Copy Diagnostics"
+	lobby_copy_diag.custom_minimum_size = Vector2(146, 32)
+	lobby_copy_diag.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		DisplayServer.clipboard_set(session.export_diagnostics(false))
+		_copy_hint.text = "Copied redacted diagnostics to clipboard.")
+	lobby_diag_row.add_child(lobby_copy_diag)
+	_lobby_details_btn = Button.new()
+	_lobby_details_btn.text = "Troubleshooting Details"
+	_lobby_details_btn.custom_minimum_size = Vector2(180, 32)
+	_lobby_details_btn.pressed.connect(func():
+		_lobby_details_label.visible = not _lobby_details_label.visible)
+	lobby_diag_row.add_child(_lobby_details_btn)
+	body.add_child(lobby_diag_row)
+	_lobby_details_label = _text(body, "", 12, Industrial.MUTED)
+	_lobby_details_label.visible = false
 	_start_hint = _text(body, "", 14, Industrial.AMBER)
 	start_button = _button(body, "Start Expedition", func(): session.start_game())
 	_button(body, "How to Play", _open_how_to_play)
@@ -873,6 +935,7 @@ func refresh() -> void:
 	_join_status.text = session.status if route == "join" and has_status else ""
 	_host_status.visible = not _host_status.text.is_empty()
 	_join_status.visible = not _join_status.text.is_empty()
+	_update_connect_diagnostics()
 	_host_submit.disabled = session.peer != null
 	_join_submit.disabled = session.peer != null
 	start_button.visible = session.hosting
@@ -976,6 +1039,23 @@ func _update_lobby(minimum: int) -> void:
 	_protocol_badge.text = session.protocol_label()
 	if session.hosting and _host_loopback:
 		_lobby_status.text = "Solo Practice / loopback only · this device" if session.development else "Loopback only · this device"
+	if _host_diag_summary != null:
+		if session.hosting:
+			var hd := session.host_diagnostics()
+			var disc_str := "LAN Discovery UDP %d active" % session.discovery.discovery_port if bool(hd.discovery_active) else (
+				"LAN Discovery inactive (%s)" % str(hd.discovery_error) if not str(hd.discovery_error).is_empty() else "LAN Discovery disabled"
+			)
+			var methods := "Loopback only" if _host_loopback else "LAN Discovery, Connection Code, Direct IP%s" % (", Virtual LAN" if _tailscale_row.visible else "")
+			_host_diag_summary.text = "Bind %s:%d · %s · Status: %s\nMethods: %s" % [
+				str(hd.bind_address), int(hd.port), disc_str, str(hd.lobby_state), methods
+			]
+			_host_diag_summary.visible = true
+			if _lobby_details_label != null:
+				_lobby_details_label.text = "\n".join(ConnectionDiagnostics.platform_guidance(OS.get_name(), _tailscale_row.visible))
+		else:
+			_host_diag_summary.visible = false
+			if _lobby_details_label != null:
+				_lobby_details_label.visible = false
 	_clear_rows(_roster)
 	_roster_scroll.custom_minimum_size.y = clampi(session.roster.size() * 25, 50, 150)
 	var ids := session.roster.keys()
@@ -1106,3 +1186,80 @@ func _join_discovered(entry: Dictionary) -> void:
 	endpoint = ip
 	port = game_port
 	session.join_game(player_name, ip, game_port)
+
+func _build_diag_panel(parent: Control, host: bool) -> VBoxContainer:
+	var panel := VBoxContainer.new()
+	panel.add_theme_constant_override("separation", 6)
+	panel.visible = false
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	var copy_diag := Button.new()
+	copy_diag.text = "Copy Diagnostics"
+	copy_diag.custom_minimum_size = Vector2(146, 34)
+	var details_btn := Button.new()
+	details_btn.text = "Troubleshooting Details"
+	details_btn.custom_minimum_size = Vector2(180, 34)
+	var details_lbl := _text(panel, "", 12, Industrial.MUTED)
+	details_lbl.visible = false
+	var copy_hint := _text(panel, "", 12, Industrial.GREEN)
+	copy_hint.visible = false
+	copy_diag.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		DisplayServer.clipboard_set(session.export_diagnostics(false))
+		copy_hint.text = "Copied redacted diagnostics to clipboard."
+		copy_hint.visible = true)
+	details_btn.pressed.connect(func():
+		details_lbl.visible = not details_lbl.visible)
+	btn_row.add_child(copy_diag)
+	btn_row.add_child(details_btn)
+	panel.add_child(btn_row)
+	parent.add_child(panel)
+	if host:
+		_host_details_btn = details_btn
+		_host_details_label = details_lbl
+	else:
+		_join_details_btn = details_btn
+		_join_details_label = details_lbl
+		_join_diag_copy_hint = copy_hint
+	return panel
+
+func _update_connect_diagnostics() -> void:
+	var diag := session.last_diagnostic
+	var has_diag := not diag.is_empty() and int(diag.get("category", 0)) != ConnectionDiagnostics.Category.NONE
+	if _join_progress != null:
+		var connecting := route == "join" and session.peer != null and not session.admitted
+		_join_progress.visible = connecting
+		if connecting:
+			_join_progress.text = ConnectionDiagnostics.stage_label(session.connection_stage)
+	if _join_cancel_btn != null:
+		_join_cancel_btn.visible = route == "join" and session.peer != null and not session.admitted
+	if _join_retry_btn != null:
+		var failed_join := route == "join" and session.peer == null and has_diag and int(diag.get("stage", 0)) == ConnectionDiagnostics.Stage.FAILED
+		_join_retry_btn.visible = failed_join
+	if _join_diag_panel != null:
+		var show_join_diag := route == "join" and session.peer == null and has_diag
+		_join_diag_panel.visible = show_join_diag
+		if show_join_diag and _join_details_label != null:
+			_join_details_label.text = _format_diag_details(diag)
+	if _host_diag_panel != null:
+		var show_host_diag := route == "host" and session.peer == null and has_diag
+		_host_diag_panel.visible = show_host_diag
+		if show_host_diag and _host_details_label != null:
+			_host_details_label.text = _format_diag_details(diag)
+
+static func _format_diag_details(diag: Dictionary) -> String:
+	var lines := PackedStringArray([
+		"Stage: %s | Category: %s | Confirmed: %s" % [
+			str(diag.get("stage_label", "")),
+			str(diag.get("category_name", "")),
+			"yes" if bool(diag.get("confirmed", false)) else "uncertain",
+		]
+	])
+	for c in diag.get("causes", []):
+		lines.append("• Cause: %s" % str(c))
+	for a in diag.get("actions", []):
+		lines.append("• Action: %s" % str(a))
+	for g in diag.get("guidance", []):
+		lines.append("• %s" % str(g))
+	return "\n".join(lines)
