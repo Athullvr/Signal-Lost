@@ -322,3 +322,23 @@ Run independent manual graphical gameplay, including a lost-target chase, concur
 - Enumerated and ran all 18 on-disk Godot regression suites and 12 Python tests. All passed. The earlier 17-suite summary does not enumerate its run, so the omitted suite cannot be identified from that record. The current run includes the small-roster generation and lobby checks, actor/landmark coverage, and Android shared-input coverage.
 - Both final exported Linux instances joined a standard two-player expedition on loopback through the graphical UI without development flags. The host alone was blocked. Both peers reached the active round. The installed v0.9.1 AppImage launched graphically through the Omarchy application entry.
 - The desktop PCKs and Android export contain identical session, map selection, and main entry bytecode. Both native installers contain the audited desktop payloads. APK signature, checksums, and distribution exclusions were verified. Evidence remains under the ignored `benchmarks/results/v0.9.1-release/` directory. Physical Wi-Fi, human multiplayer, native Windows runtime, and physical Android validation remain pending.
+
+## Phase 10 — Production Readiness Audit (`v0.9.1` -> `v1.0.0`) (2026-12-30)
+
+- **Baseline verified:** Audited `master` (`2613ed6b8c41a590a36266a25f1f28b15d9ffc01`), confirming clean working tree and `0` runtime source diffs against published tag `v0.9.1` (`f3a39044f080b589aa2a7ee4f9123e5c27ee42ff`).
+- **Deliverables created:**
+  - [PHASE_10_PRODUCTION_READINESS_AUDIT.md](reports/phase-10/PHASE_10_PRODUCTION_READINESS_AUDIT.md) — Source-verified audit across multiplayer connectivity, networking architecture, reliability, gameplay & presentation, cross-platform compatibility, and security/release engineering, with `20` prioritized findings (`F-01`–`F-20`, classified `P0`–`P3`).
+  - [STABLE_RELEASE_SPEC.md](STABLE_RELEASE_SPEC.md) — Measurable `v1.0.0` acceptance gates (`Gate A` through `Gate E`).
+  - [STABLE_RELEASE_ROADMAP.md](STABLE_RELEASE_ROADMAP.md) — Dependency-ordered implementation plan for Phases `11`–`15`.
+- **Key P0 blockers before `v1.0.0`:** Native Windows runtime testing (`F-01`), physical Android runtime testing (`F-02`), physical 7-player 802.11 Wi-Fi validation (`F-03`), Phase 07A.2 7-player endurance host-drop root cause & crash diagnostics (`F-04`), missing root `LICENSE` file (`F-05`), and Android non-debug release signing (`F-06`).
+- **Next authorized action:** Review and approve **Phase 11 (Seamless Multiplayer Connectivity)** milestones (`11.1` LAN UDP discovery, `11.2` `IP:port` & room codes, `11.3` socket/firewall diagnostics, `11.4` optional UPnP) before starting implementation. No code, packages, commits, or pushes were modified in Phase 10.
+
+## Phase 11A — Automatic LAN Discovery (`UDP 31854`) (2026-12-30)
+
+- **Corrected Phase 10 docs with user-confirmed physical evidence:** Updated `PHASE_10_PRODUCTION_READINESS_AUDIT.md` and `STABLE_RELEASE_SPEC.md` with physical two-device Android–Linux `v0.9.1` Wi-Fi play, Tailscale remote connectivity, and Linux UFW `UDP 31853` allow findings while retaining pending formal Android, Windows, and 7-player Wi-Fi gates.
+- **Implemented independent LAN discovery (`networking/lan_discovery.gd`, `networking/session.gd`, `ui/main.gd`, `ui/screens/session_interface.gd`):**
+  - Client-initiated `PacketPeerUDP` broadcast probe (`SLDR`, `12 B`) on ephemeral client ports -> host responder on `UDP 31854` (`SLDA`, `27–96 B` unicast reply, `350 ms` per-IP rate limit, endpoint derived strictly from `udp.get_packet_ip()`).
+  - Isolated from benchmarks (`Session.discovery_enabled` defaults to `false`, enabled only in normal `ui/main.gd` runs) and Solo Practice / loopback hosts.
+  - Extended Join UI with **Nearby Expeditions** list, `Refresh`, searching/empty states, compatible/incompatible/full/in-round badges, one-click `Join`, measured probe RTT, and preserved **Manual Connection** fallback.
+- **Verified:** `tests/lan_discovery_regression.gd` (`48/48` passed; probe `elapsed_ms=0`, `host_tx_bytes=34`, `client_tx_bytes=36`), graphical localhost discovery & join (`docs/screenshots/phase-11a-join-discovery.png`, `admitted=true`), all `19` Godot regression suites + `12/12` Python unit tests, and `0` broken Markdown links.
+- **Pending:** Physical Android–Linux and Windows–Linux LAN discovery tests remain pending (report: [PHASE_11A_LAN_DISCOVERY.md](reports/phase-11/PHASE_11A_LAN_DISCOVERY.md)). No release packages rebuilt, committed, or pushed.

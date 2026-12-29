@@ -6,6 +6,7 @@ signal session_ended(reason: String)
 signal remote_left(id: int)
 signal hunter_changed(kind: String, snapped: Array)
 signal complete_changed(kind: String)
+signal discovery_changed
 
 const Environments = preload("res://gameplay/environment_registry.gd")
 const Maze = preload("res://gameplay/maze.gd")
@@ -13,6 +14,7 @@ const RoundState = preload("res://gameplay/round_state.gd")
 const Arena = preload("res://gameplay/arena.gd")
 const Protocol = preload("res://networking/protocol.gd")
 const Telemetry = preload("res://networking/telemetry.gd")
+const LanDiscovery = preload("res://networking/lan_discovery.gd")
 # RPC channels 1-3 (input, snapshot, control) plus SceneMultiplayer's two system channels.
 const GAME_CHANNELS := 3
 const ENET_CHANNELS := GAME_CHANNELS + 2
@@ -83,6 +85,10 @@ var moves_enabled := true
 var direction := Vector2.ZERO
 var sprint := false
 var telemetry := Telemetry.new()
+var discovery_enabled := false
+var discovery: LanDiscovery = LanDiscovery.new()
+var _host_port := 31853
+var _host_loopback := false
 
 var _map_digest := ""
 var _awaiting_map := {}
@@ -107,6 +113,10 @@ func _ready() -> void:
 			leave("Host disconnected.", true))
 	multiplayer.peer_connected.connect(_peer_connected)
 	multiplayer.peer_disconnected.connect(_peer_disconnected)
+	changed.connect(_sync_discovery)
+
+func _exit_tree() -> void:
+	discovery.shutdown()
 
 func host_game(player_name: String, bind_address: String, port: int, allow_small: bool) -> bool:
 	if peer != null or not _valid_settings(player_name, bind_address, port):
@@ -128,15 +138,21 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 	development = allow_small
 	local_id = 1
 	roster[1] = player_name.strip_edges()
+	_host_port = port
+	_host_loopback = bind_address.begins_with("127.") or bind_address == "::1"
 	status = "Hosting on UDP port %d." % port
 	peer = next
 	multiplayer.multiplayer_peer = peer
+	if discovery_enabled and not allow_small and not _host_loopback:
+		discovery.enabled = true
+		discovery.start_host(_discovery_metadata())
 	changed.emit()
 	return true
 
 func join_game(player_name: String, address: String, port: int) -> bool:
 	if peer != null or not _valid_settings(player_name, address, port):
 		return false
+	discovery.stop_scan()
 	var next := ENetMultiplayerPeer.new()
 	var error := next.create_client(address, port, GAME_CHANNELS)
 	if error != OK:
@@ -199,6 +215,7 @@ func _reset() -> void:
 func leave(reason := "Disconnected.", failed := false) -> void:
 	if failed:
 		telemetry.errors.append(reason)
+	discovery.shutdown()
 	var old := peer
 	peer = null
 	if old != null:
@@ -525,9 +542,16 @@ func _accept_phase(message: Array) -> void:
 		_apply_phase(message[5])
 
 func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	if discovery_enabled:
+		discovery.enabled = true
+		if hosting and discovery.host_active():
+			discovery.poll_host(now)
+		elif peer == null and discovery.scanning():
+			if discovery.poll_scan(now):
+				discovery_changed.emit()
 	if peer == null:
 		return
-	var now := Time.get_ticks_msec()
 	if not admitted and now >= _join_deadline:
 		leave("Join timed out — no reply from host. Confirm the host IP, UDP port, lobby state, or firewall rules.", true)
 		return
@@ -1200,3 +1224,40 @@ func _receive_hunter_control(message: Array) -> void:
 	_gap_since = -1
 	hunter_changed.emit("checkpoint" if full else str(message[4]), snapped)
 	_retry_pose()
+
+func set_discovery_scanning(active: bool) -> void:
+	if not discovery_enabled:
+		return
+	discovery.enabled = true
+	if active and peer == null:
+		if not discovery.scanning():
+			discovery.start_scan(Time.get_ticks_msec())
+	else:
+		discovery.stop_scan()
+
+func refresh_discovery() -> void:
+	if discovery_enabled and discovery.scanning():
+		discovery.refresh_scan(Time.get_ticks_msec())
+
+func discovered_sessions() -> Array[Dictionary]:
+	return discovery.sessions()
+
+func _sync_discovery() -> void:
+	if hosting and discovery.host_active():
+		discovery.update_host(_discovery_metadata())
+
+func _discovery_metadata() -> Dictionary:
+	var state := LanDiscovery.LobbyState.OPEN
+	if playing or round_state.phase != RoundState.Phase.LOBBY:
+		state = LanDiscovery.LobbyState.IN_GAME
+	elif roster.size() >= Protocol.CAPACITY:
+		state = LanDiscovery.LobbyState.FULL
+	return {
+		"host_name": str(roster.get(1, "Host")),
+		"port": _host_port,
+		"wire_version": _wire_version(),
+		"environment": environment_id(),
+		"players": roster.size(),
+		"capacity": Protocol.CAPACITY,
+		"state": state,
+	}

@@ -77,6 +77,7 @@ func _ready() -> void:
 		return
 	session.hunter_mode = true
 	session.complete_mode = true
+	session.discovery_enabled = true
 	var cli := apply_cli_flags(session, args)
 	_lan_telemetry = cli.lan_telemetry
 	_lan_telemetry_dir = cli.lan_telemetry_dir
@@ -252,6 +253,8 @@ func quit_game() -> void:
 	if _quitting:
 		return
 	_quitting = true
+	if session != null:
+		session.discovery.shutdown()
 	if _audio != null:
 		_audio.shutdown()
 		# The mix thread releases stopped playbacks asynchronously; quitting in

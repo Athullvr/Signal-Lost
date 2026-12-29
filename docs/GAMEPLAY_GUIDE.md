@@ -37,6 +37,6 @@ Current builds allow **2–10 total players**, including the host. **4–7 are r
 
 ## Solo Practice & Multiplayer Flow
 - **Solo Practice:** Select **Solo Practice** on the title screen to launch a 1-player local session and select any of the three maps without editing lobby limits.
-- **Host Game:** Choose **Host Game** → leave `0.0.0.0` (binds LAN Wi-Fi and optional virtual LAN interfaces like Tailscale) and UDP port `31853` → **Create Lobby** → click **Copy** beside the displayed address.
-- **Join Game:** Choose **Join Game** → enter the host's IPv4 address (`192.168.x.x` / `10.x.x.x` on LAN, or `100.x.y.z` on Tailscale) and UDP port `31853` → **Connect**.
+- **Host Game:** Choose **Host Game** → leave `0.0.0.0` (binds LAN Wi-Fi and optional virtual LAN interfaces like Tailscale) and UDP port `31853` → **Create Lobby** (automatically discoverable on LAN via `UDP 31854`, or click **Copy** beside the displayed address).
+- **Join Game:** Choose **Join Game** → select a discovered lobby under **Nearby Expeditions**, or enter the host's IPv4 address (`192.168.x.x` / `10.x.x.x` on LAN, or `100.x.y.z` on Tailscale) and UDP port `31853` under **Manual Connection** → **Connect**.
 - **Preselection & Single-Player Lobby Flag:** Pass `--preview-bunker` or `--preview-woods` to preselect a map cleanly; `--development` lowers the multiplayer lobby minimum from `2` to `1`.

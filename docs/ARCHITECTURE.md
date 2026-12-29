@@ -25,6 +25,7 @@ Begin with discrete intent and full compact snapshots. Use one replaceable packe
 | Snapshots | Unreliable ordered | Round ID, host tick, latest processed input sequence for recipient, map and gameplay revisions, batched actor transforms and transient state |
 | Session and gameplay | Reliable ordered | Lobby and start barrier, seed and configuration, critical gameplay intents, captures, rescues, fragments, map revisions, blackouts, extraction and phase changes |
 | Recovery | Reliable ordered | Rate-limited full durable state, current map overlay, and the event, map, and host-tick watermarks for that state |
+| LAN discovery (`UDP 31854`) | Unreliable request / unicast reply | Independent `LanDiscovery` (`SLDR`/`SLDA`) client probe + host lobby metadata (disabled in headless benchmarks and Solo Practice) |
 
 Stamp critical client commands with per-peer IDs and current round ID. Apply authoritative events once using a round-scoped monotonic event sequence. Use stable entity and task IDs. Reject stale rounds, invalid senders, unsupported versions, out-of-range values, and malformed or oversized payloads. Rate-limit commands and recovery requests. Keep frequently replaced packets small and measure actual packet size and packet rate.
 

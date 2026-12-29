@@ -8,6 +8,7 @@ const SignalRound = preload("res://gameplay/signal_round.gd")
 const EnvironmentSelect = preload("res://ui/screens/environment_select.gd")
 const TouchControls = preload("res://ui/screens/touch_controls.gd")
 const PlayerInput = preload("res://ui/player_input.gd")
+const LanDiscovery = preload("res://networking/lan_discovery.gd")
 const BACKDROP := "res://assets/ui/lab-backdrop.png"
 const PREFS := "user://display.cfg"
 
@@ -46,6 +47,10 @@ var _host_submit: Button
 var _join_submit: Button
 var _host_status: Label
 var _join_status: Label
+var _discovery_status: Label
+var _discovery_list: VBoxContainer
+var _join_refresh: Button
+var _discovery_started_ms := 0
 var _lan_address: LineEdit
 var _tailscale_address: Label
 var _copy_hint: Label
@@ -142,6 +147,7 @@ func _ready() -> void:
 	add_child(touch_controls)
 	resized.connect(func(): _apply_responsive_layout(true))
 	session.changed.connect(refresh)
+	session.discovery_changed.connect(_update_discovered_list)
 	session.session_ended.connect(func(_reason: String):
 		modal = ""
 		if touch_controls != null:
@@ -368,11 +374,32 @@ func _start_solo_practice() -> void:
 
 func _build_connection(host: bool) -> void:
 	var key := "host" if host else "join"
-	var body := _page(key, 360)
+	var body := _page(key, 360 if host else 440)
 	_text(body, "LOCAL NETWORK", 13, Industrial.AMBER, true)
 	_text(body, "Host Session" if host else "Join Session", 43, Industrial.IVORY, true)
-	_text(body, "Create a lobby on this network." if host else "Enter the LAN address shared by your host.", 15, Industrial.MUTED)
+	_text(body, "Create a lobby on this network." if host else "Join a nearby expedition or enter the host IP manually.", 15, Industrial.MUTED)
 	_rule(body)
+	if not host:
+		var disc_hdr := HBoxContainer.new()
+		disc_hdr.add_theme_constant_override("separation", 10)
+		var disc_title := _text(disc_hdr, "NEARBY EXPEDITIONS", 13, Industrial.AMBER, true)
+		disc_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var refresh_btn := Button.new()
+		refresh_btn.text = "Refresh"
+		refresh_btn.custom_minimum_size = Vector2(92, 32)
+		refresh_btn.pressed.connect(func():
+			_discovery_started_ms = Time.get_ticks_msec()
+			session.refresh_discovery()
+			_update_discovered_list())
+		disc_hdr.add_child(refresh_btn)
+		_join_refresh = refresh_btn
+		body.add_child(disc_hdr)
+		_discovery_status = _text(body, "Searching local network…", 13, Industrial.MUTED)
+		_discovery_list = VBoxContainer.new()
+		_discovery_list.add_theme_constant_override("separation", 8)
+		body.add_child(_discovery_list)
+		_rule(body)
+		_text(body, "MANUAL CONNECTION", 13, Industrial.AMBER, true)
 	var name_field := _line(body, "Player name", "Player")
 	name_field.max_length = 24
 	var ip := _line(body, "Listen address" if host else "Host IP (LAN or Tailscale)", "0.0.0.0" if host else "")
@@ -797,6 +824,13 @@ func refresh() -> void:
 		_update_lobby(minimum)
 	if next == "results":
 		_update_results()
+	if shown == "join" and session.peer == null:
+		if not session.discovery.scanning():
+			_discovery_started_ms = Time.get_ticks_msec()
+		session.set_discovery_scanning(true)
+		_update_discovered_list()
+	else:
+		session.set_discovery_scanning(false)
 	if screen != shown:
 		screen = shown
 		if shown == "results" and session.hosting:
@@ -933,3 +967,76 @@ func _row(box: VBoxContainer, title: String, right: String, color: Color) -> voi
 	row.add_child(name_label)
 	var state := Industrial.label(right, 14, color)
 	row.add_child(state)
+
+func _update_discovered_list() -> void:
+	if _discovery_list == null or _discovery_status == null:
+		return
+	_clear_rows(_discovery_list)
+	var items := session.discovered_sessions()
+	if items.is_empty():
+		var elapsed := Time.get_ticks_msec() - _discovery_started_ms
+		_discovery_status.text = "Searching local network…" if elapsed < 2000 else "No expeditions found nearby. Tap Refresh or use Manual Connection."
+		return
+	_discovery_status.text = "%d nearby expedition(s) found." % items.size()
+	var local_wire := session._wire_version()
+	for entry in items:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", Industrial.panel(Industrial.SURFACE, Industrial.EDGE))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 2)
+		var profile := Environments.profile(int(entry.get("environment", 0)))
+		var env_name := profile.title if profile != null else "Facility"
+		var title := Industrial.label("%s  ·  %s" % [str(entry.get("host_name", "Host")), env_name], 15, Industrial.IVORY, true)
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		info.add_child(title)
+		var wire := int(entry.get("wire_version", 0))
+		var st := int(entry.get("state", LanDiscovery.LobbyState.OPEN))
+		var compatible := wire == local_wire
+		var joinable := compatible and st == LanDiscovery.LobbyState.OPEN
+		var state_text := "Open"
+		var state_color := Industrial.GREEN
+		if not compatible:
+			state_text = "Incompatible (v%d)" % wire
+			state_color = Industrial.DANGER
+		elif st == LanDiscovery.LobbyState.FULL:
+			state_text = "Full"
+			state_color = Industrial.AMBER
+		elif st == LanDiscovery.LobbyState.IN_GAME:
+			state_text = "In Round"
+			state_color = Industrial.AMBER
+		var rtt_suffix := " · %d ms" % int(entry.probe_rtt_ms) if entry.has("probe_rtt_ms") else ""
+		var meta := Industrial.label("%d/%d players · %s%s" % [int(entry.get("players", 1)), int(entry.get("capacity", 10)), state_text, rtt_suffix], 13, state_color)
+		info.add_child(meta)
+		row.add_child(info)
+		var join_btn := Button.new()
+		join_btn.text = "Join" if joinable else state_text
+		join_btn.disabled = not joinable or session.peer != null
+		join_btn.custom_minimum_size = Vector2(88, 36 if not is_mobile_ui() else 44)
+		var captured_entry := entry.duplicate()
+		join_btn.pressed.connect(func(): _join_discovered(captured_entry))
+		row.add_child(join_btn)
+		card.add_child(row)
+		_discovery_list.add_child(card)
+
+func _join_discovered(entry: Dictionary) -> void:
+	if session.peer != null:
+		return
+	var ip := str(entry.get("ip", "")).strip_edges()
+	var game_port := int(entry.get("port", 0))
+	if not ip.is_valid_ip_address() or game_port < 1 or game_port > 65535:
+		return
+	if _join_ip != null:
+		_join_ip.text = ip
+	if _join_port != null:
+		_join_port.text = str(game_port)
+	var player_name := _join_name.text.strip_edges() if _join_name != null else ""
+	if player_name.is_empty():
+		player_name = "Player"
+		if _join_name != null:
+			_join_name.text = player_name
+	endpoint = ip
+	port = game_port
+	session.join_game(player_name, ip, game_port)

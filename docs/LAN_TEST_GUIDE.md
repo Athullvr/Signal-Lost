@@ -1,7 +1,7 @@
 # SIGNAL LOST — Phase 07 Physical LAN Wi-Fi Test Guide
 
 **Engine build:** Godot `4.7.2.stable.arch_linux.ed1daf0bf` (all peers must use the exact same build and wire flags)
-**Default UDP port:** `31853`
+**Default UDP ports:** `31853` (ENet gameplay) and `31854` (automatic LAN discovery; allow both in host firewall if using UFW/Windows Defender)
 **Host setup:** Identify your own Wi-Fi interface before running these commands. The example address `192.0.2.10` is reserved for documentation. Replace it with the host’s actual LAN IPv4.
 **Production default:** Protocol **v5 (`lossless`)** — ENet range coding + unchanged-intent suppression
 **Release candidate:** Protocol **v7 (`compact`)** — `--compact-snapshots` (opt-in until physical LAN Wi-Fi acceptance passes)
@@ -150,6 +150,13 @@ Run **blind** A/B comparisons between **v5** and **v7** without telling friends 
 | Audio attenuation/muffling & visual readability | | |
 | Alt-tab / unfocused window pacing | | |
 | Session restart & Return to Lobby cleanup | | |
+
+### Physical Discovery Checklist (Android–Linux & Windows–Linux)
+1. Ensure host firewall allows inbound `UDP 31853` and `UDP 31854` (e.g., `sudo ufw allow 31853/udp && sudo ufw allow 31854/udp` on Linux).
+2. Connect Linux host + Android/Windows guests to the same local Wi-Fi SSID (client isolation disabled).
+3. Start a normal multiplayer lobby on the host (`Host Game` -> `Create Lobby`; not Solo Practice).
+4. Open `Join Game` on the Android or Windows guest and confirm the host appears under **Nearby Expeditions** within `<= 2 s` with accurate host name, map, and player count.
+5. Join with one tap/click, verify lobby sync, then close the host lobby and confirm the guest entry expires within `<= 5 s`.
 
 ### Environment Acceptance (Physical LAN Playtest)
 Play a complete round to extraction and restart on each publicly selectable map:
