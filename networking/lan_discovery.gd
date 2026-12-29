@@ -19,6 +19,7 @@ const MAX_NAME_BYTES := 48
 const PROBE_INTERVAL_MS := 1200
 const STALE_SESSION_MS := 4000
 const HOST_REPLY_COOLDOWN_MS := 350
+const GLOBAL_MAX_REPLIES_PER_SEC := 12
 const MAX_RATE_ENTRIES := 32
 
 enum LobbyState {
@@ -37,6 +38,8 @@ var _host_session_id := 0
 var _host_info := {}
 var _host_error := ""
 var _reply_times := {}
+var _global_window_ms := 0
+var _global_replies := 0
 
 var _sessions := {} # session_id (int) -> Dictionary
 var _probes := {} # nonce (int) -> sent_ms (int)
@@ -141,20 +144,45 @@ static func parse_response(data: PackedByteArray, source_ip: String, now_ms: int
 		"seen_ms": now_ms,
 	}
 
-static func broadcast_targets(local_addresses: PackedStringArray, include_loopback := false) -> PackedStringArray:
+static func is_rfc1918(ip: String) -> bool:
+	var parts := ip.split(".")
+	if parts.size() != 4 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+		return false
+	var a := parts[0].to_int()
+	var b := parts[1].to_int()
+	return a == 10 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31)
+
+static func is_local_discovery_peer(ip: String) -> bool:
+	var clean := ip.strip_edges()
+	if not clean.is_valid_ip_address():
+		return false
+	if clean.contains(":"):
+		var lower := clean.to_lower()
+		return lower == "::1" or lower.begins_with("fe80:") or lower.begins_with("fc") or lower.begins_with("fd")
+	return clean.begins_with("127.") or clean.begins_with("169.254.") or is_rfc1918(clean)
+
+static func broadcast_targets(local_addresses: PackedStringArray, include_loopback := false, subnet_masks := {}) -> PackedStringArray:
 	var targets := PackedStringArray(["255.255.255.255"])
 	for raw in local_addresses:
 		var ip := raw.strip_edges()
 		var parts := ip.split(".")
 		if parts.size() != 4 or not parts[0].is_valid_int() or not parts[1].is_valid_int() or not parts[2].is_valid_int() or not parts[3].is_valid_int():
 			continue
-		var a := parts[0].to_int()
-		var b := parts[1].to_int()
-		if a == 127 or a == 0 or (a == 169 and b == 254):
+		if not is_rfc1918(ip):
+			# Godot's IP API does not expose netmasks; skip public/CGNAT ranges and only apply /24 fallback to RFC1918 LANs.
 			continue
-		if a == 100 and b >= 64 and b <= 127:
-			continue
-		var directed := "%d.%d.%d.255" % [a, b, parts[2].to_int()]
+		var directed := ""
+		if subnet_masks.has(ip):
+			var mask_parts := str(subnet_masks[ip]).split(".")
+			if mask_parts.size() == 4 and mask_parts[0].is_valid_int() and mask_parts[1].is_valid_int() and mask_parts[2].is_valid_int() and mask_parts[3].is_valid_int():
+				var octets := PackedStringArray()
+				for i in range(4):
+					var host_b := parts[i].to_int() & 0xFF
+					var mask_b := mask_parts[i].to_int() & 0xFF
+					octets.append(str((host_b & mask_b) | ((~mask_b) & 0xFF)))
+				directed = ".".join(octets)
+		if directed.is_empty():
+			directed = "%d.%d.%d.255" % [parts[0].to_int(), parts[1].to_int(), parts[2].to_int()]
 		if not targets.has(directed):
 			targets.append(directed)
 	if include_loopback and not targets.has("127.0.0.1"):
@@ -195,6 +223,8 @@ func stop_host() -> void:
 		_host_udp = null
 	_host_info.clear()
 	_reply_times.clear()
+	_global_window_ms = 0
+	_global_replies = 0
 
 func host_active() -> bool:
 	return _host_udp != null
@@ -214,18 +244,39 @@ func poll_host(now_ms: int) -> void:
 		_total_packets_rx += 1
 		_total_bytes_rx += pkt.size()
 		var req := parse_request(pkt)
-		if req.is_empty() or src_port < 1 or not src_ip.is_valid_ip_address():
+		if req.is_empty() or src_port < 1 or not is_local_discovery_peer(src_ip):
 			continue
-		if _reply_times.has(src_ip) and now_ms - int(_reply_times[src_ip]) < HOST_REPLY_COOLDOWN_MS:
+		if not _allow_host_reply(src_ip, now_ms):
 			continue
-		if _reply_times.size() >= MAX_RATE_ENTRIES:
-			_reply_times.clear()
-		_reply_times[src_ip] = now_ms
 		var reply := build_response(_host_info, int(req.nonce))
 		_host_udp.set_dest_address(src_ip, src_port)
 		if _host_udp.put_packet(reply) == OK:
 			_total_packets_tx += 1
 			_total_bytes_tx += reply.size()
+
+func _allow_host_reply(src_ip: String, now_ms: int) -> bool:
+	if now_ms - _global_window_ms >= 1000:
+		_global_window_ms = now_ms
+		_global_replies = 0
+	if _global_replies >= GLOBAL_MAX_REPLIES_PER_SEC:
+		return false
+	if _reply_times.has(src_ip) and now_ms - int(_reply_times[src_ip]) < HOST_REPLY_COOLDOWN_MS:
+		return false
+	for k in _reply_times.keys():
+		if now_ms - int(_reply_times[k]) >= HOST_REPLY_COOLDOWN_MS * 4:
+			_reply_times.erase(k)
+	if _reply_times.size() >= MAX_RATE_ENTRIES:
+		var oldest_ip := ""
+		var oldest_ms := now_ms
+		for k in _reply_times:
+			if int(_reply_times[k]) <= oldest_ms:
+				oldest_ms = int(_reply_times[k])
+				oldest_ip = str(k)
+		if not oldest_ip.is_empty():
+			_reply_times.erase(oldest_ip)
+	_reply_times[src_ip] = now_ms
+	_global_replies += 1
+	return true
 
 func start_scan(now_ms := 0) -> bool:
 	stop_scan()

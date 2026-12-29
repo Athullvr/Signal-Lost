@@ -17,6 +17,8 @@ Three `PacketPeerUDP` models were evaluated for Signal Lost:
    - **Zero idle traffic:** `0 B/s` when no client is on the Join screen; `0` packets during active gameplay or headless benchmarks (`Session.discovery_enabled` defaults to `false` and is enabled only in normal interactive `ui/main.gd` runs).
    - **Host port-conflict resilience:** If `UDP 31854` is already bound on the same machine, `LanDiscovery.start_host()` records a readable non-fatal status and leaves ENet gameplay hosting on `31853` and manual IP join completely functional.
    - **Host firewall requirement:** Like `UDP 31853`, Linux hosts running UFW must allow inbound `UDP 31854` (`sudo ufw allow 31854/udp`) for remote subnet peers to reach the host beacon responder.
+- **Transport vs Payload Overhead:** `12 B` probe and `34 B` reply figures measure UDP application payload; IPv4 (`20 B`) + UDP (`8 B`) headers add `+28 B` per datagram (`40 B` probe / `62 B` reply at IPv4 layer).
+- **Router / AP client isolation:** Public/guest Wi-Fi networks that filter L2 broadcast while permitting unicast can fall back to **Manual Connection** or `SL1-` connection codes; if AP client isolation blocks all peer-to-peer Wi-Fi traffic, manual IP connections are also blocked.
 
 ---
 
@@ -60,5 +62,5 @@ Three `PacketPeerUDP` models were evaluated for Signal Lost:
 ## 5. Known Limitations & Pending Physical Acceptance
 
 - **Firewall rules:** Linux hosts using UFW must allow `UDP 31854` alongside `UDP 31853`.
-- **Router / AP client isolation:** Public/guest Wi-Fi networks with AP client isolation or blocked subnet broadcast prevent L2 UDP discovery; **Manual Connection** (`IP` + `31853`) and Tailscale remain available as fallbacks.
+- **Router / AP client isolation:** See Section 1 above for L2 broadcast filtering vs full AP client isolation behavior.
 - **Pending Physical Tests:** Physical Android–Linux and Windows–Linux LAN discovery tests on real hardware remain pending (see [LAN_TEST_GUIDE.md](../../LAN_TEST_GUIDE.md)).

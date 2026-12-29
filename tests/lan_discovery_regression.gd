@@ -72,8 +72,17 @@ func _test_packet_codec_and_validation() -> void:
 	var bad_name := LanDiscovery.build_response({"session_id": 1, "host_name": "Bad\nName", "port": 31853, "wire_version": 5, "environment": 0, "players": 1, "capacity": 10}, 1)
 	_check(LanDiscovery.parse_response(bad_name, "192.168.1.44", 1000).is_empty(), "control char host name rejected")
 
-	var targets := LanDiscovery.broadcast_targets(PackedStringArray(["127.0.0.1", "192.168.1.50", "100.64.0.5", "169.254.1.2"]), false)
-	_check(targets.has("255.255.255.255") and targets.has("192.168.1.255") and not targets.has("100.64.0.255"), "broadcast targets include LAN directed and exclude CGNAT/link-local")
+	var targets := LanDiscovery.broadcast_targets(PackedStringArray(["127.0.0.1", "192.168.1.50", "100.64.0.5", "169.254.1.2", "8.8.8.8"]), false, {"10.0.0.5": "255.255.0.0"})
+	_check(targets.has("255.255.255.255") and targets.has("192.168.1.255") and not targets.has("100.64.0.255") and not targets.has("8.8.8.255"), "broadcast targets include RFC1918 LAN and exclude CGNAT/link-local/public")
+	var masked := LanDiscovery.broadcast_targets(PackedStringArray(["10.0.0.5"]), false, {"10.0.0.5": "255.255.0.0"})
+	_check(masked.has("10.0.255.255"), "subnet mask derives directed broadcast accurately")
+	_check(LanDiscovery.is_local_discovery_peer("192.168.1.10") and LanDiscovery.is_local_discovery_peer("127.0.0.1") and not LanDiscovery.is_local_discovery_peer("8.8.8.8"), "public source IP rejected for discovery responses")
+	var rate_host := LanDiscovery.new()
+	var allowed := 0
+	for i in range(20):
+		if rate_host._allow_host_reply("192.168.1.%d" % (10 + i), 5000):
+			allowed += 1
+	_check(allowed == LanDiscovery.GLOBAL_MAX_REPLIES_PER_SEC, "global rate limit caps responses per second")
 
 func _test_state_dedup_and_staleness() -> void:
 	var client := LanDiscovery.new()

@@ -154,9 +154,9 @@ Run **blind** A/B comparisons between **v5** and **v7** without telling friends 
 ### Physical Discovery Checklist (Android–Linux & Windows–Linux)
 1. Ensure host firewall allows inbound `UDP 31853` and `UDP 31854` (e.g., `sudo ufw allow 31853/udp && sudo ufw allow 31854/udp` on Linux).
 2. Connect Linux host + Android/Windows guests to the same local Wi-Fi SSID (client isolation disabled).
-3. Start a normal multiplayer lobby on the host (`Host Game` -> `Create Lobby`; not Solo Practice).
+3. Start a normal multiplayer lobby on the host (`Host Game` -> `Create Lobby`; not Solo Practice). The lobby displays **Copy Address** (`IP:31853`), **Copy Code** (`SL1-...`), and **Copy Virtual Code** if a virtual LAN (`100.64.0.0/10`) interface is active.
 4. Open `Join Game` on the Android or Windows guest and confirm the host appears under **Nearby Expeditions** within `<= 2 s` with accurate host name, map, and player count.
-5. Join with one tap/click, verify lobby sync, then close the host lobby and confirm the guest entry expires within `<= 5 s`.
+5. Test joining both via one-click **Nearby Expeditions** and by pasting the `SL1-` connection code or `IP:port` under **Manual Connection**. Note: manual IP / `SL1-` codes help if an AP filters L2 broadcasts while allowing unicast; full AP client isolation blocks all peer-to-peer Wi-Fi traffic.
 
 ### Environment Acceptance (Physical LAN Playtest)
 Play a complete round to extraction and restart on each publicly selectable map:

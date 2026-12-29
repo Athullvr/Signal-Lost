@@ -15,6 +15,7 @@ const Arena = preload("res://gameplay/arena.gd")
 const Protocol = preload("res://networking/protocol.gd")
 const Telemetry = preload("res://networking/telemetry.gd")
 const LanDiscovery = preload("res://networking/lan_discovery.gd")
+const Endpoint = preload("res://networking/endpoint.gd")
 # RPC channels 1-3 (input, snapshot, control) plus SceneMultiplayer's two system channels.
 const GAME_CHANNELS := 3
 const ENET_CHANNELS := GAME_CHANNELS + 2
@@ -148,6 +149,13 @@ func host_game(player_name: String, bind_address: String, port: int, allow_small
 		discovery.start_host(_discovery_metadata())
 	changed.emit()
 	return true
+
+func join_endpoint(player_name: String, raw_endpoint: String, default_port := 31853, separate_port := -1) -> bool:
+	var parsed := Endpoint.parse(raw_endpoint, default_port, separate_port)
+	if not parsed.ok:
+		_error(str(parsed.error))
+		return false
+	return join_game(player_name, str(parsed.ip), int(parsed.port))
 
 func join_game(player_name: String, address: String, port: int) -> bool:
 	if peer != null or not _valid_settings(player_name, address, port):

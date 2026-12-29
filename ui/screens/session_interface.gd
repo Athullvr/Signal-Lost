@@ -9,6 +9,7 @@ const EnvironmentSelect = preload("res://ui/screens/environment_select.gd")
 const TouchControls = preload("res://ui/screens/touch_controls.gd")
 const PlayerInput = preload("res://ui/player_input.gd")
 const LanDiscovery = preload("res://networking/lan_discovery.gd")
+const Endpoint = preload("res://networking/endpoint.gd")
 const BACKDROP := "res://assets/ui/lab-backdrop.png"
 const PREFS := "user://display.cfg"
 
@@ -52,8 +53,14 @@ var _discovery_list: VBoxContainer
 var _join_refresh: Button
 var _discovery_started_ms := 0
 var _lan_address: LineEdit
+var _lan_code: LineEdit
+var _copy_code_btn: Button
+var _tailscale_row: HBoxContainer
 var _tailscale_address: Label
+var _tailscale_code_btn: Button
+var _tailscale_code_value := ""
 var _copy_hint: Label
+var _join_port_edited := false
 var _protocol_badge: Label
 var _lobby_status: Label
 var _modal_return := ""
@@ -402,12 +409,12 @@ func _build_connection(host: bool) -> void:
 		_text(body, "MANUAL CONNECTION", 13, Industrial.AMBER, true)
 	var name_field := _line(body, "Player name", "Player")
 	name_field.max_length = 24
-	var ip := _line(body, "Listen address" if host else "Host IP (LAN or Tailscale)", "0.0.0.0" if host else "")
-	ip.placeholder_text = "192.168.1.24 or 100.x.y.z"
+	var ip := _line(body, "Listen address" if host else "Host IP, IP:port, or Connection Code", "0.0.0.0" if host else "")
+	ip.placeholder_text = "192.168.1.24 or 100.x.y.z" if host else "192.168.1.24:31853 or SL1-..."
 	if host:
 		_text(body, "0.0.0.0 listens on LAN Wi-Fi and Tailscale interfaces.", 13, Industrial.MUTED)
 	else:
-		_text(body, "Default UDP port is 31853. Enter the host IP directly.", 13, Industrial.MUTED)
+		_text(body, "Paste an IP:port, SL1- code, or enter IP and UDP port below.", 13, Industrial.MUTED)
 	var port_field := _line(body, "UDP port", str(port))
 	port_field.max_length = 5
 	port_field.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
@@ -428,14 +435,26 @@ func _build_connection(host: bool) -> void:
 		_join_port = port_field
 		_join_status = notice
 		_join_submit = submit
+		ip.text_changed.connect(_on_join_endpoint_changed)
+		port_field.text_changed.connect(func(_v: String): _join_port_edited = true)
 
 func open_route(next: String) -> void:
 	if next == "join":
 		_join_name.text = _name_field.text
+		_join_port_edited = false
 	elif route == "join" and next == "host":
 		_name_field.text = _join_name.text
 	route = next
 	refresh()
+
+func _on_join_endpoint_changed(raw: String) -> void:
+	if _join_port_edited or _join_port == null:
+		return
+	var clean := raw.strip_edges()
+	if clean.to_upper().begins_with("SL") or clean.contains(":"):
+		var parsed := Endpoint.parse(clean, port, -1)
+		if parsed.ok:
+			_join_port.text = str(int(parsed.port))
 
 func _submit(host: bool) -> void:
 	if is_mobile_ui() and DisplayServer.get_name() != "headless" and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
@@ -443,14 +462,25 @@ func _submit(host: bool) -> void:
 	if session.peer != null:
 		return
 	var field := _host_port if host else _join_port
-	port = field.text.to_int() if field.text.is_valid_int() else 0
+	var port_text := field.text.strip_edges()
+	port = port_text.to_int() if port_text.is_valid_int() else 0
 	if host:
 		var bind := _host_ip.text.strip_edges()
 		_host_loopback = bind.begins_with("127.") or bind == "::1"
 		endpoint = bind if _host_loopback else _lan_ip(bind)
 		session.host_game(_name_field.text, bind, port, development)
 	else:
-		endpoint = _join_ip.text.strip_edges()
+		if port < 1 or port > 65535:
+			session.join_game(_join_name.text, _join_ip.text.strip_edges(), port)
+			return
+		var parsed := Endpoint.parse(_join_ip.text, port, port if _join_port_edited else -1)
+		if not parsed.ok:
+			session._error(str(parsed.error))
+			return
+		endpoint = str(parsed.ip)
+		port = int(parsed.port)
+		_join_port.text = str(port)
+		_join_port_edited = false
 		session.join_game(_join_name.text, endpoint, port)
 
 static func is_tailscale_ip(ip: String) -> bool:
@@ -531,8 +561,8 @@ func _build_lobby() -> void:
 	_lan_address.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lan_address.editable = false
 	var copy_btn := Button.new()
-	copy_btn.text = "Copy"
-	copy_btn.custom_minimum_size = Vector2(78, 38)
+	copy_btn.text = "Copy Address"
+	copy_btn.custom_minimum_size = Vector2(118, 38)
 	copy_btn.size_flags_vertical = Control.SIZE_SHRINK_END
 	copy_btn.pressed.connect(func():
 		if audio != null:
@@ -541,8 +571,39 @@ func _build_lobby() -> void:
 		_copy_hint.text = "Copied %s to clipboard." % _lan_address.text)
 	addr_row.add_child(copy_btn)
 	body.add_child(addr_row)
-	_tailscale_address = _text(body, "", 13, Industrial.GREEN)
-	_tailscale_address.visible = false
+	var code_row := HBoxContainer.new()
+	code_row.add_theme_constant_override("separation", 8)
+	_lan_code = _line(code_row, "Connection code (offline)")
+	_lan_code.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lan_code.editable = false
+	_copy_code_btn = Button.new()
+	_copy_code_btn.text = "Copy Code"
+	_copy_code_btn.custom_minimum_size = Vector2(118, 38)
+	_copy_code_btn.size_flags_vertical = Control.SIZE_SHRINK_END
+	_copy_code_btn.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		if not _lan_code.text.is_empty():
+			DisplayServer.clipboard_set(_lan_code.text)
+			_copy_hint.text = "Copied %s to clipboard." % _lan_code.text)
+	code_row.add_child(_copy_code_btn)
+	body.add_child(code_row)
+	_tailscale_row = HBoxContainer.new()
+	_tailscale_row.add_theme_constant_override("separation", 8)
+	_tailscale_address = _text(_tailscale_row, "", 13, Industrial.GREEN)
+	_tailscale_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tailscale_code_btn = Button.new()
+	_tailscale_code_btn.text = "Copy Virtual Code"
+	_tailscale_code_btn.custom_minimum_size = Vector2(138, 32)
+	_tailscale_code_btn.pressed.connect(func():
+		if audio != null:
+			audio.play_ui("ui_click")
+		if not _tailscale_code_value.is_empty():
+			DisplayServer.clipboard_set(_tailscale_code_value)
+			_copy_hint.text = "Copied virtual LAN code %s." % _tailscale_code_value)
+	_tailscale_row.add_child(_tailscale_code_btn)
+	_tailscale_row.visible = false
+	body.add_child(_tailscale_row)
 	_copy_hint = _text(body, "", 13, Industrial.AMBER)
 	_protocol_badge = _text(body, "", 13, Industrial.MUTED)
 	_protocol_badge.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -904,9 +965,14 @@ func _update_lobby(minimum: int) -> void:
 		address = _lan_ip()
 	var socket := "[%s]:%d" % [address, port] if address.contains(":") else "%s:%d" % [address, port]
 	_lan_address.text = socket if not address.is_empty() else "No LAN address detected"
+	var code := Endpoint.encode_code(address, port) if not address.is_empty() else ""
+	_lan_code.text = code
+	_copy_code_btn.disabled = code.is_empty()
 	var ts_ip := _tailscale_ip() if session.hosting and not _host_loopback else ""
-	_tailscale_address.visible = not ts_ip.is_empty() and ts_ip != address
-	_tailscale_address.text = "Virtual LAN / CGNAT: %s:%d" % [ts_ip, port] if _tailscale_address.visible else ""
+	_tailscale_row.visible = not ts_ip.is_empty() and ts_ip != address
+	_tailscale_address.text = "Virtual LAN / CGNAT: %s:%d" % [ts_ip, port] if _tailscale_row.visible else ""
+	_tailscale_code_value = Endpoint.encode_code(ts_ip, port) if _tailscale_row.visible else ""
+	_tailscale_code_btn.visible = not _tailscale_code_value.is_empty()
 	_protocol_badge.text = session.protocol_label()
 	if session.hosting and _host_loopback:
 		_lobby_status.text = "Solo Practice / loopback only · this device" if session.development else "Loopback only · this device"
