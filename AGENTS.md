@@ -53,3 +53,10 @@ These take precedence over every other engineering objective.
 - Never disable security approval mechanisms merely for convenience.
 
 - Store raw captures with addresses, third-party references, and local tool state in ignored paths such as `.local-evidence/` or `benchmarks/results/`. Use address-free game captures for public documentation.
+
+## Mandatory interview preservation & release isolation
+
+- **Frozen interview submission (`v0.9.1`):** Published `v0.9.1` (and `v0.9.0`) release tags, downloadable assets, published SHA-256 checksums, public `master`, public `README.md` `v0.9.1` download links, and existing interview architecture documentation are frozen. Never move tags, replace assets, rewrite history, or delete releases.
+- **Branch isolation:** Keep ongoing `v1.0.0` development isolated on the local `development/stable-v1` branch. Do not modify public `README.md` during ongoing development or describe unreleased functionality as publicly available.
+- **Permanent LAN-first architecture:** Signal Lost must remain a LAN-first, offline-capable multiplayer game requiring zero internet connection, cloud services, accounts, VPNs, or external matchmaking. Preserve the authoritative ENet listen-server architecture, deterministic local map generation, and low-bandwidth replication. Keep **Local Network** as the default hosting mode, keep internet connectivity optional/independent (failures must never block LAN gameplay), and never automatically expose gameplay ports to the internet.
+- **Release authorization policy:** Completing a phase or passing acceptance tests does not authorize a release. Do not commit, push, merge into `master`, upload release assets, or publish any new release (`v0.9.2`, RCs, or `v1.0.0`) without explicit authorization from the project owner.

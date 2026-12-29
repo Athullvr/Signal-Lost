@@ -1,5 +1,7 @@
 # SIGNAL LOST — v1.0.0 Stable Release Roadmap
 
+> **Isolation & Release Policy:** Ongoing `v1.0.0` development is isolated on local branch `development/stable-v1`. Published `v0.9.1` (interview submission) and `v0.9.0` tags/assets, public `master`, and `README.md` remain frozen. Local Network stays the default offline-capable hosting mode, internet connectivity remains optional/independent without automatic port exposure, and no commit, push, merge into `master`, or release publication occurs without explicit owner approval.
+
 This roadmap sequences all remaining work from **`v0.9.1`** (`master` @ `2613ed6`) to **`v1.0.0` Stable** across five dependency-ordered phases (**Phases 11–15**).
 
 ```mermaid

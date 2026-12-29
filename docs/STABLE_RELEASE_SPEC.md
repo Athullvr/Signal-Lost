@@ -9,7 +9,8 @@ This specification defines the mandatory, measurable acceptance gates for promot
 1. **Authoritative Listen Server:** One participating player hosts the authoritative ENet UDP listen server; clients send intents only.
 2. **Offline-First LAN Operation:** Full multiplayer functionality must work on a local Wi-Fi network with zero internet access, zero cloud accounts, and zero mandatory paid infrastructure.
 3. **Network Efficiency:** Maintain `< 3.0 KB/s` ENet per client on default Lossless `v5` (target `< 2.0 KB/s` on Compact `v7` if promoted after physical Wi-Fi validation) at 7 players without movement degradation or event loss.
-4. **Cross-Platform Wire Parity:** Windows (`x86_64`), Linux (`x86_64`), and Android (`arm64-v8a`) builds must interoperate cleanly in the same lobby.
+5. **Local Network Default & No Auto-Exposure:** Local Network must remain the default hosting mode. Internet connectivity must remain optional and independent; internet failures must never prevent LAN gameplay, and gameplay ports must never be automatically exposed to the internet.
+6. **Frozen `v0.9.1` Submission & Release Authorization:** Published `v0.9.1` (`f3a3904`) and `v0.9.0` (`09c2a53`) tags/assets/checksums and public `master` `README.md` remain frozen. Ongoing `v1.0.0` work stays isolated on `development/stable-v1`, and no release (`v0.9.2`, RC, or `v1.0.0`) may be committed, pushed, merged, or published without explicit owner authorization.
 
 ---
 
