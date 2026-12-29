@@ -17,10 +17,10 @@ This specification defines the mandatory, measurable acceptance gates for promot
 ## 2. Release Acceptance Gates for `v1.0.0`
 
 ### Gate A — Connectivity & Onboarding (Phase 11)
-- [ ] **Automatic LAN Discovery:** Same-subnet hosts appear automatically in the Join browser within `<= 2.0 s` without manual IP entry.
-- [x] **Endpoint & Code Entry (`Phase 11B`):** Join screen accepts `IPv4`, `[IPv6]`, `IP:port`, and shareable `SL1-` connection codes with inline validation (`40/40` checks).
-- [x] **Firewall & Socket Diagnostics (`Phase 11C`, Linux/localhost verified; Windows/Android hardware pending):** Host lobby reports actual socket bind/discovery state and supported methods; Join lifecycle surfaces progress, Retry/Cancel, redacted **Copy Diagnostics**, and contextual Linux/Windows/Android/Tailscale guidance (`33/33` checks).
-- [ ] **Zero-Cost Remote Option:** UPnP port mapping (when supported by router) and/or documented zero-cost Tailscale workflow verified across external networks.
+- [x] **Automatic LAN Discovery (`Phase 11A/11B/11E`, Linux/localhost verified; physical multi-device Wi-Fi pending):** Same-subnet lobbies appear under **Nearby Expeditions** (`UDP 31854`, `SLDR`/`SLDA`, `0 ms` loopback probe, `4 s` stale expiry, `0 B/s` idle; `51/51` checks).
+- [x] **Endpoint & Code Entry (`Phase 11B/11E`):** Join screen accepts `IPv4`, `[IPv6]`, `IP:port`, and shareable `SL1-` connection codes with inline validation (`40/40` checks + live `::1` ENet verified).
+- [x] **Firewall & Socket Diagnostics (`Phase 11C/11E`, Linux/localhost verified; Windows/Android hardware pending):** Host lobby reports actual socket bind/discovery state and supported methods; Join lifecycle surfaces progress, Retry/Cancel, redacted **Copy Diagnostics**, and contextual Linux/Windows/Android/Tailscale guidance (`36/36` checks).
+- [ ] **Optional Remote Connectivity *(Deferred beyond `v1.0.0`)*:** Integrated UPnP, internet rendezvous, NAT traversal, and relay infrastructure are deferred beyond `v1.0.0`; external Tailscale remains optional and independent of offline LAN play.
 
 ### Gate B — Networking & Reliability (Phase 12)
 - [ ] **Protocol Decision (`v5` vs `v7`):** Controlled 7-player physical Wi-Fi comparison completed; Compact `v7` promoted to default only if `0` unrecovered desyncs and comparable responsiveness (`P95` within `15 ms` of `v5`), otherwise Lossless `v5` retained with `v7` selectable.

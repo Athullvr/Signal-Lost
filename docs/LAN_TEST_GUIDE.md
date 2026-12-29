@@ -159,6 +159,10 @@ Run **blind** A/B comparisons between **v5** and **v7** without telling friends 
 5. Test joining both via one-click **Nearby Expeditions** and by pasting the `SL1-` connection code or `IP:port` under **Manual Connection**. Note: manual IP / `SL1-` codes help if an AP filters L2 broadcasts while allowing unicast; full AP client isolation blocks all peer-to-peer Wi-Fi traffic.
 6. If any join or host step fails, open **Troubleshooting Details** or click **Copy Diagnostics** (which redacts IPs and user paths by default) and attach the output with your `lan-*.json` telemetry.
 
+### Multi-Platform Offline Wi-Fi Matrix (Phase 11E Physical Acceptance)
+- **Topologies to validate:** (a) Android host + Linux guest, (b) Linux host + Android guest, (c) Windows + Linux interoperability, (d) multi-device same-SSID Wi-Fi **with internet/WAN disconnected**, (e) 7-player physical Wi-Fi session, (f) blocked-broadcast fallback via `SL1-` code / direct IP, and (g) optional Tailscale WAN check.
+- **Pass criteria:** Host appears under **Nearby Expeditions** within `<= 2 s` (when broadcasts are permitted), connects via 1-click Join and `SL1-` code, completes round + lobby return with `0` unexpected disconnects, and writes `user://lan-telemetry/lan-*.json` cleanly.
+
 ### Environment Acceptance (Physical LAN Playtest)
 Play a complete round to extraction and restart on each publicly selectable map:
 - [ ] **Facility** — full extraction & restart verified over LAN Wi-Fi
